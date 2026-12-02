@@ -63,7 +63,7 @@ export type InvoiceItem = {
   vat_amount?: number | string | null;
   discount_amount?: number | string | null;
   unit_type?: string | null;
-  stock_target?: "product" | "consumable" | "raw" | "normal" | string | null;
+  stock_target?: "product" | "consumable" | "raw" | "capital" | "expense" | "normal" | string | null;
 };
 
 export type InvoiceRecord = DocumentPaymentFields & {
@@ -99,21 +99,27 @@ type VatMode = "none" | "percent" | "amount";
 
 type StockKind = "product" | "consumable" | "raw";
 
-/** نوع هر قلم فاکتور — معمولی انبار نمی‌شود */
-type ItemKind = "normal" | StockKind;
+/** سرمایه و هزینه وارد انبار نمی‌شوند */
+type ItemKind = "capital" | "expense" | StockKind;
 
 type QtyUnit = "piece" | "kg" | "liter";
 
 const ITEM_KIND_OPTIONS: { value: ItemKind; label: string }[] = [
-  { value: "normal", label: "فاکتور معمولی" },
+  { value: "capital", label: "سرمایه" },
+  { value: "expense", label: "هزینه" },
   { value: "product", label: "کالای فروش" },
   { value: "consumable", label: "مواد مصرفی" },
   { value: "raw", label: "کالای اولیه" },
 ];
 
 function asItemKind(value: unknown): ItemKind | "" {
-  if (value === "normal" || value === "product" || value === "consumable" || value === "raw") return value;
+  if (value === "normal" || value === "capital") return "capital";
+  if (value === "expense" || value === "product" || value === "consumable" || value === "raw") return value;
   return "";
+}
+
+function isWarehouseKind(kind: ItemKind | ""): kind is StockKind {
+  return kind === "product" || kind === "consumable" || kind === "raw";
 }
 
 type NameOption = {
@@ -256,7 +262,7 @@ function resolveItemKind(
   const own = asItemKind(item?.stock_target);
   if (own) return own;
   const inherited = resolveInvoiceStockKind(invoice);
-  return inherited || "normal";
+  return inherited || "capital";
 }
 
 function asVatMode(value: unknown): VatMode {
@@ -621,7 +627,7 @@ export default function InvoiceDetailsDialog({
           unit_type: kind === "product" ? "piece" : row.unitType || (kind === "raw" ? "kg" : "piece"),
           sale_price: kind === "product" ? parseAmountInput(row.salePrice) : null,
           barcode: kind === "product" ? row.barcode.trim() : "",
-          stock_target: kind === "normal" || !kind ? "" : kind,
+          stock_target: kind || "capital",
           _kind: kind,
           _base: base,
           _gross: base + vatAmount,
@@ -1069,7 +1075,7 @@ export default function InvoiceDetailsDialog({
                                 value={row.title}
                                 onInputChange={(_, value, reason) => {
                                   updateDraft(row.key, { title: value });
-                                  if ((reason === "input" || reason === "clear") && rowKind !== "normal" && rowKind) {
+                                  if ((reason === "input" || reason === "clear") && isWarehouseKind(rowKind)) {
                                     searchNames(value, rowKind);
                                   }
                                 }}
@@ -1090,7 +1096,7 @@ export default function InvoiceDetailsDialog({
                                   }
                                 }}
                                 onOpen={() => {
-                                  if (nameOptions.length === 0 && rowKind !== "normal" && rowKind) {
+                                  if (nameOptions.length === 0 && isWarehouseKind(rowKind)) {
                                     searchNames(row.title, rowKind);
                                   }
                                 }}
