@@ -86,9 +86,9 @@ const PRICED_SERVICES: Array<{
   tone: { bg: string; fg: string };
 }> = [
   { name: "مراجعه حضوری", price: 800_000, icon: EngineeringIcon, tone: TONES[0] },
-  { name: "سرویس کولر", price: 2_000_000, icon: AcUnitIcon, tone: TONES[2] },
-  { name: "سرویس پکیج", price: 2_300_000, icon: WhatshotIcon, tone: TONES[3] },
-  { name: "سرویس آبگرمکن", price: 14_000_000, icon: WhatshotIcon, tone: TONES[5] },
+  { name: "سرویس گاز و مشعل", price: 2_000_000, icon: AcUnitIcon, tone: TONES[2] },
+  { name: "سرویس رادیاتور", price: 2_300_000, icon: WhatshotIcon, tone: TONES[3] },
+  { name: "سرویس لوله کشی ساختمان", price: 6_000_000, icon: WhatshotIcon, tone: TONES[5] },
 ];
 
 const ENAMAD_HTML =
