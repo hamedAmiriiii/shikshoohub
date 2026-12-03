@@ -72,6 +72,7 @@ const getPageTitle = (pathname: string | null): string | undefined => {
     '/admin/shop-services': 'خدمات اتاق',
     '/admin/best-selling': 'محصولات پرفروش',
     '/admin/low-stock': 'کالاهای رو به اتمام',
+    '/admin/stale-products': 'کالاهای مانده',
     '/admin/invoices': 'فاکتورها',
     '/admin/consumables': 'انبار مواد مصرفی',
     '/admin/warehouse-stocktake': 'انبارداری',

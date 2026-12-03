@@ -33,6 +33,7 @@ import RoomServiceIcon from "@mui/icons-material/RoomService";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import HourglassBottomIcon from "@mui/icons-material/HourglassBottom";
 import FactoryIcon from "@mui/icons-material/Factory";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
@@ -429,6 +430,13 @@ export default function AdminHamburgerSidebar({
         label: "کالاهای رو به اتمام",
         href: "/admin/low-stock",
         icon: <WarningAmberIcon />,
+        permission: "products",
+      },
+      {
+        id: "stale-products",
+        label: "کالاهای مانده",
+        href: "/admin/stale-products",
+        icon: <HourglassBottomIcon />,
         permission: "products",
       },
       {

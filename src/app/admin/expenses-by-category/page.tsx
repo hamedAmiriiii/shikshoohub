@@ -61,11 +61,14 @@ interface CategoryExpenseItem {
   accounting_account: { id: number; code: string; name: string } | null;
 }
 
+const LIST_PAGE_SIZE = 20;
+
 interface CategoryReport {
   tree: CategoryNode[];
   total_amount: number;
   total_count: number;
   items: CategoryExpenseItem[];
+  items_total?: number;
   selected_account: {
     id: number;
     code: string;
@@ -329,10 +332,14 @@ export default function ExpensesByCategoryPage() {
   const [filterMode, setFilterMode] = useState<FilterMode>("month");
   const [dateRange, setDateRange] = useState<any[]>([]);
   const [selectedNode, setSelectedNode] = useState<CategoryNode | null>(null);
+  const [listItems, setListItems] = useState<CategoryExpenseItem[]>([]);
+  const [itemsTotal, setItemsTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
 
   const buildUrl = useCallback(
-    (accountId?: number | null) => {
+    (accountId?: number | null, offset = 0, limit = LIST_PAGE_SIZE) => {
       const params: string[] = [];
       if (filterMode === "range" && dateRange.length === 2) {
         const from_date = {
@@ -352,6 +359,8 @@ export default function ExpensesByCategoryPage() {
         params.push(`filter=${filterMode === "range" ? "month" : filterMode}`);
       }
       if (accountId) params.push(`account_id=${accountId}`);
+      params.push(`items_offset=${offset}`);
+      params.push(`items_limit=${limit}`);
       return `/api/expenses-by-category?${params.join("&")}`;
     },
     [filterMode, dateRange],
@@ -374,6 +383,8 @@ export default function ExpensesByCategoryPage() {
       }
       const report = res as CategoryReport;
       setData(report);
+      setListItems(Array.isArray(report.items) ? report.items : []);
+      setItemsTotal(Number(report.items_total ?? report.items?.length ?? 0));
       if (selectedNode && report.selected_account) {
         setSelectedNode((prev) =>
           prev
@@ -398,6 +409,50 @@ export default function ExpensesByCategoryPage() {
     void fetchReport();
   }, [fetchReport]);
 
+  const loadMoreItems = useCallback(async () => {
+    if (loading || loadingMore || listItems.length >= itemsTotal) return;
+    setLoadingMore(true);
+    const token = tokenCode();
+    try {
+      const res = await apiRequestError(
+        "Get",
+        {},
+        {},
+        buildUrl(selectedNode?.id ?? null, listItems.length, LIST_PAGE_SIZE),
+        true,
+        true,
+        token,
+      );
+      if (res.hasError) return;
+      const report = res as CategoryReport;
+      const next = Array.isArray(report.items) ? report.items : [];
+      setItemsTotal(Number(report.items_total ?? itemsTotal));
+      setListItems((prev) => {
+        const seen = new Set(prev.map((item) => `${item.source || "expense"}-${item.id}`));
+        return [...prev, ...next.filter((item) => !seen.has(`${item.source || "expense"}-${item.id}`))];
+      });
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [buildUrl, itemsTotal, listItems.length, loading, loadingMore, selectedNode?.id]);
+
+  const fetchAllItems = useCallback(async () => {
+    if (listItems.length >= itemsTotal) return listItems;
+    const token = tokenCode();
+    const res = await apiRequestError(
+      "Get",
+      {},
+      {},
+      buildUrl(selectedNode?.id ?? null, 0, 0),
+      true,
+      true,
+      token,
+    );
+    if (res.hasError) return listItems;
+    const report = res as CategoryReport;
+    return Array.isArray(report.items) ? report.items : listItems;
+  }, [buildUrl, itemsTotal, listItems, selectedNode?.id]);
+
   const handleSelectNode = (node: CategoryNode) => {
     setSelectedNode((prev) => (prev?.id === node.id ? null : node));
     setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -410,11 +465,7 @@ export default function ExpensesByCategoryPage() {
   };
 
   const treeRows = useMemo(() => flattenTree(data?.tree || []), [data?.tree]);
-  const items = data?.items || [];
-  const listTotal = useMemo(
-    () => items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
-    [items],
-  );
+  const items = listItems;
   const periodLabel =
     filterMode === "range" && dateRange.length === 2
       ? `${dateRange[0].year}/${dateRange[0].month.number}/${dateRange[0].day} تا ${dateRange[1].year}/${dateRange[1].month.number}/${dateRange[1].day}`
@@ -447,14 +498,16 @@ export default function ExpensesByCategoryPage() {
             variant="outlined"
             startIcon={<PrintIcon />}
             disabled={!data || loading}
-            onClick={() =>
-              printExpenseList({
-                periodLabel,
-                categoryLabel,
-                totalAmount: listTotal,
-                items,
-              })
-            }
+            onClick={() => {
+              void fetchAllItems().then((allItems) =>
+                printExpenseList({
+                  periodLabel,
+                  categoryLabel,
+                  totalAmount: reportTotalAmount,
+                  items: allItems,
+                }),
+              );
+            }}
             sx={{ borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
           >
             پرینت
@@ -465,16 +518,21 @@ export default function ExpensesByCategoryPage() {
             startIcon={<FileDownloadIcon />}
             disabled={!data || loading}
             onClick={() => {
-              void downloadCategoryExcel({
-                periodLabel,
-                categoryLabel,
-                totalAmount: reportTotalAmount,
-                totalCount: reportTotalCount,
-                treeRows,
-                items,
-              })
-                .then(() => toast.success("فایل اکسل آماده شد"))
-                .catch(() => toast.error("خطا در ساخت فایل اکسل"));
+              void (async () => {
+                try {
+                  await downloadCategoryExcel({
+                    periodLabel,
+                    categoryLabel,
+                    totalAmount: reportTotalAmount,
+                    totalCount: reportTotalCount,
+                    treeRows,
+                    items: await fetchAllItems(),
+                  });
+                  toast.success("فایل اکسل آماده شد");
+                } catch {
+                  toast.error("خطا در ساخت فایل اکسل");
+                }
+              })();
             }}
             sx={{ bgcolor: "var(--admin-accent)", "&:hover": { bgcolor: "var(--admin-accent-hover)" } }}
           >
@@ -656,7 +714,7 @@ export default function ExpensesByCategoryPage() {
                   لیست هزینه‌ها
                 </Typography>
                 <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
-                  {categoryLabel} · جمع: {formatNumber(listTotal)} تومان
+                  {categoryLabel} · نمایش {formatNumber(items.length)} از {formatNumber(itemsTotal)} · جمع: {formatNumber(reportTotalAmount)} تومان
                 </Typography>
               </Box>
               {selectedNode && (
@@ -671,15 +729,29 @@ export default function ExpensesByCategoryPage() {
                 هزینه‌ای برای نمایش نیست
               </Typography>
             ) : (
-              <TableContainer>
-                <Table size="small">
+              <TableContainer
+                ref={listScrollRef}
+                onScroll={(event) => {
+                  const el = event.currentTarget;
+                  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+                    void loadMoreItems();
+                  }
+                }}
+                sx={{
+                  maxHeight: { xs: 420, md: 520 },
+                  overflow: "auto",
+                  border: "1px solid var(--admin-border)",
+                  borderRadius: "10px",
+                }}
+              >
+                <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700 }}>تاریخ</TableCell>
-                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700 }}>عنوان</TableCell>
-                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700 }}>دسته‌بندی</TableCell>
-                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700 }}>ثبت‌کننده</TableCell>
-                      <TableCell align="left" sx={{ color: "var(--admin-text)", fontWeight: 700 }}>
+                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, bgcolor: "var(--admin-surface)" }}>تاریخ</TableCell>
+                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, bgcolor: "var(--admin-surface)" }}>عنوان</TableCell>
+                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, bgcolor: "var(--admin-surface)" }}>دسته‌بندی</TableCell>
+                      <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, bgcolor: "var(--admin-surface)" }}>ثبت‌کننده</TableCell>
+                      <TableCell align="left" sx={{ color: "var(--admin-text)", fontWeight: 700, bgcolor: "var(--admin-surface)" }}>
                         مبلغ
                       </TableCell>
                     </TableRow>
@@ -702,10 +774,10 @@ export default function ExpensesByCategoryPage() {
                     ))}
                     <TableRow>
                       <TableCell colSpan={4} sx={{ color: "var(--admin-text)", fontWeight: 800 }}>
-                        مجموع
+                        {loadingMore ? "در حال بارگذاری..." : "مجموع کل"}
                       </TableCell>
                       <TableCell align="left" sx={{ color: "var(--admin-accent)", fontWeight: 800, whiteSpace: "nowrap" }}>
-                        {formatNumber(listTotal)}
+                        {formatNumber(reportTotalAmount)}
                       </TableCell>
                     </TableRow>
                   </TableBody>

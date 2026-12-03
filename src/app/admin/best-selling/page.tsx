@@ -27,13 +27,13 @@ const StyledTableCell = styled(TableCell)(({ theme }) => ({
     backgroundColor: "var(--admin-surface-alt)",
     color: "var(--admin-text)",
     fontWeight: "600",
-    fontSize: "16px",
-    padding: "16px 24px",
+    fontSize: 13,
+    padding: "10px 12px",
   },
   [`&.${tableCellClasses.body}`]: {
     color: "var(--admin-text)",
-    fontSize: 16,
-    padding: "16px 24px",
+    fontSize: 13,
+    padding: "10px 12px",
   },
 }));
 
@@ -113,11 +113,11 @@ export default function BestSellingPage() {
           gap: '12px'
         }}>
           <TrendingUpIcon sx={{ 
-            fontSize: { xs: '28px', md: '36px' }, 
+            fontSize: 22, 
             color: 'var(--admin-accent)' 
           }} />
           <Typography sx={{ 
-            fontSize: { xs: '20px', md: '28px' }, 
+            fontSize: 16, 
             fontWeight: '700', 
             color: 'var(--admin-text)' 
           }}>
@@ -140,7 +140,7 @@ export default function BestSellingPage() {
             }} />
             <Typography sx={{ 
               color: 'var(--admin-text-muted)', 
-              fontSize: { xs: '16px', md: '20px' } 
+              fontSize: 13 
             }}>
               محصولی یافت نشد
             </Typography>
@@ -179,7 +179,7 @@ export default function BestSellingPage() {
                               backgroundColor: index < 3 ? 'var(--admin-accent)' : 'rgba(120, 181, 104, 0.3)',
                               color: 'var(--admin-text)',
                               fontWeight: '700',
-                              fontSize: '14px'
+                              fontSize: 12
                             }}
                           />
                         </StyledTableCell>
@@ -188,8 +188,8 @@ export default function BestSellingPage() {
                             src={product.image || '/placeholder-product.png'}
                             alt={product.name}
                             sx={{
-                              width: 60,
-                              height: 60,
+                              width: 40,
+                              height: 40,
                               borderRadius: '8px',
                               backgroundColor: 'var(--admin-surface-alt)'
                             }}
@@ -199,7 +199,7 @@ export default function BestSellingPage() {
                         <StyledTableCell align="right">
                           <Typography sx={{ 
                             color: 'var(--admin-text)', 
-                            fontSize: '16px',
+                            fontSize: 13,
                             fontWeight: '600'
                           }}>
                             {product.name}
@@ -213,12 +213,12 @@ export default function BestSellingPage() {
                             justifyContent: 'flex-end'
                           }}>
                             <ShoppingCartIcon sx={{ 
-                              fontSize: '20px', 
+                              fontSize: 16, 
                               color: 'var(--admin-accent)' 
                             }} />
                             <Typography sx={{ 
                               color: 'var(--admin-accent)', 
-                              fontSize: '16px',
+                              fontSize: 13,
                               fontWeight: '700'
                             }}>
                               {formatNumber(product.total_sold || 0)}
@@ -228,7 +228,7 @@ export default function BestSellingPage() {
                         <StyledTableCell align="right">
                           <Typography sx={{ 
                             color: 'var(--admin-accent)', 
-                            fontSize: '16px',
+                            fontSize: 13,
                             fontWeight: '700'
                           }}>
                             {formatNumber(product.sale_price)} تومان
@@ -237,7 +237,7 @@ export default function BestSellingPage() {
                         <StyledTableCell align="right">
                           <Typography sx={{ 
                             color: product.quantity !== undefined && product.quantity > 0 ? 'var(--admin-accent)' : 'var(--admin-error)', 
-                            fontSize: '16px',
+                            fontSize: 13,
                             fontWeight: '600'
                           }}>
                             {product.quantity !== undefined ? formatNumber(product.quantity) : '-'}
@@ -291,7 +291,7 @@ export default function BestSellingPage() {
                       {/* Product Image */}
                       <CardMedia
                         component="img"
-                        height="200"
+                        height="140"
                         image={product.image || '/placeholder-product.png'}
                         alt={product.name}
                         sx={{
@@ -361,7 +361,7 @@ export default function BestSellingPage() {
                           </Typography>
                           <Typography sx={{ 
                             color: 'var(--admin-accent)', 
-                            fontSize: '16px',
+                            fontSize: 13,
                             fontWeight: '700'
                           }}>
                             {formatNumber(product.sale_price)} تومان
