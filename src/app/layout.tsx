@@ -11,6 +11,7 @@ import PWAHead from "./components/PWAHead";
 import AppShell from "./AppShell";
 import RepairHostRedirect from "./components/RepairHostRedirect";
 import BilliardHostRedirect from "./components/BilliardHostRedirect";
+import ShopHostRedirect from "./components/ShopHostRedirect";
 import MarketingRefTracker from "./components/MarketingRefTracker";
 import GoogleAnalytics from "./components/GoogleAnalytics";
 import { LEGACY_BROWSER_BOOTSTRAP } from "./legacyBrowserBootstrap";
@@ -118,6 +119,7 @@ export default function RootLayout({
         <PWAHead />
         <RepairHostRedirect />
         <BilliardHostRedirect />
+        <ShopHostRedirect />
         <MarketingRefTracker />
         <QueryClientProvider client={queryClient}>
         {/* <AuthProvider > */}

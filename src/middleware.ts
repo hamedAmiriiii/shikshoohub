@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { billiardPathFor, isBilliardHostname } from "./app/lib/billiardHosts";
 import { isRepairHostname, repairPathFor } from "./app/lib/repairHosts";
+import {
+  getShopCodeFromHostname,
+  shopHostPathFor,
+} from "./app/lib/shopHosts";
 
 function requestHosts(request: NextRequest) {
   return [request.headers.get("x-forwarded-host"), request.headers.get("host")]
@@ -14,6 +18,7 @@ function requestHosts(request: NextRequest) {
  * هیچ redirectای از / به /admin نگذار — لندینگ باید روی آدرس اصلی بماند.
  * روی دامنهٔ تعمیرات (مثل omidtamir.ir) همهٔ مسیرها تحت /repair می‌روند.
  * روی billiard.webinoplus.ir همهٔ مسیرها تحت /billiardkerman می‌روند.
+ * روی دامنهٔ اختصاصی فروشگاه (مثل shiikshoo.ir) همهٔ مسیرها تحت /{shopCode} می‌روند.
  */
 /**
  * لینک بازاریاب منوی آنلاین → مستقیم لندینگ منو (با حفظ ?mref=).
@@ -35,6 +40,16 @@ export function middleware(request: NextRequest) {
 
   if (isRepairHostname(hosts)) {
     const nextPath = repairPathFor(pathname);
+    if (nextPath) {
+      const url = request.nextUrl.clone();
+      url.pathname = nextPath;
+      return NextResponse.redirect(url);
+    }
+  }
+
+  const shopHostCode = getShopCodeFromHostname(hosts);
+  if (shopHostCode) {
+    const nextPath = shopHostPathFor(pathname, shopHostCode);
     if (nextPath) {
       const url = request.nextUrl.clone();
       url.pathname = nextPath;
