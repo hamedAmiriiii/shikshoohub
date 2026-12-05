@@ -52,23 +52,7 @@ export default function CustomerAuthShell({
 
         {children}
 
-        <Box sx={{ textAlign: "center", mt: 3 }}>
-          <Typography sx={{ color: "rgba(255,255,255,0.5)", fontSize: "12px", mb: 0.5 }}>
-            صاحب فروشگاه یا مدیر هستید؟
-          </Typography>
-          <Link
-            href="/admin/login"
-            sx={{
-              color: "#78b568",
-              fontSize: "13px",
-              fontWeight: 600,
-              textDecoration: "none",
-              "&:hover": { textDecoration: "underline" },
-            }}
-          >
-            ورود به پنل مدیریت فروشگاه
-          </Link>
-        </Box>
+       
       </Container>
       <ToastContainer position="top-center" rtl />
     </Box>

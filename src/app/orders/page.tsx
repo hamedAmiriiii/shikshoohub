@@ -104,6 +104,17 @@ export default function CustomerOrdersPage() {
     fetchOrders();
   }, [shopCode]);
 
+  const parseOrdersResponse = (res: unknown): Order[] => {
+    if (!res || typeof res !== "object") return [];
+    const body = res as Record<string, unknown>;
+    const raw = body.data ?? body;
+    if (Array.isArray(raw)) return raw as Order[];
+    if (raw && typeof raw === "object" && Array.isArray((raw as { data?: unknown }).data)) {
+      return (raw as { data: Order[] }).data;
+    }
+    return [];
+  };
+
   const fetchOrders = async () => {
     const token = getCustomerToken();
     if (!token) {
@@ -124,12 +135,14 @@ export default function CustomerOrdersPage() {
         token
       );
 
-      if (!res.hasError) {
-        // Handle paginated response
-        const ordersData = res.data || res || [];
-        setOrders(Array.isArray(ordersData) ? ordersData : []);
+      if (!res?.hasError) {
+        setOrders(parseOrdersResponse(res));
       } else {
-        toast.error("خطا در دریافت سفارشات");
+        toast.error(
+          (typeof res?.message === "string" && res.message) ||
+            (typeof res?.error === "string" && res.error) ||
+            "خطا در دریافت سفارشات",
+        );
       }
     } catch (error) {
       console.error("Error fetching orders:", error);
@@ -139,9 +152,22 @@ export default function CustomerOrdersPage() {
     }
   };
 
+  const openOrderDetails = (order: Order) => {
+    // my-orders خودش items را eager-load می‌کند؛ نیازی به درخواست جدا نیست
+    if (Array.isArray(order.items)) {
+      setSelectedOrder(order);
+      setDialogOpen(true);
+      return;
+    }
+    void fetchOrderDetails(order.id);
+  };
+
   const fetchOrderDetails = async (orderId: number) => {
     const token = getCustomerToken();
-    if (!token) return;
+    if (!token) {
+      toast.error("لطفاً ابتدا وارد شوید");
+      return;
+    }
 
     setDetailsLoading(true);
     try {
@@ -154,13 +180,20 @@ export default function CustomerOrdersPage() {
         true,
         token
       );
-console.log("res" , res);
 
-      if (!res.hasError) {
-        setSelectedOrder(res.data || res);
+      if (!res?.hasError) {
+        const detail =
+          res?.data && typeof res.data === "object" && !Array.isArray(res.data) && "id" in res.data
+            ? (res.data as Order)
+            : (res as Order);
+        setSelectedOrder(detail);
         setDialogOpen(true);
       } else {
-        toast.error("خطا در دریافت جزئیات سفارش");
+        toast.error(
+          (typeof res?.message === "string" && res.message) ||
+            (typeof res?.error === "string" && res.error) ||
+            "خطا در دریافت جزئیات سفارش",
+        );
       }
     } catch (error) {
       console.error("Error fetching order details:", error);
@@ -392,7 +425,7 @@ console.log("res" , res);
                         <Button
                           variant="outlined"
                           startIcon={detailsLoading ? <CircularProgress size={16} color="inherit" /> : <VisibilityIcon />}
-                          onClick={() => fetchOrderDetails(order.id)}
+                          onClick={() => openOrderDetails(order)}
                           disabled={detailsLoading}
                           sx={{
                             borderColor: "#667eea",

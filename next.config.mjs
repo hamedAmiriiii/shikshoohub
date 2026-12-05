@@ -3,6 +3,19 @@ const nextConfig = {
   // Next 15+: serverActions دیگر زیر experimental نیست
   serverActions: {
     bodySizeLimit: "10mb",
+    // Custom shop domains / reverse proxy: Origin may differ from Host
+    allowedOrigins: [
+      "webinoo-plus.ir",
+      "www.webinoo-plus.ir",
+      "webinoplus.ir",
+      "www.webinoplus.ir",
+      "shiikshoo.ir",
+      "www.shiikshoo.ir",
+      "omidtamir.ir",
+      "www.omidtamir.ir",
+      "billiard.webinoplus.ir",
+      "www.billiard.webinoplus.ir",
+    ],
   },
   transpilePackages: [
     "framer-motion",
