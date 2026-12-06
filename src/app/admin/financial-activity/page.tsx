@@ -674,6 +674,7 @@ export default function FinancialActivityPage() {
                   <TableBody>
                     {events.map((event) => {
                       const typeMeta = eventTypeLabel(event);
+                      const isIn = event.direction === "in";
                       return (
                         <StyledTableRow key={event.id}>
                           <StyledTableCell align="right" sx={{ minWidth: 160 }}>
