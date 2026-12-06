@@ -16,6 +16,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Modal,
   Skeleton,
   Divider,
 } from "@mui/material";
@@ -313,6 +314,7 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -636,12 +638,22 @@ export default function ProductDetailPage() {
                   onTouchStart={handleTouchStart}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
+                  onClick={() => setLightboxOpen(true)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setLightboxOpen(true);
+                    }
+                  }}
                   sx={{
                     position: "relative",
                     width: "100%",
-                    pt: { xs: "100%", md: "85%" },
+                    pt: { xs: "100%", md: "100%" },
                     bgcolor: "#fff",
                     overflow: "hidden",
+                    cursor: "zoom-in",
                   }}
                 >
                   <Box
@@ -667,8 +679,8 @@ export default function ProductDetailPage() {
                           src={img}
                           alt={`${product.name} - ${index + 1}`}
                           fill
-                          sizes="(max-width: 900px) 100vw, 45vw"
-                          style={{ objectFit: "contain", padding: 12 }}
+                          sizes="(max-width: 900px) 100vw, 50vw"
+                          style={{ objectFit: "contain", padding: 8 }}
                           priority={index === 0}
                         />
                       </Box>
@@ -694,9 +706,10 @@ export default function ProductDetailPage() {
                   {images.length > 1 && (
                     <>
                       <IconButton
-                        onClick={() =>
-                          setCurrentImageIndex((i) => Math.min(i + 1, images.length - 1))
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCurrentImageIndex((i) => Math.min(i + 1, images.length - 1));
+                        }}
                         disabled={currentImageIndex >= images.length - 1}
                         sx={{
                           position: "absolute",
@@ -713,7 +726,10 @@ export default function ProductDetailPage() {
                         <ChevronLeftIcon />
                       </IconButton>
                       <IconButton
-                        onClick={() => setCurrentImageIndex((i) => Math.max(i - 1, 0))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCurrentImageIndex((i) => Math.max(i - 1, 0));
+                        }}
                         disabled={currentImageIndex <= 0}
                         sx={{
                           position: "absolute",
@@ -1161,6 +1177,145 @@ export default function ProductDetailPage() {
           )}
         </Box>
       </Paper>
+
+      <Modal
+        open={lightboxOpen}
+        onClose={() => setLightboxOpen(false)}
+        sx={{ zIndex: 1400 }}
+      >
+        <Box
+          onClick={() => setLightboxOpen(false)}
+          sx={{
+            position: "fixed",
+            inset: 0,
+            bgcolor: "rgba(0,0,0,0.92)",
+            display: "flex",
+            flexDirection: "column",
+            outline: "none",
+          }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              px: 1.5,
+              py: 1,
+              color: "#fff",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Typography sx={{ fontSize: 13, opacity: 0.85 }}>
+              {currentImageIndex + 1} / {images.length}
+            </Typography>
+            <IconButton
+              onClick={() => setLightboxOpen(false)}
+              sx={{ color: "#fff" }}
+              aria-label="بستن"
+            >
+              <CloseIcon />
+            </IconButton>
+          </Box>
+
+          <Box
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            sx={{
+              position: "relative",
+              flex: 1,
+              minHeight: 0,
+              mx: { xs: 0.5, md: 4 },
+              mb: 1,
+            }}
+          >
+            <Image
+              src={images[currentImageIndex] || "/pic/nooImage.jfif"}
+              alt={`${product?.name || "محصول"} - بزرگ`}
+              fill
+              sizes="100vw"
+              style={{ objectFit: "contain" }}
+              priority
+            />
+            {images.length > 1 ? (
+              <>
+                <IconButton
+                  onClick={() =>
+                    setCurrentImageIndex((i) => Math.min(i + 1, images.length - 1))
+                  }
+                  disabled={currentImageIndex >= images.length - 1}
+                  sx={{
+                    position: "absolute",
+                    left: { xs: 4, md: 12 },
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    bgcolor: "rgba(255,255,255,0.2)",
+                    color: "#fff",
+                    "&:hover": { bgcolor: "rgba(255,255,255,0.35)" },
+                    "&:disabled": { opacity: 0.3 },
+                  }}
+                >
+                  <ChevronLeftIcon />
+                </IconButton>
+                <IconButton
+                  onClick={() => setCurrentImageIndex((i) => Math.max(i - 1, 0))}
+                  disabled={currentImageIndex <= 0}
+                  sx={{
+                    position: "absolute",
+                    right: { xs: 4, md: 12 },
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    bgcolor: "rgba(255,255,255,0.2)",
+                    color: "#fff",
+                    "&:hover": { bgcolor: "rgba(255,255,255,0.35)" },
+                    "&:disabled": { opacity: 0.3 },
+                  }}
+                >
+                  <ChevronRightIcon />
+                </IconButton>
+              </>
+            ) : null}
+          </Box>
+
+          {images.length > 1 ? (
+            <Box
+              onClick={(e) => e.stopPropagation()}
+              sx={{
+                display: "flex",
+                gap: 1,
+                px: 2,
+                pb: 2,
+                overflowX: "auto",
+                justifyContent: "center",
+              }}
+            >
+              {images.map((img, index) => (
+                <Box
+                  key={index}
+                  onClick={() => setCurrentImageIndex(index)}
+                  sx={{
+                    position: "relative",
+                    width: 56,
+                    height: 56,
+                    flexShrink: 0,
+                    borderRadius: 1,
+                    overflow: "hidden",
+                    cursor: "pointer",
+                    border:
+                      index === currentImageIndex
+                        ? `2px solid ${PRIMARY}`
+                        : "2px solid transparent",
+                    opacity: index === currentImageIndex ? 1 : 0.65,
+                  }}
+                >
+                  <Image src={img} alt="" fill sizes="56px" style={{ objectFit: "cover" }} />
+                </Box>
+              ))}
+            </Box>
+          ) : null}
+        </Box>
+      </Modal>
 
       <Dialog
         open={showReturnGuide}
