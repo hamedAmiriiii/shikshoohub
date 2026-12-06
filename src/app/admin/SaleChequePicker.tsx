@@ -57,7 +57,10 @@ export default function SaleChequePicker({
   const choices = options.filter((cheque) => {
     if (selectedIds.includes(cheque.id)) return false;
     const amount = parseAmount(cheque.amount);
-    return amount > 0 && amount <= room + 0.02;
+    if (amount <= 0) return false;
+    // چک اول می‌تواند بزرگ‌تر از فاکتور باشد؛ چک‌های بعدی فقط تا سقف باقی‌مانده
+    if (selectedIds.length === 0) return true;
+    return amount <= room + 0.02;
   });
 
   return (

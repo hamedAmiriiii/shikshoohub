@@ -13,6 +13,9 @@ export type PurchaseDebtPayment = {
   id?: number;
   card_amount?: number;
   cash_amount?: number;
+  cheque_amount?: number;
+  cheque_id?: number | null;
+  cheque_number?: string | null;
   amount?: number;
   note?: string | null;
   paid_at?: string | null;

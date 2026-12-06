@@ -197,13 +197,54 @@ export function filterChequesMatchingAmount(cheques: Cheque[], amount: number): 
   return cheques.filter((c) => parseAmount(c.amount) === amount);
 }
 
-/** چک‌های دریافتی که مبلغ‌شان کمتر یا برابر مبلغ قابل پرداخت است (برای فروش ترکیبی چک + نقد/کارت) */
-export function filterChequesForSale(cheques: Cheque[], payableAmount: number): Cheque[] {
+/** رقم‌های پایانی موبایل برای تطبیق با فیلدهای چک */
+export function chequePhoneDigits(phone: string | null | undefined): string {
+  const persian = "۰۱۲۳۴۵۶۷۸۹";
+  const arabic = "٠١٢٣٤٥٦٧٨٩";
+  let digits = String(phone ?? "")
+    .replace(/[۰-۹]/g, (c) => String(persian.indexOf(c)))
+    .replace(/[٠-٩]/g, (c) => String(arabic.indexOf(c)))
+    .replace(/\D/g, "");
+  if (digits.startsWith("98") && digits.length >= 12) digits = digits.slice(-10);
+  if (digits.startsWith("0") && digits.length >= 11) digits = digits.slice(-10);
+  if (digits.length === 10 && digits.startsWith("9")) return digits;
+  return digits.slice(-10);
+}
+
+/** آیا چک به این شماره مشتری مربوط است؟ (پرداخت‌کننده / عنوان / یادداشت) */
+export function chequeMatchesCustomerPhone(
+  cheque: Cheque,
+  customerPhone: string | null | undefined,
+): boolean {
+  const needle = chequePhoneDigits(customerPhone);
+  if (needle.length < 10) return false;
+  const haystack = [cheque.payee, cheque.title, cheque.note, cheque.bank_name]
+    .map((part) => chequePhoneDigits(String(part ?? "")))
+    .join(" ");
+  if (haystack.includes(needle)) return true;
+  const raw = [cheque.payee, cheque.title, cheque.note]
+    .map((part) => String(part ?? ""))
+    .join(" ");
+  return raw.includes(needle) || raw.includes(`0${needle}`);
+}
+
+/**
+ * چک‌های قابل انتخاب در فروش:
+ * اگر شماره مشتری باشد → چک‌های همان مشتری (هر مبلغی؛ بزرگ‌تر از فاکتور هم مجاز).
+ * بدون شماره → فقط چک‌هایی که مبلغ‌شان ≤ قابل‌پرداخت است.
+ */
+export function filterChequesForSale(
+  cheques: Cheque[],
+  payableAmount: number,
+  customerPhone?: string | null,
+): Cheque[] {
+  const withAmount = cheques.filter((c) => parseAmount(c.amount) > 0);
+  const phone = String(customerPhone ?? "").trim();
+  if (phone && chequePhoneDigits(phone).length >= 10) {
+    return withAmount.filter((c) => chequeMatchesCustomerPhone(c, phone));
+  }
   if (payableAmount <= 0) return [];
-  return cheques.filter((c) => {
-    const amt = parseAmount(c.amount);
-    return amt > 0 && amt <= payableAmount;
-  });
+  return withAmount.filter((c) => parseAmount(c.amount) <= payableAmount + 0.02);
 }
 
 export function formatChequeOptionLabel(cheque: Cheque): string {

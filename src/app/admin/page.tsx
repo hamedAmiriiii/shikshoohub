@@ -378,8 +378,8 @@ export default function ShoppingPage() {
   }, [editingPurchaseId, editOriginalPayable, salePayableAmount]);
 
   const matchingCheques = useMemo(
-    () => filterChequesForSale(availableCheques, salePayableAmount),
-    [availableCheques, salePayableAmount],
+    () => filterChequesForSale(availableCheques, salePayableAmount, phone),
+    [availableCheques, salePayableAmount, phone],
   );
 
   const selectedChequeId = selectedChequeIds[0] ?? null;
@@ -1929,8 +1929,13 @@ export default function ShoppingPage() {
         setIsSubmitting(false);
         return;
       }
-      if (selectedChequeAmount <= 0 || selectedChequeAmount > salePayableAmount) {
-        toast.error("مبلغ چک باید کمتر یا برابر مبلغ قابل پرداخت باشد");
+      if (selectedChequeAmount <= 0) {
+        toast.error("مبلغ چک نامعتبر است");
+        setIsSubmitting(false);
+        return;
+      }
+      if (!isIranMobile(normalizeIranMobile(phone || ""))) {
+        toast.error("برای فروش چکی، شماره موبایل مشتری الزامی است");
         setIsSubmitting(false);
         return;
       }
@@ -2014,7 +2019,8 @@ export default function ShoppingPage() {
       loadData.cheque_id = selectedChequeIds[0];
       let cash = 0;
       let card = 0;
-      if (chequeRemainder > 0) {
+      const chequeCoversOrExceeds = selectedChequeAmount + 0.02 >= salePayableAmount;
+      if (!chequeCoversOrExceeds && chequeRemainder > 0) {
         if (settlementMode === "card_all") {
           card = chequeRemainder;
         } else if (settlementMode === "cash_all") {
@@ -2031,7 +2037,7 @@ export default function ShoppingPage() {
           cash = parseAmountInput(cashAmountInput);
         }
       }
-      if (cash + card + selectedChequeAmount !== salePayableAmount) {
+      if (!chequeCoversOrExceeds && cash + card + selectedChequeAmount !== salePayableAmount) {
         const msg = "نقد + کارت + مبلغ چک باید برابر مبلغ قابل پرداخت باشد";
         setPaymentSplitError(msg);
         toast.error(msg);
@@ -4003,28 +4009,8 @@ export default function ShoppingPage() {
                           color: "var(--admin-accent)", 
                           fontSize: { xs: "11px", md: "13px" }
                         }}>
-                          اعتبار موجود: {formatNumber(credit)} تومان
+                          اعتبار: {formatNumber(credit)} تومان
                         </Typography>
-                        {useCreditAmount > 0 ? (
-                          <Typography sx={{ 
-                            color: "var(--admin-text-muted)", 
-                            fontSize: { xs: "10px", md: "11px" },
-                            mt: 0.5,
-                          }}>
-                            مصرف این خرید (مضارب ۱۰۰۰): {formatNumber(useCreditAmount)} تومان
-                            {credit - useCreditAmount >= 1
-                              ? ` — باقی در حساب: ${formatNumber(credit - useCreditAmount)}`
-                              : ""}
-                          </Typography>
-                        ) : (
-                          <Typography sx={{ 
-                            color: "var(--admin-text-muted)", 
-                            fontSize: { xs: "10px", md: "11px" },
-                            mt: 0.5,
-                          }}>
-                            برای این سبد مبلغ قابل‌مصرف هزارتومانی نیست؛ اعتبار دست‌نخورده می‌ماند
-                          </Typography>
-                        )}
                       </Box>
                     )}
                     {customerClubEnabled && loyaltyCreditEnabled && phone.trim() !== "" ? (

@@ -891,10 +891,19 @@ export default function AdminClassicPosView({
               />
               {!loadingAvailableCheques && matchingCheques.length === 0 && (
                 <Typography sx={{ fontSize: "10px", color: "var(--admin-error-soft)" }}>
-                  چک مناسب نیست — با + ثبت کنید (مبلغ می‌تواند کمتر از فاکتور باشد)
+                  {phone?.trim()
+                    ? "چکی با این شماره نیست — با + ثبت کنید (پرداخت‌کننده = موبایل)"
+                    : "شماره موبایل مشتری را وارد کنید تا چک‌هایش بیاید"}
                 </Typography>
               )}
-              {selectedChequeId && chequeRemainder === 0 && (
+              {selectedChequeId && selectedChequeAmount > salePayableAmount + 0.02 && (
+                <Typography sx={{ fontSize: "10px", color: "var(--admin-accent)" }}>
+                  مبلغ چک بیشتر از فاکتور است؛ فقط مبلغ فاکتور از چک کم می‌شود
+                </Typography>
+              )}
+              {selectedChequeId &&
+                selectedChequeAmount <= salePayableAmount + 0.02 &&
+                chequeRemainder === 0 && (
                 <Typography sx={{ fontSize: "10px", color: "var(--admin-online)" }}>
                   چک کل مبلغ را پوشش می‌دهد — نقد/کارت صفر
                 </Typography>

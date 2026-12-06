@@ -548,23 +548,9 @@ export default function AdminMenuModeCartPanel({
           </Typography>
         )}
         {!checkingCredit && credit > 0 && (
-          <Box>
-            <Typography sx={{ fontSize: fs(10), color: "var(--admin-accent)", fontWeight: 600 }}>
-              اعتبار: {formatNumber(credit)}
-            </Typography>
-            {useCreditAmount > 0 ? (
-              <Typography sx={{ fontSize: fs(9), color: "var(--admin-text-muted)" }}>
-                مصرف (×۱۰۰۰): {formatNumber(useCreditAmount)}
-                {credit - useCreditAmount >= 1
-                  ? ` — باقی: ${formatNumber(credit - useCreditAmount)}`
-                  : ""}
-              </Typography>
-            ) : (
-              <Typography sx={{ fontSize: fs(9), color: "var(--admin-text-muted)" }}>
-                قابل‌مصرف هزارتومانی برای این سبد نیست
-              </Typography>
-            )}
-          </Box>
+          <Typography sx={{ fontSize: fs(10), color: "var(--admin-accent)", fontWeight: 600 }}>
+            اعتبار: {formatNumber(credit)}
+          </Typography>
         )}
         {showSkipCreditEarn && phone.trim() !== "" ? (
           <FormControlLabel
@@ -771,10 +757,19 @@ export default function AdminMenuModeCartPanel({
             />
             {!loadingAvailableCheques && matchingCheques.length === 0 && (
               <Typography sx={{ fontSize: fs(8), color: "var(--admin-error-soft)", lineHeight: 1.3 }}>
-                چک مناسب نیست — با + ثبت کنید
+                {phone?.trim()
+                  ? "چکی با این شماره نیست — با + ثبت کنید (پرداخت‌کننده = موبایل)"
+                  : "شماره موبایل مشتری را وارد کنید تا چک‌هایش بیاید"}
               </Typography>
             )}
-            {selectedChequeId && chequeRemainder === 0 && (
+            {selectedChequeId && selectedChequeAmount > salePayableAmount + 0.02 && (
+              <Typography sx={{ fontSize: fs(8), color: "var(--admin-accent)", lineHeight: 1.3 }}>
+                مبلغ چک بیشتر از فاکتور است؛ فقط مبلغ فاکتور از چک کم می‌شود و مانده برای تسویه بعدی می‌ماند
+              </Typography>
+            )}
+            {selectedChequeId &&
+              selectedChequeAmount <= salePayableAmount + 0.02 &&
+              chequeRemainder === 0 && (
               <Typography sx={{ fontSize: fs(8), color: "var(--admin-online)", lineHeight: 1.3 }}>
                 چک کل مبلغ را پوشش می‌دهد
               </Typography>
