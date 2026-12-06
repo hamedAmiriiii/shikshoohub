@@ -102,6 +102,27 @@ type DayEvent = {
   href?: string | null;
 };
 
+function eventTypeLabel(event: DayEvent): { text: string; color: string } {
+  const kind = event.kind || "";
+  const method = event.method || "";
+  if (kind === "sale_debt" || kind === "sale_installment" || kind === "sale_cheque") {
+    return { text: "ثبت طلب", color: "var(--admin-text-muted)" };
+  }
+  if (kind === "debt_settle" && method === "cheque") {
+    return { text: "چک بابت نسیه", color: "var(--admin-accent)" };
+  }
+  if (kind === "cheque_transfer") {
+    return { text: "ظهرنویسی", color: "var(--admin-error, #f87171)" };
+  }
+  if (method === "credit") {
+    return { text: "نسیه خرید", color: "var(--admin-error, #f87171)" };
+  }
+  if (event.direction === "in") {
+    return { text: "دریافتی نقدی", color: "var(--admin-accent)" };
+  }
+  return { text: "پرداختی نقدی", color: "var(--admin-error, #f87171)" };
+}
+
 type Report = {
   meta: {
     filter: FilterMode;
@@ -433,13 +454,13 @@ export default function FinancialActivityPage() {
               }}
             >
               <StatCard
-                label="جمع دریافتی"
+                label="جمع نقدی دریافتی"
                 count={bucket(inflow, "total").count}
                 amount={bucket(inflow, "total").amount}
                 color="var(--admin-accent)"
               />
               <StatCard
-                label="جمع پرداختی"
+                label="جمع نقدی پرداختی"
                 count={bucket(outflow, "total").count}
                 amount={bucket(outflow, "total").amount}
                 color="var(--admin-error, #f87171)"
@@ -455,7 +476,7 @@ export default function FinancialActivityPage() {
                 }}
               >
                 <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)", mb: 0.4 }}>
-                  خالص دوره
+                  خالص نقدی دوره
                 </Typography>
                 <Typography
                   sx={{
@@ -465,6 +486,9 @@ export default function FinancialActivityPage() {
                   }}
                 >
                   {formatNumber(net)} تومان
+                </Typography>
+                <Typography sx={{ fontSize: 11, color: "var(--admin-text-muted)", mt: 0.5 }}>
+                  نسیه جدید، تسویه با چک، ظهرنویسی و نسیه خرید در جمع نقدی نیستند؛ فقط در جدول و کارت‌های زیر
                 </Typography>
               </Paper>
             </Box>
@@ -649,7 +673,7 @@ export default function FinancialActivityPage() {
                   </TableHead>
                   <TableBody>
                     {events.map((event) => {
-                      const isIn = event.direction === "in";
+                      const typeMeta = eventTypeLabel(event);
                       return (
                         <StyledTableRow key={event.id}>
                           <StyledTableCell align="right" sx={{ minWidth: 160 }}>
@@ -689,11 +713,11 @@ export default function FinancialActivityPage() {
                               sx={{
                                 fontSize: 12,
                                 fontWeight: 700,
-                                color: isIn ? "var(--admin-accent)" : "var(--admin-error, #f87171)",
+                                color: typeMeta.color,
                                 whiteSpace: "nowrap",
                               }}
                             >
-                              {isIn ? "دریافتی" : "پرداختی"}
+                              {typeMeta.text}
                             </Typography>
                           </StyledTableCell>
                           <StyledTableCell align="center" sx={{ whiteSpace: "nowrap" }}>
