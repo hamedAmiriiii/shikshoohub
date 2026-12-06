@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Autocomplete,
   Box,
   Button,
   Chip,
@@ -15,6 +16,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
@@ -197,6 +199,7 @@ export default function FinancialActivityPage() {
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState<Report | null>(null);
   const [directionTab, setDirectionTab] = useState<"all" | "in" | "out">("all");
+  const [partyFilter, setPartyFilter] = useState("");
 
   const load = useCallback(async () => {
     if (filter === "custom" && !appliedFrom && !appliedTo) {
@@ -264,11 +267,29 @@ export default function FinancialActivityPage() {
     setAppliedTo(to || from);
   };
 
+  const partyOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const item of report?.events ?? []) {
+      const party = (item.party || "").trim();
+      if (party) names.add(party);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, "fa"));
+  }, [report]);
+
   const events = useMemo(() => {
-    const list = report?.events ?? [];
-    if (directionTab === "all") return list;
-    return list.filter((item) => item.direction === directionTab);
-  }, [report, directionTab]);
+    let list = report?.events ?? [];
+    if (directionTab !== "all") {
+      list = list.filter((item) => item.direction === directionTab);
+    }
+    const q = partyFilter.trim().toLowerCase();
+    if (q) {
+      list = list.filter((item) => {
+        const party = (item.party || "").trim().toLowerCase();
+        return party !== "" && (party === q || party.includes(q));
+      });
+    }
+    return list;
+  }, [report, directionTab, partyFilter]);
 
   const inflow = report?.summary?.inflow;
   const outflow = report?.summary?.outflow;
@@ -512,7 +533,15 @@ export default function FinancialActivityPage() {
               />
             </Box>
 
-            <Box sx={{ display: "flex", gap: 0.75, mb: 1, flexWrap: "wrap" }}>
+            <Box
+              sx={{
+                display: "flex",
+                gap: 0.75,
+                mb: 1,
+                flexWrap: "wrap",
+                alignItems: "center",
+              }}
+            >
               {(
                 [
                   { value: "all", label: "همه" },
@@ -537,6 +566,45 @@ export default function FinancialActivityPage() {
                   }}
                 />
               ))}
+              <Autocomplete
+                freeSolo
+                size="small"
+                options={partyOptions}
+                value={partyFilter}
+                onInputChange={(_, value) => setPartyFilter(value)}
+                onChange={(_, value) =>
+                  setPartyFilter(typeof value === "string" ? value : value || "")
+                }
+                sx={{ minWidth: { xs: "100%", sm: 220 }, flex: { sm: "0 1 260px" } }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="طرف حساب"
+                    placeholder="نام یا شماره"
+                    sx={{
+                      "& .MuiOutlinedInput-root": {
+                        bgcolor: "var(--admin-surface)",
+                        fontSize: 13,
+                      },
+                      "& .MuiInputLabel-root": { fontSize: 13 },
+                    }}
+                  />
+                )}
+              />
+              {partyFilter.trim() ? (
+                <Chip
+                  label="پاک کردن طرف حساب"
+                  size="small"
+                  clickable
+                  onClick={() => setPartyFilter("")}
+                  sx={{
+                    fontWeight: 600,
+                    bgcolor: "var(--admin-surface)",
+                    color: "var(--admin-text-muted)",
+                    border: "1px solid var(--admin-border)",
+                  }}
+                />
+              ) : null}
             </Box>
 
             {events.length === 0 ? (
@@ -551,7 +619,9 @@ export default function FinancialActivityPage() {
                 }}
               >
                 <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>
-                  در این بازه اتفاقی ثبت نشده است
+                  {partyFilter.trim() || directionTab !== "all"
+                    ? "موردی با این فیلتر پیدا نشد"
+                    : "در این بازه اتفاقی ثبت نشده است"}
                 </Typography>
               </Paper>
             ) : (
