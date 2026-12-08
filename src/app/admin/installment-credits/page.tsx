@@ -88,8 +88,8 @@ export default function InstallmentCreditsPage() {
   const openCreate = () => {
     setEditing(null);
     setPhone("");
-    setCreditDisplay("");
-    setInstallmentCreditDisplay("");
+    setCreditDisplay("0");
+    setInstallmentCreditDisplay("0");
     setFormOpen(true);
   };
 
@@ -98,18 +98,16 @@ export default function InstallmentCreditsPage() {
     setFormOpen(false);
     setEditing(null);
     setPhone("");
-    setCreditDisplay("");
-    setInstallmentCreditDisplay("");
+    setCreditDisplay("0");
+    setInstallmentCreditDisplay("0");
   };
 
   const handleEditCredit = (item: unknown) => {
     const row = toCreditRow(item);
     setEditing(row);
     setPhone(row.phone);
-    setCreditDisplay(row.credit ? formatAmountInput(String(Math.round(row.credit))) : "");
-    setInstallmentCreditDisplay(
-      row.installment_credit ? formatAmountInput(String(Math.round(row.installment_credit))) : "",
-    );
+    setCreditDisplay(formatAmountInput(String(Math.round(row.credit || 0))));
+    setInstallmentCreditDisplay(formatAmountInput(String(Math.round(row.installment_credit || 0))));
     setFormOpen(true);
   };
 

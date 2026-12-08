@@ -367,6 +367,15 @@ export default function AdminClassicPosView({
           ) : null}
 
           <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, flex: "1 1 160px", minWidth: 140, maxWidth: 220 }}>
+            <PhoneNumberInput
+              key={phoneInputKey ?? `classic-phone-${activeCartIndex}`}
+              name="classic-phone"
+              defaultValue={phone}
+              onChange={onChangePhone}
+              size="small"
+              compact
+              sx={{ width: "100%", ...compactFieldSx }}
+            />
             {askCustomerName ? (
               <TextField
                 value={customerName}
@@ -402,15 +411,6 @@ export default function AdminClassicPosView({
                 sx={compactFieldSx}
               />
             ) : null}
-            <PhoneNumberInput
-              key={phoneInputKey ?? `classic-phone-${activeCartIndex}`}
-              name="classic-phone"
-              defaultValue={phone}
-              onChange={onChangePhone}
-              size="small"
-              compact
-              sx={{ width: "100%", ...compactFieldSx }}
-            />
             {saleDateEditEnabled && onSaleDateChange && (
               <Box
                 sx={{

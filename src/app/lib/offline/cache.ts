@@ -20,6 +20,7 @@ export type CachedCustomerCredit = {
   phone: string;
   credit: number;
   useCredit: number;
+  name?: string;
   updatedAt: number;
 };
 
@@ -89,14 +90,16 @@ export async function upsertCustomerCreditCache(entry: {
   phone: string;
   credit: number;
   useCredit: number;
+  name?: string;
 }): Promise<void> {
   const phone = entry.phone.trim();
   if (!phone) return;
 
+  const name = entry.name?.trim() || undefined;
   const existing = (await getKvCache<CachedCustomerCredit[]>(CUSTOMERS_CACHE_IDB_KEY)) ?? [];
   const filtered = existing.filter((c) => c.phone !== phone);
   const next: CachedCustomerCredit[] = [
-    { phone, credit: entry.credit, useCredit: entry.useCredit, updatedAt: Date.now() },
+    { phone, credit: entry.credit, useCredit: entry.useCredit, name, updatedAt: Date.now() },
     ...filtered,
   ].slice(0, 500);
 

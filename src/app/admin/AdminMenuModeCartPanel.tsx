@@ -464,6 +464,18 @@ export default function AdminMenuModeCartPanel({
           onAdd={onAddCart}
           onClearOrRemove={onClearCart}
         />
+        <PhoneNumberInput
+          key={phoneInputKey ?? `menu-phone-${activeCartIndex}`}
+          name="menu-phone"
+          defaultValue={phone}
+          onChange={onChangePhone}
+          size="small"
+          compact
+          sx={{
+            width: "100%",
+            ...fieldSx,
+          }}
+        />
         {askCustomerName ? (
           <TextField
             value={customerName}
@@ -500,18 +512,6 @@ export default function AdminMenuModeCartPanel({
             sx={fieldSx}
           />
         ) : null}
-        <PhoneNumberInput
-          key={phoneInputKey ?? `menu-phone-${activeCartIndex}`}
-          name="menu-phone"
-          defaultValue={phone}
-          onChange={onChangePhone}
-          size="small"
-          compact
-          sx={{
-            width: "100%",
-            ...fieldSx,
-          }}
-        />
         {saleDateEditEnabled && onSaleDateChange && (
           <Box
             sx={{

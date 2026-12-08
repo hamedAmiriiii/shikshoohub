@@ -760,6 +760,7 @@ export default function ShoppingPage() {
         setActiveCartIndex(0);
         applyCartSlot(empty);
         setSaleDate(todayJalaliDateObject());
+        setBackPrice(0);
         if (options?.clearScanned) setScannedCode("");
         return;
       }
@@ -877,13 +878,27 @@ export default function ShoppingPage() {
   }, []);
 
   
+  const stripAdminReturnQueryParams = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (!params.has("price") && !params.has("phone")) return;
+    params.delete("price");
+    // phone فقط برای پر کردن اولیه سبد است؛ بعد از اعمال از URL حذف می‌شود تا رفرش دوباره مبلغ برگشتی نسازد
+    params.delete("phone");
+    const qs = params.toString();
+    router.replace(qs ? `/admin?${qs}` : "/admin", { scroll: false });
+  }, [router, searchParams]);
+
   useEffect(() => {
     const price = searchParams.get("price");
-    const priceNum = Number.parseInt(price || "", 10);
+    if (!price) return;
+    const priceNum = Number.parseInt(price, 10);
     if (Number.isFinite(priceNum) && priceNum > 0) {
       setBackPrice(priceNum);
     }
-  }, [searchParams]);
+    // یک‌بار مصرف از URL؛ state روی سبد می‌ماند تا فروش تعویضی تمام شود
+    stripAdminReturnQueryParams();
+  }, [searchParams, stripAdminReturnQueryParams]);
 
   const refreshShopDashboard = useCallback(async () => {
     if (isRefreshingDashboard) return;
@@ -1732,6 +1747,7 @@ export default function ShoppingPage() {
         suppressCartPersistRef.current = true;
       }
       resetCartAfterSale();
+      setBackPrice(0);
       if (editingPurchaseId) {
         editLoadedRef.current = null;
         setEditingPurchaseId(null);
@@ -1739,11 +1755,21 @@ export default function ShoppingPage() {
         setEditHasReturns(false);
         setEditReuseCredit(false);
         setEditOriginalPayable(null);
+      }
+      if (editingPurchaseId || searchParams.get("price") || searchParams.get("phone")) {
         router.replace("/admin");
       }
       setIsSubmitting(false);
     },
-    [applyLocalStockDeduction, buildSaleReceiptFromCurrentSale, cart, resetCartAfterSale, editingPurchaseId, router],
+    [
+      applyLocalStockDeduction,
+      buildSaleReceiptFromCurrentSale,
+      cart,
+      resetCartAfterSale,
+      editingPurchaseId,
+      router,
+      searchParams,
+    ],
   );
 
   const handlePrintLastSaleReceipt = useCallback(() => {
@@ -2399,6 +2425,7 @@ export default function ShoppingPage() {
     } else {
       setCredit(0);
       setUseCreditAmount(0);
+      setCustomerName("");
     }
   };
 
@@ -2483,13 +2510,20 @@ export default function ShoppingPage() {
   const checkCredit = async (phoneNumber: string) => {
     setCheckingCredit(true);
 
+    const applyCustomerName = (rawName: unknown) => {
+      const name = typeof rawName === "string" ? rawName.trim() : "";
+      setCustomerName(name);
+    };
+
     if (!navigator.onLine) {
       try {
         const cached = await findCustomerCreditInCache(phoneNumber);
         if (cached) {
           setCredit(cached.credit);
+          applyCustomerName(cached.name);
         } else {
           setCredit(0);
+          applyCustomerName("");
           toast.warn("اعتبار مشتری در حالت آفلاین در دسترس نیست");
         }
       } finally {
@@ -2506,6 +2540,7 @@ export default function ShoppingPage() {
       if (res.hasError) {
         setCredit(0);
         setUseCreditAmount(0);
+        applyCustomerName("");
         return;
       }
       
@@ -2515,20 +2550,27 @@ export default function ShoppingPage() {
       
       const creditValue = data.credit ? parseFloat(String(data.credit)) : 0;
       const useCreditValue = data.use_credit ? parseFloat(String(data.use_credit)) : 0;
+      const customerNameValue =
+        (typeof data.name === "string" && data.name) ||
+        (typeof data.customer_name === "string" && data.customer_name) ||
+        "";
       
       console.log("Credit Values:", { creditValue, useCreditValue });
 
       setCredit(creditValue);
+      applyCustomerName(customerNameValue);
       // مبلغ مصرف از سبد با تقسیم هزارتومانی محاسبه می‌شود (effect جدا)
       void upsertCustomerCreditCache({
         phone: phoneNumber,
         credit: creditValue,
         useCredit: useCreditValue,
+        name: typeof customerNameValue === "string" ? customerNameValue : "",
       });
     } catch (error) {
       console.error("Error checking credit:", error);
       setCredit(0);
       setUseCreditAmount(0);
+      applyCustomerName("");
     } finally {
       setCheckingCredit(false);
     }
@@ -2566,6 +2608,10 @@ export default function ShoppingPage() {
 
       // بعد از ثبت/یافتن کاربر، شماره را در فرم خرید هم قرار می‌دهیم.
       setPhone(normalizedPhone);
+      if (askCustomerName && trimmedName) {
+        setCustomerName(trimmedName);
+      }
+      void checkCredit(normalizedPhone);
       setRegisterPhone('');
       setRegisterName('');
     } catch (error) {
@@ -3882,6 +3928,34 @@ export default function ShoppingPage() {
                       onAdd={addCartSlot}
                       onClearOrRemove={clearMenuCart}
                     />
+                    <PhoneNumberInput
+                      key={`phone-${activeCartIndex}`}
+                      name="phone"
+                      defaultValue={phone}
+                      onChange={onChangePhone}
+                      size="small"
+                      sx={{
+                        width: '100%',
+                        "& .MuiOutlinedInput-root": {
+                          backgroundColor: "var(--admin-surface-alt)",
+                          color: "var(--admin-text)",
+                          "& fieldset": {
+                            borderColor: "var(--admin-border)",
+                          },
+                          "&:hover fieldset": {
+                            borderColor: "var(--admin-accent)",
+                          },
+                          "&.Mui-focused fieldset": {
+                            borderColor: "var(--admin-accent)",
+                          },
+                        },
+                        "& .MuiInputBase-input": {
+                          color: "var(--admin-text)",
+                          fontSize: { xs: "12px", md: "13px" },
+                          padding: { xs: "8px 10px", md: "10px 12px" },
+                        },
+                      }}
+                    />
                     {askCustomerName ? (
                       <TextField
                         value={customerName}
@@ -3939,34 +4013,6 @@ export default function ShoppingPage() {
                         }}
                       />
                     ) : null}
-                    <PhoneNumberInput
-                      key={`phone-${activeCartIndex}`}
-                      name="phone"
-                      defaultValue={phone}
-                      onChange={onChangePhone}
-                      size="small"
-                      sx={{
-                        width: '100%',
-                        "& .MuiOutlinedInput-root": {
-                          backgroundColor: "var(--admin-surface-alt)",
-                          color: "var(--admin-text)",
-                          "& fieldset": {
-                            borderColor: "var(--admin-border)",
-                          },
-                          "&:hover fieldset": {
-                            borderColor: "var(--admin-accent)",
-                          },
-                          "&.Mui-focused fieldset": {
-                            borderColor: "var(--admin-accent)",
-                          },
-                        },
-                        "& .MuiInputBase-input": {
-                          color: "var(--admin-text)",
-                          fontSize: { xs: "12px", md: "13px" },
-                          padding: { xs: "8px 10px", md: "10px 12px" },
-                        },
-                      }}
-                    />
                     {saleDateEditEnabled && (
                       <Box>
                         <Box
