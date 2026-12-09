@@ -18,9 +18,24 @@ export type PurchaseDebtPayment = {
   cheque_number?: string | null;
   amount?: number;
   note?: string | null;
+  settlement_batch_id?: string | null;
   paid_at?: string | null;
   shop_account_id?: number | null;
   shop_account_name?: string | null;
+};
+
+export type PurchaseDebtPaymentBatch = {
+  settlement_batch_id: string;
+  paid_at?: string | null;
+  card_amount?: number;
+  cash_amount?: number;
+  cheque_amount?: number;
+  amount?: number;
+  note?: string | null;
+  shop_account_id?: number | null;
+  shop_account_name?: string | null;
+  purchase_ids?: number[];
+  invoice_count?: number;
 };
 
 export type PurchaseDebtProduct = {
@@ -140,6 +155,41 @@ export function extractDebtInvoiceList(res: unknown): PurchaseDebtInvoice[] {
   }
 
   return list.map((item) => normalizeDebtInvoice(item as Record<string, unknown>));
+}
+
+export function extractDebtPaymentBatches(res: unknown): PurchaseDebtPaymentBatch[] {
+  if (!res || typeof res !== "object") return [];
+  const obj = res as Record<string, unknown>;
+  const raw = Array.isArray(obj.payment_batches) ? obj.payment_batches : [];
+  return raw
+    .map((item) => {
+      const row = item as Record<string, unknown>;
+      const batchId = String(row.settlement_batch_id ?? "").trim();
+      if (!batchId) return null;
+      return {
+        settlement_batch_id: batchId,
+        paid_at: typeof row.paid_at === "string" ? row.paid_at : null,
+        card_amount: Number(row.card_amount || 0),
+        cash_amount: Number(row.cash_amount || 0),
+        cheque_amount: Number(row.cheque_amount || 0),
+        amount: Number(row.amount || 0),
+        note: typeof row.note === "string" ? row.note : null,
+        shop_account_id: row.shop_account_id != null ? Number(row.shop_account_id) : null,
+        shop_account_name: typeof row.shop_account_name === "string" ? row.shop_account_name : null,
+        purchase_ids: Array.isArray(row.purchase_ids)
+          ? row.purchase_ids.map((id) => Number(id)).filter((id) => id > 0)
+          : [],
+        invoice_count: Number(row.invoice_count || 0),
+      } satisfies PurchaseDebtPaymentBatch;
+    })
+    .filter((row): row is PurchaseDebtPaymentBatch => row != null);
+}
+
+export function paymentMethodLabel(card = 0, cash = 0, cheque = 0): string {
+  if (cheque > 0 && card <= 0 && cash <= 0) return "چک";
+  if (card > 0 && cash > 0) return "ترکیبی";
+  if (card > 0) return "کارت";
+  return "نقد";
 }
 
 export function getDebtInvoiceId(invoice: PurchaseDebtInvoice): number {

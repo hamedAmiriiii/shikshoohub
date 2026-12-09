@@ -141,11 +141,16 @@ export default function BeneficiaryBulkDebtPayDialog({
 
     setLoading(true);
     let successCount = 0;
+    const settlementBatchId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `doc-batch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     try {
       for (const row of allocations) {
         const res = await FetchWithJwtClient("POST", `/api/invoices/${row.id}/settle`, {
           amount: row.pay,
           shop_account_id: accountId,
+          settlement_batch_id: settlementBatchId,
         });
         if (!res || res.hasError) {
           toast.error(
@@ -160,7 +165,9 @@ export default function BeneficiaryBulkDebtPayDialog({
         successCount += 1;
       }
       toast.success(
-        `${formatAmountNumber(successCount)} فاکتور به جمع ${formatAmountNumber(allocatedTotal)} تومان پرداخت شد`,
+        successCount > 1
+          ? `پرداخت تجمعی ${formatAmountNumber(allocatedTotal)} تومان روی ${formatAmountNumber(successCount)} فاکتور ثبت شد`
+          : `${formatAmountNumber(allocatedTotal)} تومان روی ۱ فاکتور پرداخت شد`,
       );
       onClose();
       onSuccess();

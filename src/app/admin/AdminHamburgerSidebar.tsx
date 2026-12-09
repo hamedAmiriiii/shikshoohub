@@ -58,6 +58,7 @@ import BalanceIcon from "@mui/icons-material/Balance";
 import CalculateIcon from "@mui/icons-material/Calculate";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import EventAvailableIcon from "@mui/icons-material/EventAvailable";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import HistoryIcon from "@mui/icons-material/History";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddBoxIcon from "@mui/icons-material/AddBox";
@@ -256,6 +257,13 @@ export default function AdminHamburgerSidebar({
         href: "/admin/purchase-debts",
         icon: <AccountBalanceWalletIcon />,
         permission: "debts",
+      },
+      {
+        id: "debt-credit-transactions",
+        label: "تراکنش بدهکار/بستانکار",
+        href: "/admin/debt-credit-transactions",
+        icon: <SwapHorizIcon />,
+        permission: ["debts", "invoices"],
       },
       {
         id: "customer-ledger",

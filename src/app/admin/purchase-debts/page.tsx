@@ -42,9 +42,11 @@ import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
 import PurchaseDebtCreateDialog from "./PurchaseDebtCreateDialog";
+import PurchaseDebtPayAmountDialog from "./PurchaseDebtPayAmountDialog";
 import PurchaseDebtSettleDialog from "./PurchaseDebtSettleDialog";
 import {
   extractDebtGridMeta,
+  extractDebtPaymentBatches,
   extractDebtorList,
   extractDebtInvoiceList,
   formatDebtStatus,
@@ -56,7 +58,9 @@ import {
   getDebtProductName,
   getDebtorDisplayName,
   isDebtInvoicePending,
+  paymentMethodLabel,
   type PurchaseDebtInvoice,
+  type PurchaseDebtPaymentBatch,
   type PurchaseDebtorRow,
   type PurchaseDebtsGridMeta,
 } from "@/app/lib/purchaseDebts";
@@ -137,6 +141,9 @@ export default function PurchaseDebtsPage() {
   const [settleInvoices, setSettleInvoices] = useState<PurchaseDebtInvoice[]>([]);
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<number[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
+  const [payAmountOpen, setPayAmountOpen] = useState(false);
+  const [paymentBatches, setPaymentBatches] = useState<PurchaseDebtPaymentBatch[]>([]);
+  const [customerPendingTotal, setCustomerPendingTotal] = useState(0);
   const [deleteInvoice, setDeleteInvoice] = useState<PurchaseDebtInvoice | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [searchInput, setSearchInput] = useState("");
@@ -190,7 +197,16 @@ export default function PurchaseDebtsPage() {
         toast.error(getApiErrorMessage(res, "خطا در دریافت فاکتورها"));
         return;
       }
-      setInvoices(extractDebtInvoiceList(res));
+      const rows = extractDebtInvoiceList(res);
+      setInvoices(rows);
+      setPaymentBatches(extractDebtPaymentBatches(res));
+      const pendingFromRows = rows
+        .filter((invoice) => isDebtInvoicePending(invoice))
+        .reduce((sum, invoice) => sum + getDebtInvoiceAmount(invoice), 0);
+      const apiPendingTotal = Number(res?.total_debt_amount);
+      setCustomerPendingTotal(
+        Number.isFinite(apiPendingTotal) && apiPendingTotal > 0 ? apiPendingTotal : pendingFromRows,
+      );
       const name = String(res?.name || res?.customer_name || "").trim();
       if (name) setSelectedName(name);
     } finally {
@@ -236,6 +252,9 @@ export default function PurchaseDebtsPage() {
     setExpandedId(null);
     setInvoiceDetails({});
     setSelectedInvoiceIds([]);
+    setPaymentBatches([]);
+    setCustomerPendingTotal(Number(row.total_debt_amount) || 0);
+    setPayAmountOpen(false);
   };
 
   const pendingInvoices = invoices.filter((invoice) => isDebtInvoicePending(invoice));
@@ -246,8 +265,25 @@ export default function PurchaseDebtsPage() {
     (sum, invoice) => sum + getDebtInvoiceAmount(invoice),
     0,
   );
+  const pendingRemainingTotal = Math.max(
+    customerPendingTotal,
+    pendingInvoices.reduce((sum, invoice) => sum + getDebtInvoiceAmount(invoice), 0),
+  );
   const allPendingSelected =
     pendingInvoices.length > 0 && selectedPendingInvoices.length === pendingInvoices.length;
+  const visiblePaymentBatches =
+    invoiceStatus === "pending"
+      ? []
+      : paymentBatches.filter((batch) => (batch.invoice_count ?? batch.purchase_ids?.length ?? 0) > 1);
+  const batchByInvoiceId = (() => {
+    const map = new Map<number, PurchaseDebtPaymentBatch>();
+    for (const batch of paymentBatches) {
+      for (const purchaseId of batch.purchase_ids ?? []) {
+        map.set(purchaseId, batch);
+      }
+    }
+    return map;
+  })();
 
   const toggleInvoiceSelected = (invoice: PurchaseDebtInvoice) => {
     const id = getDebtInvoiceId(invoice);
@@ -467,6 +503,16 @@ export default function PurchaseDebtsPage() {
                 }}
               />
             ))}
+            {pendingRemainingTotal > 0 && (
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() => setPayAmountOpen(true)}
+                sx={{ bgcolor: "var(--admin-accent)", "&:hover": { bgcolor: "var(--admin-accent-hover)" } }}
+              >
+                پرداخت مبلغ
+              </Button>
+            )}
             {pendingInvoices.length > 0 && (
               <FormControlLabel
                 sx={{ ml: "auto", mr: 0 }}
@@ -486,6 +532,50 @@ export default function PurchaseDebtsPage() {
               />
             )}
           </Box>
+
+          {visiblePaymentBatches.length > 0 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mb: 2 }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text)" }}>
+                اسناد پرداخت تجمعی
+              </Typography>
+              {visiblePaymentBatches.map((batch) => {
+                const method = paymentMethodLabel(
+                  Number(batch.card_amount || 0),
+                  Number(batch.cash_amount || 0),
+                  Number(batch.cheque_amount || 0),
+                );
+                const invoiceCount = batch.invoice_count ?? batch.purchase_ids?.length ?? 0;
+                return (
+                  <Paper
+                    key={batch.settlement_batch_id}
+                    variant="outlined"
+                    sx={{
+                      p: 1.25,
+                      borderRadius: 2,
+                      borderColor: "var(--admin-border)",
+                      bgcolor: "var(--admin-surface-alt)",
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text)" }}>
+                      پرداخت تجمعی {formatDate(batch.paid_at || undefined)} —{" "}
+                      {formatNumber(Number(batch.amount || 0))} تومان
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)", mt: 0.25 }}>
+                      {method}
+                      {batch.shop_account_name ? ` — ${batch.shop_account_name}` : ""}
+                      {` — ${formatNumber(invoiceCount)} فاکتور`}
+                      {batch.note ? ` — ${batch.note}` : ""}
+                    </Typography>
+                    {(batch.purchase_ids?.length ?? 0) > 0 && (
+                      <Typography sx={{ fontSize: 12, color: "var(--admin-text-secondary)", mt: 0.5 }}>
+                        فاکتورها: {(batch.purchase_ids ?? []).map((id) => `#${id}`).join("، ")}
+                      </Typography>
+                    )}
+                  </Paper>
+                );
+              })}
+            </Box>
+          )}
 
           {invoicesLoading ? (
             <Box sx={{ py: 4, display: "flex", justifyContent: "center" }}>
@@ -508,6 +598,11 @@ export default function PurchaseDebtsPage() {
                 const paidAmount = getDebtInvoicePaidAmount(invoice);
                 const partial = pending && paidAmount > 0;
                 const selected = selectedInvoiceIds.includes(id);
+                const batch = batchByInvoiceId.get(id);
+                const batchInvoiceCount = batch
+                  ? (batch.invoice_count ?? batch.purchase_ids?.length ?? 0)
+                  : 0;
+                const showBatchBadge = Boolean(batch && batchInvoiceCount > 1);
 
                 return (
                   <Card
@@ -539,6 +634,13 @@ export default function PurchaseDebtsPage() {
                                 ? ` — اصل ${formatNumber(originalAmount)} / پرداخت‌شده ${formatNumber(paidAmount)}`
                                 : ""}
                             </Typography>
+                            {showBatchBadge && batch ? (
+                              <Typography sx={{ color: "var(--admin-accent)", fontSize: "12px", mt: 0.35, fontWeight: 600 }}>
+                                سند تجمعی {formatDate(batch.paid_at || undefined)} —{" "}
+                                {formatNumber(Number(batch.amount || 0))} تومان روی{" "}
+                                {formatNumber(batchInvoiceCount)} فاکتور
+                              </Typography>
+                            ) : null}
                           </Box>
                         </Box>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
@@ -700,6 +802,20 @@ export default function PurchaseDebtsPage() {
           handleSettled();
         }}
       />
+
+      {selectedPhone && (
+        <PurchaseDebtPayAmountDialog
+          open={payAmountOpen}
+          phone={selectedPhone}
+          customerName={selectedName}
+          totalRemaining={pendingRemainingTotal}
+          onClose={() => setPayAmountOpen(false)}
+          onSuccess={() => {
+            setSelectedInvoiceIds([]);
+            handleSettled();
+          }}
+        />
+      )}
 
       <ToastContainer position="bottom-right" rtl autoClose={3000} style={{ marginBottom: "76px" }} />
     </Box>

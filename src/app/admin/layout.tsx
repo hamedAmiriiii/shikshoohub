@@ -118,6 +118,7 @@ const getPageTitle = (pathname: string | null): string | undefined => {
     '/admin/partners': 'شرکا',
     '/admin/petty-cash': 'تنخواه',
     '/admin/purchase-debts': 'بدهکاران (نسیه)',
+    '/admin/debt-credit-transactions': 'تراکنش بدهکار/بستانکار',
     '/admin/purchas/customer': 'صورتحساب مشتری',
     '/admin/payroll': 'حقوق',
     '/admin/payroll/employees': 'کارمندها',

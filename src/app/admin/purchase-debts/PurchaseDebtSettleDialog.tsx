@@ -252,6 +252,7 @@ export default function PurchaseDebtSettleDialog({
     card: number,
     cash: number,
     sharedNote: string,
+    settlementBatchId?: string,
   ) => {
     const purchaseId = purchaseIdOf(target);
     const body: Record<string, unknown> = {
@@ -261,6 +262,7 @@ export default function PurchaseDebtSettleDialog({
       shop_account_id: accountId,
     };
     if (sharedNote) body.note = sharedNote;
+    if (settlementBatchId) body.settlement_batch_id = settlementBatchId;
 
     const token = tokenCode();
     return FetchWithJwtClient(
@@ -373,13 +375,24 @@ export default function PurchaseDebtSettleDialog({
           : remainings.map((value) =>
               mode === "card" ? { card: value, cash: 0 } : { card: 0, cash: value },
             );
+      const settlementBatchId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `batch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
       let successCount = 0;
       for (let index = 0; index < invoices.length; index += 1) {
         const target = invoices[index];
         const amount = remainings[index];
         const part = splits[index] ?? { card: 0, cash: amount };
-        const res = await settleOne(target, amount, part.card, part.cash, sharedNote);
+        const res = await settleOne(
+          target,
+          amount,
+          part.card,
+          part.cash,
+          sharedNote,
+          settlementBatchId,
+        );
         if (res?.hasError) {
           toast.error(
             getApiErrorMessage(
