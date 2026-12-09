@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Box,
+  Button,
   Card,
   CardContent,
   CircularProgress,
-  Container,
   FormControlLabel,
+  Grid,
   Paper,
   Switch,
   Table,
@@ -20,44 +21,35 @@ import {
   Typography,
 } from "@mui/material";
 import GroupsIcon from "@mui/icons-material/Groups";
+import SearchIcon from "@mui/icons-material/Search";
+import InputAdornment from "@mui/material/InputAdornment";
 import { useRouter } from "next/navigation";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
   fetchBeneficiaries,
   formatBeneficiaryAmount,
-  formatBeneficiaryLabel,
   type Beneficiary,
 } from "@/app/lib/beneficiaries";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
 
-const fieldSx = {
-  "& .MuiOutlinedInput-root": {
-    color: "var(--admin-text)",
-    backgroundColor: "var(--admin-surface-alt)",
-    fontSize: 13,
-    "& fieldset": { borderColor: "var(--admin-border)" },
-    "&:hover fieldset": { borderColor: "var(--admin-accent)" },
-    "&.Mui-focused fieldset": { borderColor: "var(--admin-accent)" },
-  },
-  "& .MuiInputLabel-root": { color: "var(--admin-text-muted)", fontSize: 13 },
-} as const;
+/** رنگ اختصاصی بستانکاران (پرداخت / بدهی ما) */
+const CREDITOR_COLOR = "var(--admin-error, #ef4444)";
 
-const cellSx = {
-  color: "var(--admin-text)",
-  fontSize: 12,
-  py: 0.9,
-  px: 1.25,
-  textAlign: "center",
-  whiteSpace: "nowrap",
-} as const;
+const formatNumber = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
 export default function BeneficiariesPage() {
   const router = useRouter();
   const [rows, setRows] = useState<Beneficiary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [onlyWithDocs, setOnlyWithDocs] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(searchInput.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,123 +65,167 @@ export default function BeneficiariesPage() {
   }, [query, onlyWithDocs]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      void load();
-    }, 280);
-    return () => clearTimeout(timer);
+    void load();
   }, [load]);
 
+  const meta = useMemo(() => {
+    const unpaid = rows.reduce((sum, row) => sum + Number(row.unpaid_total || 0), 0);
+    const purchased = rows.reduce((sum, row) => sum + Number(row.purchased_total || 0), 0);
+    const withDebt = rows.filter((row) => Number(row.unpaid_total || 0) > 0).length;
+    return {
+      total_creditors: rows.length,
+      with_debt: withDebt,
+      unpaid_total: unpaid,
+      purchased_total: purchased,
+    };
+  }, [rows]);
+
   return (
-    <Box sx={{ ...adminPageSx, pt: { xs: 1.25, md: 2 }, pb: { xs: "100px", md: 4 } }}>
-      <Container maxWidth="xl" sx={{ px: { xs: 1.25, md: 2 } }}>
-        <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 0.75 }}>
-          <GroupsIcon sx={{ fontSize: 20, color: "var(--admin-accent)" }} />
-          <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)" }}>
-            بستانکاران
-          </Typography>
-        </Box>
+    <Box sx={{ ...adminPageSx, p: 2, pb: 12 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 2 }}>
+        <GroupsIcon sx={{ color: CREDITOR_COLOR, fontSize: 30 }} />
+        <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: "20px", flex: 1 }}>
+          بستانکاران
+        </Typography>
+      </Box>
 
-        <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
-          <TextField
-            size="small"
-            label="جستجو نام یا موبایل"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            sx={{ ...fieldSx, minWidth: { xs: "100%", sm: 260 } }}
-          />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={onlyWithDocs}
-                onChange={(e) => setOnlyWithDocs(e.target.checked)}
-                sx={{ "& .MuiSwitch-switchBase.Mui-checked": { color: "var(--admin-accent)" } }}
-              />
-            }
-            label={
-              <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
-                فقط کسانی که فاکتور یا هزینه دارند
-              </Typography>
-            }
-          />
-        </Box>
+      <Grid container spacing={1.5} sx={{ mb: 2 }}>
+        {[
+          { label: "تعداد بستانکار", value: meta.total_creditors },
+          { label: "دارای بدهی", value: meta.with_debt },
+          { label: "جمع بدهی", value: meta.unpaid_total, suffix: "تومان" },
+        ].map((stat) => (
+          <Grid item xs={12} sm={4} key={stat.label}>
+            <Card sx={{ borderRadius: "12px", border: "1px solid var(--admin-border)", bgcolor: "var(--admin-surface)" }}>
+              <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
+                <Typography sx={{ color: "var(--admin-text-muted)", fontSize: "12px" }}>{stat.label}</Typography>
+                <Typography sx={{ color: CREDITOR_COLOR, fontWeight: 700, fontSize: "18px" }}>
+                  {formatNumber(stat.value)}
+                  {stat.suffix ? ` ${stat.suffix}` : ""}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
 
-        {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-            <CircularProgress size={28} sx={{ color: "var(--admin-accent)" }} />
-          </Box>
-        ) : rows.length === 0 ? (
-          <Card
-            sx={{
-              backgroundColor: "var(--admin-surface)",
-              border: "1px solid var(--admin-border)",
+      <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
+        <TextField
+          fullWidth
+          size="small"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="جستجو با نام یا شماره"
+          sx={{
+            flex: 1,
+            minWidth: { xs: "100%", sm: 260 },
+            "& .MuiOutlinedInput-root": {
+              color: "var(--admin-text)",
+              bgcolor: "var(--admin-surface)",
               borderRadius: "10px",
-            }}
-          >
-            <CardContent>
-              <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13, textAlign: "center" }}>
-                بستانکاری یافت نشد
-              </Typography>
-            </CardContent>
-          </Card>
-        ) : (
-          <TableContainer
-            component={Paper}
-            sx={{
-              backgroundColor: "var(--admin-surface)",
-              borderRadius: "10px",
-              border: "1px solid var(--admin-border)",
-              boxShadow: "none",
-              overflowX: "auto",
-            }}
-          >
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
-                    ردیف
+              "& fieldset": { borderColor: "var(--admin-border)" },
+              "&:hover fieldset": { borderColor: CREDITOR_COLOR },
+              "&.Mui-focused fieldset": { borderColor: CREDITOR_COLOR },
+            },
+          }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon sx={{ color: "var(--admin-text-muted)", fontSize: 20 }} />
+              </InputAdornment>
+            ),
+          }}
+        />
+        <FormControlLabel
+          sx={{ m: 0, whiteSpace: "nowrap" }}
+          control={
+            <Switch
+              checked={onlyWithDocs}
+              onChange={(e) => setOnlyWithDocs(e.target.checked)}
+              sx={{
+                "& .MuiSwitch-switchBase.Mui-checked": { color: CREDITOR_COLOR },
+                "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": {
+                  backgroundColor: CREDITOR_COLOR,
+                },
+              }}
+            />
+          }
+          label={
+            <Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>
+              فقط دارای فاکتور/هزینه
+            </Typography>
+          }
+        />
+      </Box>
+
+      {loading ? (
+        <Box sx={{ py: 6, display: "flex", justifyContent: "center" }}>
+          <CircularProgress sx={{ color: CREDITOR_COLOR }} />
+        </Box>
+      ) : rows.length === 0 ? (
+        <Typography sx={{ color: "var(--admin-text-muted)", textAlign: "center", py: 4 }}>
+          {query ? "بستانکاری با این نام یا شماره پیدا نشد" : "بستانکاری ثبت نشده است"}
+        </Typography>
+      ) : (
+        <TableContainer
+          component={Paper}
+          sx={{
+            borderRadius: "12px",
+            border: "1px solid var(--admin-border)",
+            bgcolor: "var(--admin-surface)",
+            mb: 2,
+          }}
+        >
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell align="center">نام بستانکار</TableCell>
+                <TableCell align="center">شماره تلفن</TableCell>
+                <TableCell align="center">کل خرید</TableCell>
+                <TableCell align="center">پرداخت‌شده</TableCell>
+                <TableCell align="center">مبلغ بدهی</TableCell>
+                <TableCell align="center">عملیات</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id} hover>
+                  <TableCell align="center" sx={{ fontWeight: 600, color: "var(--admin-text)" }}>
+                    {String(row.name || "").trim() || "—"}
                   </TableCell>
-                  <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
-                    بستانکار
+                  <TableCell align="center" sx={{ direction: "ltr", color: "var(--admin-text)" }}>
+                    {row.phone || "—"}
                   </TableCell>
-                  <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
-                    کل خرید
+                  <TableCell align="center">{formatBeneficiaryAmount(row.purchased_total)} تومان</TableCell>
+                  <TableCell align="center">{formatBeneficiaryAmount(row.paid_total)} تومان</TableCell>
+                  <TableCell align="center" sx={{ color: CREDITOR_COLOR, fontWeight: 700 }}>
+                    {formatBeneficiaryAmount(row.unpaid_total)} تومان
                   </TableCell>
-                  <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
-                    پرداخت‌شده
-                  </TableCell>
-                  <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
-                    بدهی
+                  <TableCell align="center">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => router.push(`/admin/beneficiaries/${row.id}`)}
+                      sx={{
+                        borderColor: CREDITOR_COLOR,
+                        color: CREDITOR_COLOR,
+                        "&:hover": {
+                          borderColor: CREDITOR_COLOR,
+                          bgcolor: "color-mix(in srgb, #ef4444 10%, transparent)",
+                        },
+                      }}
+                    >
+                      جزئیات
+                    </Button>
                   </TableCell>
                 </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((row, index) => (
-                  <TableRow
-                    key={row.id}
-                    hover
-                    onClick={() => router.push(`/admin/beneficiaries/${row.id}`)}
-                    sx={{
-                      cursor: "pointer",
-                      backgroundColor: "var(--admin-surface)",
-                      "&:nth-of-type(even)": { backgroundColor: "var(--admin-surface-alt)" },
-                      "&:hover": { backgroundColor: "var(--admin-menu-hover)" },
-                    }}
-                  >
-                    <TableCell sx={cellSx}>{index + 1}</TableCell>
-                    <TableCell sx={cellSx}>{formatBeneficiaryLabel(row)}</TableCell>
-                    <TableCell sx={cellSx}>{formatBeneficiaryAmount(row.purchased_total)} تومان</TableCell>
-                    <TableCell sx={cellSx}>{formatBeneficiaryAmount(row.paid_total)} تومان</TableCell>
-                    <TableCell sx={{ ...cellSx, color: "var(--admin-accent)", fontWeight: 700 }}>
-                      {formatBeneficiaryAmount(row.unpaid_total)} تومان
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-        <ToastContainer autoClose={3000} position="bottom-right" />
-      </Container>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+
+      <ToastContainer position="bottom-right" rtl autoClose={3000} style={{ marginBottom: "76px" }} />
     </Box>
   );
 }

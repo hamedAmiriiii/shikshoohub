@@ -67,6 +67,9 @@ import {
 
 const formatNumber = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
+/** رنگ اختصاصی بدهکاران (وصول / طلب ما) */
+const DEBTOR_COLOR = "var(--admin-success, #16a34a)";
+
 /** نام یا شمارهٔ مشتری → صفحهٔ گردش مالی او؛ اگر شماره معتبر نبود فقط متن */
 function CustomerHistoryLink({ phone, children }: { phone?: string | null; children: ReactNode }) {
   const normalized = normalizeIranMobile(String(phone || ""));
@@ -74,7 +77,7 @@ function CustomerHistoryLink({ phone, children }: { phone?: string | null; child
   return (
     <Link
       href={`/admin/purchas/customer/${normalized}`}
-      style={{ color: "var(--admin-accent)", fontWeight: 600, textDecoration: "none" }}
+      style={{ color: "var(--admin-success, #16a34a)", fontWeight: 600, textDecoration: "none" }}
       onClick={(e) => e.stopPropagation()}
     >
       {children}
@@ -357,11 +360,15 @@ export default function PurchaseDebtsPage() {
   return (
     <Box sx={{ ...adminPageSx, p: 2, pb: 12 }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 2 }}>
-        <AccountBalanceWalletIcon sx={{ color: "var(--admin-accent)", fontSize: 30 }} />
+        <AccountBalanceWalletIcon sx={{ color: DEBTOR_COLOR, fontSize: 30 }} />
         <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: "20px", flex: 1 }}>
           بدهکاران (نسیه)
         </Typography>
-        <Button variant="contained" onClick={() => setCreateOpen(true)} sx={{ bgcolor: "var(--admin-accent)" }}>
+        <Button
+          variant="contained"
+          onClick={() => setCreateOpen(true)}
+          sx={{ bgcolor: DEBTOR_COLOR, "&:hover": { bgcolor: "color-mix(in srgb, #16a34a 85%, black)" } }}
+        >
           ثبت بدهی
         </Button>
       </Box>
@@ -376,7 +383,7 @@ export default function PurchaseDebtsPage() {
             <Card sx={{ borderRadius: "12px", border: "1px solid var(--admin-border)", bgcolor: "var(--admin-surface)" }}>
               <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
                 <Typography sx={{ color: "var(--admin-text-muted)", fontSize: "12px" }}>{stat.label}</Typography>
-                <Typography sx={{ color: "var(--admin-accent)", fontWeight: 700, fontSize: "18px" }}>
+                <Typography sx={{ color: DEBTOR_COLOR, fontWeight: 700, fontSize: "18px" }}>
                   {formatNumber(stat.value)}{stat.suffix ? ` ${stat.suffix}` : ""}
                 </Typography>
               </CardContent>
@@ -398,8 +405,8 @@ export default function PurchaseDebtsPage() {
             bgcolor: "var(--admin-surface)",
             borderRadius: "10px",
             "& fieldset": { borderColor: "var(--admin-border)" },
-            "&:hover fieldset": { borderColor: "var(--admin-accent)" },
-            "&.Mui-focused fieldset": { borderColor: "var(--admin-accent)" },
+            "&:hover fieldset": { borderColor: DEBTOR_COLOR },
+            "&.Mui-focused fieldset": { borderColor: DEBTOR_COLOR },
           },
         }}
         InputProps={{
@@ -413,7 +420,7 @@ export default function PurchaseDebtsPage() {
 
       {loading ? (
         <Box sx={{ py: 6, display: "flex", justifyContent: "center" }}>
-          <CircularProgress sx={{ color: "var(--admin-accent)" }} />
+          <CircularProgress sx={{ color: DEBTOR_COLOR }} />
         </Box>
       ) : debtors.length === 0 ? (
         <Typography sx={{ color: "var(--admin-text-muted)", textAlign: "center", py: 4 }}>
@@ -449,11 +456,23 @@ export default function PurchaseDebtsPage() {
                     <CustomerHistoryLink phone={row.phone}>{row.phone}</CustomerHistoryLink>
                   </TableCell>
                   <TableCell align="center">{formatNumber(row.debt_count)}</TableCell>
-                  <TableCell align="center" sx={{ color: "var(--admin-accent)", fontWeight: 700 }}>
+                  <TableCell align="center" sx={{ color: DEBTOR_COLOR, fontWeight: 700 }}>
                     {formatNumber(row.total_debt_amount ?? 0)} تومان
                   </TableCell>
                   <TableCell align="center">
-                    <Button size="small" variant="outlined" onClick={() => handleOpenDebtor(row)}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => handleOpenDebtor(row)}
+                      sx={{
+                        borderColor: DEBTOR_COLOR,
+                        color: DEBTOR_COLOR,
+                        "&:hover": {
+                          borderColor: DEBTOR_COLOR,
+                          bgcolor: "color-mix(in srgb, #16a34a 10%, transparent)",
+                        },
+                      }}
+                    >
                       جزئیات
                     </Button>
                   </TableCell>

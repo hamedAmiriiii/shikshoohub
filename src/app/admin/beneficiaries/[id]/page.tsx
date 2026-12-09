@@ -31,6 +31,9 @@ import { canSettleDocumentPayment, documentCreditRemaining } from "@/app/lib/doc
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
 import BeneficiaryBulkDebtPayDialog from "../BeneficiaryBulkDebtPayDialog";
 
+/** رنگ اختصاصی بستانکاران */
+const CREDITOR_COLOR = "var(--admin-error, #ef4444)";
+
 const cellSx = {
   color: "var(--admin-text)",
   fontSize: 12,
@@ -242,20 +245,20 @@ export default function BeneficiaryDetailPage() {
   );
 
   return (
-    <Box sx={{ ...adminPageSx, pt: { xs: 1.25, md: 2 }, pb: { xs: "100px", md: 4 } }}>
-      <Container maxWidth="xl" sx={{ px: { xs: 1.25, md: 2 } }}>
+    <Box sx={{ ...adminPageSx, p: 2, pb: 12 }}>
+      <Container maxWidth="xl" sx={{ px: { xs: 0, md: 0 } }}>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-            <CircularProgress size={28} sx={{ color: "var(--admin-accent)" }} />
+            <CircularProgress size={28} sx={{ color: CREDITOR_COLOR }} />
           </Box>
         ) : !detail ? (
           <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>بستانکار پیدا نشد</Typography>
         ) : (
           <>
-            <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)", mb: 0.5 }}>
+            <Typography sx={{ fontSize: 20, fontWeight: 700, color: "var(--admin-text)", mb: 0.5 }}>
               {formatBeneficiaryLabel(detail)}
             </Typography>
-            <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12, mb: 1.5 }}>
+            <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13, mb: 2 }}>
               بدهی فقط روی اسناد پرداخت‌نشده حساب می‌شود
             </Typography>
 
@@ -263,27 +266,33 @@ export default function BeneficiaryDetailPage() {
               sx={{
                 display: "grid",
                 gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" },
-                gap: 1,
-                mb: 1.5,
+                gap: 1.5,
+                mb: 2,
               }}
             >
               {[
                 { label: "کل خرید", value: detail.purchased_total },
                 { label: "پرداخت‌شده", value: detail.paid_total },
-                { label: "بدهی", value: detail.unpaid_total },
+                { label: "بدهی", value: detail.unpaid_total, highlight: true },
               ].map((item) => (
                 <Card
                   key={item.label}
                   sx={{
                     backgroundColor: "var(--admin-surface)",
                     border: "1px solid var(--admin-border)",
-                    borderRadius: "10px",
+                    borderRadius: "12px",
                     boxShadow: "none",
                   }}
                 >
-                  <CardContent sx={{ py: 1, px: 1.5, "&:last-child": { pb: 1 } }}>
+                  <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
                     <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>{item.label}</Typography>
-                    <Typography sx={{ color: "var(--admin-accent)", fontSize: 14, fontWeight: 700 }}>
+                    <Typography
+                      sx={{
+                        color: item.highlight ? CREDITOR_COLOR : "var(--admin-text)",
+                        fontSize: 18,
+                        fontWeight: 700,
+                      }}
+                    >
                       {formatBeneficiaryAmount(item.value)} تومان
                     </Typography>
                   </CardContent>
@@ -299,10 +308,10 @@ export default function BeneficiaryDetailPage() {
                   onClick={() => setBulkPayOpen(true)}
                   sx={{
                     ...adminButtonStartIconSx,
-                    bgcolor: "var(--admin-accent)",
-                    color: "var(--admin-on-accent)",
+                    bgcolor: CREDITOR_COLOR,
+                    color: "#fff",
                     fontSize: 12,
-                    "&:hover": { bgcolor: "var(--admin-accent-hover)" },
+                    "&:hover": { bgcolor: "color-mix(in srgb, #ef4444 85%, black)" },
                   }}
                 >
                   پرداخت بدهی جمعی
