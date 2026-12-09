@@ -104,7 +104,7 @@ function printBeneficiary(detail: BeneficiaryDetail) {
 </head>
 <body>
   <h1>${escapeHtml(formatBeneficiaryLabel(detail))}</h1>
-  <div class="meta">گردش ذینفع</div>
+  <div class="meta">گردش بستانکار</div>
   <div class="stats">
     <span>کل خرید: <b>${escapeHtml(formatBeneficiaryAmount(detail.purchased_total))}</b></span>
     <span>پرداخت‌شده: <b>${escapeHtml(formatBeneficiaryAmount(detail.paid_total))}</b></span>
@@ -207,7 +207,7 @@ export default function BeneficiaryDetailPage() {
     void fetchBeneficiary(id)
       .then((row) => {
         setDetail(row);
-        if (!row) toast.error("ذینفع پیدا نشد");
+        if (!row) toast.error("بستانکار پیدا نشد");
       })
       .finally(() => setLoading(false));
   }, [id]);
@@ -222,7 +222,7 @@ export default function BeneficiaryDetailPage() {
     void fetchBeneficiary(id)
       .then((row) => {
         if (!cancelled) setDetail(row);
-        if (!row) toast.error("ذینفع پیدا نشد");
+        if (!row) toast.error("بستانکار پیدا نشد");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -249,7 +249,7 @@ export default function BeneficiaryDetailPage() {
             <CircularProgress size={28} sx={{ color: "var(--admin-accent)" }} />
           </Box>
         ) : !detail ? (
-          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>ذینفع پیدا نشد</Typography>
+          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>بستانکار پیدا نشد</Typography>
         ) : (
           <>
             <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)", mb: 0.5 }}>
@@ -332,7 +332,7 @@ export default function BeneficiaryDetailPage() {
                   fontSize: 12,
                 }}
               >
-                فاکتورهای این ذینفع
+                فاکتورهای این بستانکار
               </Button>
               <Button
                 size="small"
@@ -345,7 +345,7 @@ export default function BeneficiaryDetailPage() {
                   fontSize: 12,
                 }}
               >
-                هزینه‌های این ذینفع
+                هزینه‌های این بستانکار
               </Button>
             </Box>
 

@@ -65,7 +65,7 @@ export default function BeneficiariesPage() {
       const list = await fetchBeneficiaries(query, onlyWithDocs);
       setRows(list);
     } catch {
-      toast.error("خطا در دریافت ذینفعان");
+      toast.error("خطا در دریافت بستانکاران");
       setRows([]);
     } finally {
       setLoading(false);
@@ -85,7 +85,7 @@ export default function BeneficiariesPage() {
         <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 0.75 }}>
           <GroupsIcon sx={{ fontSize: 20, color: "var(--admin-accent)" }} />
           <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)" }}>
-            ذینفعان خرید
+            بستانکاران
           </Typography>
         </Box>
 
@@ -127,7 +127,7 @@ export default function BeneficiariesPage() {
           >
             <CardContent>
               <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13, textAlign: "center" }}>
-                ذینفعی یافت نشد
+                بستانکاری یافت نشد
               </Typography>
             </CardContent>
           </Card>
@@ -149,7 +149,7 @@ export default function BeneficiariesPage() {
                     ردیف
                   </TableCell>
                   <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
-                    ذینفع
+                    بستانکار
                   </TableCell>
                   <TableCell sx={{ ...cellSx, fontWeight: 600, backgroundColor: "var(--admin-surface-alt)" }}>
                     کل خرید

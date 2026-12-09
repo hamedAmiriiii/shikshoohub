@@ -40,7 +40,7 @@ const getPageTitle = (pathname: string | null): string | undefined => {
   
   const titleMap: { [key: string]: string } = {
     '/admin/expenses': 'هزینه‌ها',
-    '/admin/beneficiaries': 'ذینفعان خرید',
+    '/admin/beneficiaries': 'بستانکاران',
     '/admin/people': 'اشخاص',
     '/admin/manual-trades': 'ثبت سند',
     '/admin/cheques': 'چک',
@@ -127,7 +127,7 @@ const getPageTitle = (pathname: string | null): string | undefined => {
     '/admin/production': 'قیمت تمام‌شده تولید',
   };
   
-  if (pathname.startsWith("/admin/beneficiaries")) return "ذینفعان خرید";
+  if (pathname.startsWith("/admin/beneficiaries")) return "بستانکاران";
   if (pathname.startsWith("/admin/people")) return "اشخاص";
   if (pathname.startsWith("/admin/purchas/customer/")) return "صورتحساب مشتری";
   if (pathname.startsWith("/admin/accounting/vouchers/new")) return "سند دستی / اصلاحی";

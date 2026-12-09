@@ -195,13 +195,6 @@ export default function AdminHamburgerSidebar({
       { id: "inventory", label: "موجودی انبار", href: "/admin/inventory", icon: <InventoryIcon />, permission: "products" },
       { id: "expenses", label: "لیست هزینه‌ها", href: "/admin/expenses", icon: <AttachMoneyIcon />, permission: "expenses" },
       {
-        id: "beneficiaries",
-        label: "ذینفعان خرید",
-        href: "/admin/beneficiaries",
-        icon: <GroupsIcon />,
-        permission: ["invoices", "expenses"],
-      },
-      {
         id: "people",
         label: "اشخاص",
         href: "/admin/people",
@@ -257,6 +250,13 @@ export default function AdminHamburgerSidebar({
         href: "/admin/purchase-debts",
         icon: <AccountBalanceWalletIcon />,
         permission: "debts",
+      },
+      {
+        id: "beneficiaries",
+        label: "بستانکاران",
+        href: "/admin/beneficiaries",
+        icon: <GroupsIcon />,
+        permission: ["invoices", "expenses"],
       },
       {
         id: "debt-credit-transactions",
