@@ -179,9 +179,6 @@ export function printAccountingServiceContract(input: AccountingContractPrintInp
   const metaParts = [
     input.shopName ? `فروشگاه: ${input.shopName}` : null,
     input.employerName ? `کارفرما: ${input.employerName}` : null,
-    input.monthlyFeeRial != null
-      ? `حق‌الزحمه ماهانه: ${formatAccountingToman(input.monthlyFeeRial, true)}`
-      : null,
     input.serviceStartsOnJalali
       ? `شروع: ${input.serviceStartsOnJalali}${input.serviceEndsOnJalali ? ` تا ${input.serviceEndsOnJalali}` : ""}`
       : null,

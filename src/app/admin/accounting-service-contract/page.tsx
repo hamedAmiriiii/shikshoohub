@@ -290,9 +290,8 @@ export default function AccountingServiceContractPage() {
               <Typography sx={{ fontWeight: 800, color: "var(--admin-text)" }}>
                 خلاصه مالی فروشگاه شما
               </Typography>
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 1 }}>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1 }}>
                 <InfoCard label="بیس هزینه" value={formatAccountingToman(offer.base_fee_rial || 0, true)} />
-                <InfoCard label="جمع ماهانه" value={formatAccountingToman(offer.monthly_fee_rial || 0, true)} accent />
                 <InfoCard
                   label="شروع حسابداری"
                   value={offer.service_starts_on_jalali || "—"}
