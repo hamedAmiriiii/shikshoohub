@@ -102,6 +102,8 @@ const getPageTitle = (pathname: string | null): string | undefined => {
     '/admin/profit-loss': 'سود و ضرر',
     '/admin/financial-activity': 'رویدادهای مالی',
     '/admin/smart-review': 'بررسی هوشمند',
+    '/admin/accounting-service-contract': 'قرارداد حسابداری',
+    '/admin/accounting-service': 'مدیریت قرارداد حسابداری',
     '/admin/accounting': 'حسابداری',
     '/admin/accounting/accounts': 'درخت حساب',
     '/admin/accounting/vouchers': 'اسناد حسابداری',

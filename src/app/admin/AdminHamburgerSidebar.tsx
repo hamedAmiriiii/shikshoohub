@@ -67,6 +67,7 @@ import Inventory2Icon from "@mui/icons-material/Inventory2";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
 import KitchenIcon from "@mui/icons-material/Kitchen";
 import DescriptionIcon from "@mui/icons-material/Description";
+import GavelIcon from "@mui/icons-material/Gavel";
 import GroupsIcon from "@mui/icons-material/Groups";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
@@ -321,6 +322,14 @@ export default function AdminHamburgerSidebar({
         href: "/admin/smart-review",
         icon: <FactCheckIcon />,
         permission: "reports",
+      },
+      {
+        id: "accounting-service-contract",
+        label: "قرارداد حسابداری",
+        href: "/admin/accounting-service-contract",
+        icon: <GavelIcon />,
+        permission: "reports",
+        ownerOnly: true,
       },
     ],
     [proformaEnabled],
@@ -679,6 +688,12 @@ export default function AdminHamburgerSidebar({
         label: "درخواست خرید منو",
         href: "/admin/consultation-requests",
         icon: <QrCode2Icon />,
+      },
+      {
+        id: "accounting-service-admin",
+        label: "قرارداد حسابداری",
+        href: "/admin/accounting-service",
+        icon: <GavelIcon />,
       },
       {
         id: "desktop-licenses",

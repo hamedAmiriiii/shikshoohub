@@ -51,7 +51,7 @@ const PUBLIC_ADMIN_PATHS = ["/admin/login", "/admin/register-shop", "/admin/sele
 export const AUDITOR_SELECT_SHOP_PATH = "/admin/select-shop";
 
 /** فقط صاحب اصلی فروشگاه، نه حسابرس */
-const OWNER_ONLY_PATHS = ["/admin/auditors"];
+const OWNER_ONLY_PATHS = ["/admin/auditors", "/admin/accounting-service-contract"];
 
 const SUPER_ADMIN_PATHS = [
   "/admin/shop-sms-quota",
@@ -66,6 +66,7 @@ const SUPER_ADMIN_PATHS = [
   "/admin/product-plans",
   "/admin/desktop-licenses",
   "/admin/site-stats",
+  "/admin/accounting-service",
 ];
 
 /** طولانی‌ترین پیشوند اول اعمال می‌شود */
@@ -104,6 +105,7 @@ const ROUTE_PERMISSIONS: { prefix: string; keys: ShopPermissionKey[] }[] = [
   { prefix: "/admin/profit-loss", keys: ["reports"] },
   { prefix: "/admin/financial-activity", keys: ["reports"] },
   { prefix: "/admin/smart-review", keys: ["reports"] },
+  { prefix: "/admin/accounting-service-contract", keys: ["reports"] },
   { prefix: "/admin/accounting", keys: ["accounting"] },
   { prefix: "/admin/shop-sms-logs", keys: ["shop_sms"] },
   { prefix: "/admin/broadcast-sms", keys: ["shop_sms"] },
