@@ -8,6 +8,7 @@ import TableOrdersPendingProvider from './table-orders/TableOrdersPendingProvide
 import ServiceRequestsPendingProvider from './shop-services/ServiceRequestsPendingProvider';
 import TablePagersPendingProvider from './table-pagers/TablePagersPendingProvider';
 import FinanceRemindersProvider from './finance-reminders/FinanceRemindersProvider';
+import ForcedOfflineProvider from './ForcedOfflineProvider';
 import AdminTablePagerPopup from './table-pagers/AdminTablePagerPopup';
 import './theme/admin-theme.css';
 import './theme/admin-pos-fullscreen.css';
@@ -278,6 +279,7 @@ export default function ShikshooLayout({
         <ServiceRequestsPendingProvider>
         <TablePagersPendingProvider>
         <FinanceRemindersProvider>
+        <ForcedOfflineProvider>
         <Box
           className="admin-app"
           sx={{
@@ -325,6 +327,7 @@ export default function ShikshooLayout({
           </>
         )}
         </Box>
+        </ForcedOfflineProvider>
         </FinanceRemindersProvider>
         </TablePagersPendingProvider>
         </ServiceRequestsPendingProvider>

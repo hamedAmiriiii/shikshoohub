@@ -76,6 +76,9 @@ import {
   deductCartQuantitiesFromProducts,
   applyOutboxStockHolds,
   isInventoryErrorResponse,
+  isForcedOfflineStored,
+  setForcedOfflineMode,
+  subscribeForcedOffline,
 } from '@/app/lib/offline';
 import {
   readAdminPosSettings,
@@ -252,7 +255,9 @@ export default function ShoppingPage() {
   const [isOnline, setIsOnline] = useState(
     () => typeof navigator === "undefined" || navigator.onLine,
   );
-  const [forcedOffline, setForcedOffline] = useState(false);
+  const [forcedOffline, setForcedOffline] = useState(() =>
+    typeof window !== "undefined" ? isForcedOfflineStored() : false,
+  );
   const [isCheckingNetworkSpeed, setIsCheckingNetworkSpeed] = useState(false);
   const [networkWarningOpen, setNetworkWarningOpen] = useState(false);
   const [networkWarningMessage, setNetworkWarningMessage] = useState("");
@@ -853,27 +858,21 @@ export default function ShoppingPage() {
     "& .MuiFormHelperText-root": { color: "var(--admin-error)", fontSize: { xs: "11px", md: "12px" } },
   } as const;
   
-  // Online/Offline detection
+  // Online/Offline detection + همگام با سوییچ آفلاین هدر
   useEffect(() => {
     const updateOnlineStatus = () => {
-      const online = navigator.onLine;
-      setIsOnline(online);
-      if (!online) {
-        setForcedOffline(false);
-      }
+      setIsOnline(navigator.onLine);
     };
 
-
-
-    
-
     updateOnlineStatus();
-    window.addEventListener('online', updateOnlineStatus);
-    window.addEventListener('offline', updateOnlineStatus);
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+    const unsubscribeForced = subscribeForcedOffline(setForcedOffline);
 
     return () => {
-      window.removeEventListener('online', updateOnlineStatus);
-      window.removeEventListener('offline', updateOnlineStatus);
+      window.removeEventListener("online", updateOnlineStatus);
+      window.removeEventListener("offline", updateOnlineStatus);
+      unsubscribeForced();
     };
   }, []);
 
@@ -1017,7 +1016,7 @@ export default function ShoppingPage() {
       const elapsed = Date.now() - startedAt;
 
       if (!res?.hasError) {
-        setForcedOffline(false);
+        setForcedOfflineMode(false);
         toast.success(`اتصال برقرار است (${elapsed}ms) — به حالت آنلاین برگشتید.`);
         // در پس‌زمینه کاتالوگ را با تایم‌اوت بلندتر تازه کن
         void (async () => {
@@ -2216,7 +2215,7 @@ export default function ShoppingPage() {
         return;
       }
       if (error instanceof Error && error.message === NETWORK_TIMEOUT_ERROR && navigator.onLine) {
-        setForcedOffline(true);
+        setForcedOfflineMode(true);
       }
       void queueCurrentPurchase(
         purchasePayload,

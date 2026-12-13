@@ -27,6 +27,10 @@ import AdminChangePasswordDialog from "@/app/admin/components/AdminChangePasswor
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import CloudOffIcon from "@mui/icons-material/CloudOff";
+import CloudDoneIcon from "@mui/icons-material/CloudDone";
+import CircularProgress from "@mui/material/CircularProgress";
+import { useForcedOffline } from "@/app/admin/ForcedOfflineProvider";
 import { useRouter, usePathname } from "next/navigation";
 import { isSuperAdminUser, getUserPhoneFromRecord } from "@/app/lib/superAdmin";
 import { WEBINO_CHATBOT_TOGGLE_EVENT } from "@/app/coponent/WebinoChatbot";
@@ -87,6 +91,7 @@ export default function Header({
   const router = useRouter();
   const pathname = usePathname();
   const { mode, setMode } = useAdminTheme();
+  const { forcedOffline, probing, toggleForcedOffline } = useForcedOffline();
   const { isFullscreen, showExitHint, setShowExitHint, exitFullscreen, toggleFullscreen } =
     usePosFullscreen();
   const showPosFullscreenToggle = pathname === "/admin";
@@ -770,6 +775,47 @@ export default function Header({
                     />
                   </Box>
                 ) : null}
+                <Tooltip
+                  title={
+                    forcedOffline
+                      ? probing
+                        ? "در حال بررسی اینترنت…"
+                        : "حالت آفلاین فعال است — برای آنلاین شدن بزنید"
+                      : "سوییچ به حالت آفلاین (وقتی اینترنت اذیت می‌کند)"
+                  }
+                  arrow
+                >
+                  <IconButton
+                    onClick={toggleForcedOffline}
+                    aria-label={forcedOffline ? "خروج از حالت آفلاین" : "فعال‌سازی حالت آفلاین"}
+                    sx={{
+                      color: forcedOffline
+                        ? "var(--admin-warning, #f59e0b)"
+                        : "var(--admin-accent)",
+                      backgroundColor: forcedOffline
+                        ? "rgba(245, 158, 11, 0.16)"
+                        : "var(--admin-icon-bg)",
+                      border: forcedOffline
+                        ? "1px solid rgba(245, 158, 11, 0.45)"
+                        : "1px solid transparent",
+                      padding: { xs: "5px", md: "8px" },
+                      flexShrink: 0,
+                      "&:hover": {
+                        backgroundColor: forcedOffline
+                          ? "rgba(245, 158, 11, 0.28)"
+                          : "var(--admin-icon-bg-hover)",
+                      },
+                    }}
+                  >
+                    {probing ? (
+                      <CircularProgress size={18} sx={{ color: "inherit" }} />
+                    ) : forcedOffline ? (
+                      <CloudOffIcon sx={{ fontSize: { xs: "18px", md: "24px" } }} />
+                    ) : (
+                      <CloudDoneIcon sx={{ fontSize: { xs: "18px", md: "24px" } }} />
+                    )}
+                  </IconButton>
+                </Tooltip>
                 <IconButton
                   onClick={() => setMode(mode === "light" ? "dark" : "light")}
                   aria-label={mode === "light" ? "حالت تیره" : "حالت روشن"}

@@ -34,3 +34,13 @@ export {
   applyOutboxStockHolds,
 } from "./stockHolds";
 export { PURCHASE_CLIENT_ID_FIELD, type PurchaseIdempotentResponse } from "./backendContract";
+export {
+  FORCED_OFFLINE_CHANGED_EVENT,
+  FORCED_OFFLINE_STABLE_EVENT,
+  FORCED_OFFLINE_STORAGE_KEY,
+  isForcedOfflineStored,
+  setForcedOfflineMode,
+  toggleForcedOfflineMode,
+  subscribeForcedOffline,
+  notifyForcedOfflineStable,
+} from "./forcedOffline";
