@@ -255,7 +255,7 @@ export default function ForcedOfflineProvider({ children }: { children: ReactNod
         <DialogTitle sx={{ direction: "rtl", textAlign: "right" }}>اینترنت پایدار شد</DialogTitle>
         <DialogContent>
           <Typography sx={{ direction: "rtl", textAlign: "right", color: "var(--admin-text)", lineHeight: 1.9 }}>
-            دو درخواست متوالی با سرعت مناسب انجام شد. می‌توانید به حالت آنلاین برگردید یا فعلاً آفلاین بمانید.
+            می‌توانید آنلاین شوید یا آفلاین بمانید.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ direction: "rtl", justifyContent: "flex-start", px: 2, pb: 2, gap: 1 }}>
@@ -263,7 +263,7 @@ export default function ForcedOfflineProvider({ children }: { children: ReactNod
             آنلاین شو
           </Button>
           <Button color="inherit" onClick={stayOffline}>
-            فعلاً آفلاین بمان
+            آفلاین بمان
           </Button>
         </DialogActions>
       </Dialog>
