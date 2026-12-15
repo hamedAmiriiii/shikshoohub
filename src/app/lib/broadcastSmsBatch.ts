@@ -1,6 +1,6 @@
 export const BROADCAST_SMS_BATCH_STORAGE_KEY = "broadcast_sms_batch_progress";
 
-export const BROADCAST_SMS_BATCH_SIZE = 300;
+export const BROADCAST_SMS_BATCH_SIZE = 100;
 export const BROADCAST_SMS_BATCH_DELAY_MS = 10_000;
 
 export type BroadcastSmsBatchProgress = {
