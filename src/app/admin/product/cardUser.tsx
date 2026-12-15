@@ -233,6 +233,40 @@ export default function CardUser(props: any) {
     }
   };
 
+  const applyProductImagesFromResponse = (productRes: any) => {
+    const savedImages = productRes?.images;
+    if (!Array.isArray(savedImages)) {
+      props.props.refreshGrid?.();
+      return;
+    }
+
+    const imageDataArray: Array<{ id?: number; url: string }> = [];
+    const imageUrls = savedImages.map((img: any) => {
+      let imageUrl = "";
+      let imageId: number | undefined;
+      if (typeof img === "string") {
+        imageUrl = img.startsWith("/storage/") ? `https://api.webinoo-plus.ir${img}` : img;
+      } else if (img?.image_url) {
+        imageId = img.id;
+        imageUrl = img.image_url.startsWith("/storage/")
+          ? `https://api.webinoo-plus.ir${img.image_url}`
+          : img.image_url;
+      } else if (img?.url) {
+        imageId = img.id;
+        imageUrl = img.url.startsWith("/storage/")
+          ? `https://api.webinoo-plus.ir${img.url}`
+          : img.url;
+      }
+      imageDataArray.push({ id: imageId, url: imageUrl });
+      return imageUrl;
+    }).filter(Boolean);
+
+    setImages(imageUrls);
+    setImageData(imageDataArray);
+    setOriginalImageUrls(imageUrls.filter((img: string) => !img.startsWith("data:image/")));
+    props.props.refreshGrid?.();
+  };
+
   // ذخیره عکس‌ها
   const saveImages = async () => {
     if (isProduced) {
@@ -268,13 +302,7 @@ export default function CardUser(props: any) {
         toast.error(readableMessage || "خطا در ذخیره عکس‌ها");
       } else {
         toast.success("عکس‌ها با موفقیت ذخیره شدند");
-        // بعد از ذخیره موفق، عکس‌های base64 را از state حذف می‌کنیم
-        // و فقط URL ها را نگه می‌داریم
-        const currentUrlImages = images.filter(img => !img.startsWith('data:image/'));
-        const currentUrlImageData = imageData.filter(img => !img.url.startsWith('data:image/'));
-        setImages(currentUrlImages);
-        setImageData(currentUrlImageData);
-        setOriginalImageUrls(currentUrlImages);
+        applyProductImagesFromResponse(res);
       }
     } catch (error) {
       toast.error("خطا در ذخیره عکس‌ها");
@@ -335,12 +363,7 @@ export default function CardUser(props: any) {
         return;
       }
       toast.success(base64List.length > 1 ? `${base64List.length} عکس اضافه شد` : "عکس اضافه شد");
-      setImages((prev) => [...prev.filter((img) => !img.startsWith("data:image/")), ...base64List]);
-      setImageData((prev) => [
-        ...prev.filter((img) => !img.url.startsWith("data:image/")),
-        ...base64List.map((url) => ({ url })),
-      ]);
-      props.props.refreshGrid?.();
+      applyProductImagesFromResponse(res);
     } catch {
       toast.error("خطا در افزودن عکس");
     } finally {
