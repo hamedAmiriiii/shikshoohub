@@ -43,6 +43,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import SmsIcon from '@mui/icons-material/Sms';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import ReplayIcon from '@mui/icons-material/Replay';
 import DatePicker from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
@@ -175,6 +176,7 @@ export default function ShopSmsLogsPage() {
   const [logs, setLogs] = useState<ShopSmsLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshingAll, setRefreshingAll] = useState(false);
+  const [resendingFailed, setResendingFailed] = useState(false);
   const [refreshingId, setRefreshingId] = useState<number | null>(null);
   const [openDetailDialog, setOpenDetailDialog] = useState(false);
   const [openFilterSheet, setOpenFilterSheet] = useState(false);
@@ -378,6 +380,49 @@ export default function ShopSmsLogsPage() {
     }
   };
 
+  const failedLogsOnPage = logs.filter((log) => log.delivery_status === "SEND_FAILED");
+
+  const handleResendFailedOnPage = async () => {
+    if (failedLogsOnPage.length === 0) {
+      toast.info("در این صفحه پیامک ناموفقی نیست");
+      return;
+    }
+    try {
+      setResendingFailed(true);
+      const token = tokenCode();
+      const res = await apiRequestError(
+        "Post",
+        {},
+        { ids: failedLogsOnPage.map((log) => log.id) },
+        `/api/shop-sms-logs/resend-failed`,
+        true,
+        true,
+        token,
+      );
+      if (res.hasError) {
+        toast.error(res.message || res.errorText || "خطا در ارسال مجدد");
+        return;
+      }
+      const resent = Number(res.resent || 0);
+      if (resent > 0) {
+        toast.success(res.message || `${formatNumber(resent)} پیامک ارسال شد`);
+      } else {
+        toast.error(res.message || "ارسال مجدد ناموفق بود");
+      }
+      if (Array.isArray(res.data)) {
+        (res.data as ShopSmsLog[]).forEach((updated) => {
+          if (updated?.id) applyUpdatedLog(updated);
+        });
+      }
+      await fetchLogs();
+    } catch (error) {
+      console.error("Error resending failed SMS:", error);
+      toast.error("خطا در ارسال مجدد");
+    } finally {
+      setResendingFailed(false);
+    }
+  };
+
   const handleClearFilters = () => {
     setFilterMode(null);
     setDateRange([]);
@@ -408,6 +453,22 @@ export default function ShopSmsLogsPage() {
             <SmsIcon sx={{ color: 'var(--admin-accent)', fontSize: '32px' }} />
           </Box>
           <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Button
+              variant="outlined"
+              startIcon={resendingFailed ? <CircularProgress size={16} /> : <ReplayIcon />}
+              onClick={handleResendFailedOnPage}
+              disabled={resendingFailed || loading || failedLogsOnPage.length === 0}
+              sx={{
+                borderColor: failedLogsOnPage.length > 0 ? 'var(--admin-warning-strong)' : 'var(--admin-border)',
+                color: failedLogsOnPage.length > 0 ? 'var(--admin-warning-strong)' : 'var(--admin-text-secondary)',
+                '&:hover': {
+                  borderColor: 'var(--admin-warning-strong)',
+                  backgroundColor: 'var(--admin-menu-hover)',
+                },
+              }}
+            >
+              ارسال مجدد{failedLogsOnPage.length > 0 ? ` (${formatNumber(failedLogsOnPage.length)})` : ''}
+            </Button>
             <Button
               variant="outlined"
               startIcon={refreshingAll ? <CircularProgress size={16} /> : <RefreshIcon />}
