@@ -11,6 +11,7 @@ import PaletteIcon from '@mui/icons-material/Palette';
 import FactoryIcon from '@mui/icons-material/Factory';
 import PaymentIcon from '@mui/icons-material/Payment';
 import DeleteIcon from '@mui/icons-material/Delete';
+import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import { FetchWithJwtClient } from "../fetchWithJwtClient";
 import CustomizedInputBase from "../CustomizedInputBase";
 import BottomSheetModal from "../BottomSheetModal";
@@ -28,11 +29,14 @@ const DesktopActionsCell: React.FC<{
   onManufacturer?: (item: any) => void;
   onPayInstallment?: (item: any) => void;
   onDelete?: (item: any) => void;
+  onQuickAddImage?: (item: any, files: FileList) => void | Promise<void>;
   hidePrint?: boolean;
   compact?: boolean;
-}> = ({ item, CartComponent, onCheck, refetch, onEdit, onSizeColor, onManufacturer, onPayInstallment, onDelete, hidePrint, compact }) => {
+}> = ({ item, CartComponent, onCheck, refetch, onEdit, onSizeColor, onManufacturer, onPayInstallment, onDelete, onQuickAddImage, hidePrint, compact }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [imageBusy, setImageBusy] = useState(false);
 
   const handlePrint = () => {
     const productId = item?.id;
@@ -62,6 +66,18 @@ const DesktopActionsCell: React.FC<{
     "& .MuiSvgIcon-root": { fontSize: compact ? 15 : 24 },
   } as const;
 
+  const handleQuickImagePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files?.length || !onQuickAddImage) return;
+    setImageBusy(true);
+    try {
+      await onQuickAddImage(item, files);
+    } finally {
+      setImageBusy(false);
+      event.target.value = "";
+    }
+  };
+
   return (
     <Box sx={{ display: "flex", justifyContent: "center", gap: compact ? 0.35 : 1, flexWrap: "nowrap" }}>
       {onEdit && (
@@ -79,6 +95,40 @@ const DesktopActionsCell: React.FC<{
             <EditIcon />
           </IconButton>
         </Tooltip>
+      )}
+      {onQuickAddImage && !isProducedGoodItem(item) && (
+        <>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => void handleQuickImagePick(e)}
+          />
+          <Tooltip title="افزودن عکس" arrow placement="top">
+            <span>
+              <IconButton
+                size="small"
+                disabled={imageBusy}
+                onClick={() => imageInputRef.current?.click()}
+                sx={{
+                  backgroundColor: "var(--admin-online, #2e7d32)",
+                  color: "#fff",
+                  "&:hover": { backgroundColor: "var(--admin-primary-blue, #1b5e20)" },
+                  "&.Mui-disabled": { opacity: 0.6, color: "#fff" },
+                  ...actionBtnSx,
+                }}
+              >
+                {imageBusy ? (
+                  <CircularProgress size={compact ? 14 : 18} color="inherit" />
+                ) : (
+                  <AddPhotoAlternateIcon />
+                )}
+              </IconButton>
+            </span>
+          </Tooltip>
+        </>
       )}
       {onSizeColor && !isProducedGoodItem(item) && (
         <Tooltip title="سایز و رنگ" arrow placement="top">
@@ -210,6 +260,8 @@ interface Props {
   onManufacturerItem?: (item: any) => void; // برای تنظیم تولیدکننده در حالت دسکتاپ
   onPayInstallmentItem?: (item: any) => void; // برای پرداخت قسط در حالت دسکتاپ
   onDeleteItem?: (item: any) => void;
+  /** میانبر افزودن عکس به آیتم (مثلاً محصول) */
+  onQuickAddImageItem?: (item: any, files: FileList) => void | Promise<void>;
   /** ستون عملیات سفارشی دسکتاپ (مثلاً مدیریت فروشگاه‌ها) */
   renderRowActions?: (item: any) => ReactNode;
   onRowClick?: (item: any) => void;
@@ -338,11 +390,14 @@ const List: React.FC<Props> = ({
   onManufacturerItem,
   onPayInstallmentItem,
   onDeleteItem,
+  onQuickAddImageItem,
   renderRowActions,
   onRowClick,
   hidePrintAction = false,
 }) => {
-  const compactActionWidth = actionsColumnWidth || (compactDesktop ? "148px" : "280px");
+  const compactActionWidth =
+    actionsColumnWidth ||
+    (compactDesktop ? (onQuickAddImageItem ? "176px" : "148px") : "280px");
   const compactCellPad = compactDesktop ? "3px 6px" : "16px 24px";
   const compactFont = compactDesktop ? "11px" : "16px";
 
@@ -836,6 +891,7 @@ const List: React.FC<Props> = ({
                                       onManufacturer={onManufacturerItem}
                                       onPayInstallment={onPayInstallmentItem}
                                       onDelete={onDeleteItem}
+                                      onQuickAddImage={onQuickAddImageItem}
                                       hidePrint={hidePrintAction}
                                       compact={compactDesktop}
                                     />

@@ -72,6 +72,49 @@ function normalizeNumericText(value: string): string {
     .replace(/\s/g, "");
 }
 
+function productImageUrl(img: unknown): string | null {
+  if (typeof img === "string") {
+    if (img.startsWith("data:image/") || img.startsWith("http") || img.startsWith("/storage/")) {
+      return img.startsWith("/storage/") ? `https://api.webinoo-plus.ir${img}` : img;
+    }
+    return img || null;
+  }
+  if (!img || typeof img !== "object") return null;
+  const row = img as { image_url?: string; url?: string };
+  const raw = row.image_url || row.url;
+  if (!raw || typeof raw !== "string") return null;
+  if (raw.startsWith("/storage/")) return `https://api.webinoo-plus.ir${raw}`;
+  return raw;
+}
+
+function extractProductImageUrls(product: { images?: unknown }): string[] {
+  if (!Array.isArray(product?.images)) return [];
+  return product.images.map(productImageUrl).filter((u): u is string => Boolean(u));
+}
+
+function readFilesAsBase64(files: FileList): Promise<string[]> {
+  const list = Array.from(files);
+  return Promise.all(
+    list.map(
+      (file) =>
+        new Promise<string>((resolve, reject) => {
+          if (!file.type.startsWith("image/")) {
+            reject(new Error("فقط فایل‌های تصویری مجاز هستند"));
+            return;
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            reject(new Error("حجم فایل باید کمتر از 5 مگابایت باشد"));
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("خطا در خواندن فایل"));
+          reader.readAsDataURL(file);
+        }),
+    ),
+  );
+}
+
 export default function ListData({ variant = "catalog" }: { variant?: "catalog" | "stale" } = {}) {
     const queryClient = useQueryClient();
     const [dataFilter, setDataFilter] = useState([]);
@@ -617,6 +660,58 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
       setImages((prev) => prev.filter((_, i) => i !== index));
     };
 
+    const handleQuickAddImage = useCallback(
+      async (product: any, files: FileList) => {
+        if (isProducedGoodItem(product)) {
+          toast.info("تصویر کالای تولیدی از صفحه تولید مدیریت می‌شود");
+          return;
+        }
+        if (!product?.id) return;
+        try {
+          const base64Images = (await readFilesAsBase64(files)).filter(Boolean);
+          if (base64Images.length === 0) {
+            toast.error("فایل معتبری انتخاب نشد");
+            return;
+          }
+          const existing = extractProductImageUrls(product);
+          const token = tokenCode();
+          const res = await apiRequestError(
+            "Put",
+            {},
+            { images: [...existing, ...base64Images] },
+            `/api/product/${product.id}`,
+            true,
+            true,
+            token,
+          );
+          if (res.hasError) {
+            let msg = "خطا در افزودن عکس";
+            try {
+              msg = JSON.parse(res.errorText)?.message || msg;
+            } catch {
+              /* ignore */
+            }
+            toast.error(msg);
+            return;
+          }
+          toast.success(
+            base64Images.length > 1
+              ? `${base64Images.length} عکس اضافه شد`
+              : "عکس اضافه شد",
+          );
+          queryClient.invalidateQueries({
+            predicate: (query) => {
+              const key = query.queryKey;
+              return key[0] === "datas-infinite" || key[0] === "datas-desktop";
+            },
+          });
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "خطا در افزودن عکس");
+        }
+      },
+      [queryClient],
+    );
+
     const handleSizeColorProduct = (product: any) => {
       if (isProducedGoodItem(product)) {
         toast.info("سایز و رنگ برای کالای تولیدی تعریف نشده است");
@@ -1029,6 +1124,7 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
             onSizeColorItem={handleSizeColorProduct}
             onManufacturerItem={handleManufacturerProduct}
             onDeleteItem={handleDeleteProduct}
+            onQuickAddImageItem={handleQuickAddImage}
             customActions={
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
                 <CategoryStockNotifyManage />

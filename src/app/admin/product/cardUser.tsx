@@ -1,13 +1,13 @@
 ﻿
 "use client";
-import { Box, Grid, IconButton, TextField, Typography, Button, Card, CardMedia, Dialog, DialogTitle, DialogContent, DialogActions, Chip, Paper, Autocomplete, Select, MenuItem, FormControl, InputLabel, Tooltip } from "@mui/material";
+import { Box, Grid, IconButton, TextField, Typography, Button, Card, CardMedia, Dialog, DialogTitle, DialogContent, DialogActions, Chip, Paper, Autocomplete, Select, MenuItem, FormControl, InputLabel, Tooltip, CircularProgress } from "@mui/material";
 import PrintIcon from '@mui/icons-material/Print';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import PaletteIcon from '@mui/icons-material/Palette';
 import FactoryIcon from '@mui/icons-material/Factory';
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import tokenCode from "@/app/coponent/tokenCode";
 import { apiRequestError } from "@/app/lib/apiRequestError/client";
@@ -55,6 +55,8 @@ export default function CardUser(props: any) {
   // Manufacturer Modal states
   const [manufacturerModalOpen, setManufacturerModalOpen] = useState(false);
   const [selectedManufacturerId, setSelectedManufacturerId] = useState<number | "">(props.props.data?.manufacturer_id || "");
+  const quickImageInputRef = useRef<HTMLInputElement>(null);
+  const [quickImageBusy, setQuickImageBusy] = useState(false);
   
   // Generate default sizes from 30 to 105 (step 5)
   const defaultSizes = Array.from({ length: 16 }, (_, i) => (30 + i * 5).toString());
@@ -276,6 +278,73 @@ export default function CardUser(props: any) {
       }
     } catch (error) {
       toast.error("خطا در ذخیره عکس‌ها");
+    }
+  };
+
+  const handleQuickAddImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (isProduced) {
+      toast.info("تصویر کالای تولیدی از صفحه تولید مدیریت می‌شود");
+      event.target.value = "";
+      return;
+    }
+    if (!productId) return;
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    const base64List: string[] = [];
+    for (const file of Array.from(files)) {
+      if (!file.type.startsWith("image/")) {
+        toast.error("فقط فایل‌های تصویری مجاز هستند");
+        continue;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("حجم فایل باید کمتر از 5 مگابایت باشد");
+        continue;
+      }
+      try {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("read failed"));
+          reader.readAsDataURL(file);
+        });
+        if (base64) base64List.push(base64);
+      } catch {
+        toast.error("خطا در خواندن فایل");
+      }
+    }
+    event.target.value = "";
+    if (base64List.length === 0) return;
+
+    setQuickImageBusy(true);
+    try {
+      const allImages = [...originalImageUrls, ...base64List];
+      const token = tokenCode();
+      const res = await apiRequestError(
+        "Put",
+        {},
+        { images: allImages },
+        `/api/product/${productId}`,
+        true,
+        true,
+        token,
+      );
+      if (res.hasError) {
+        const parsedResponse = JSON.parse(res.errorText);
+        toast.error(parsedResponse.message || "خطا در افزودن عکس");
+        return;
+      }
+      toast.success(base64List.length > 1 ? `${base64List.length} عکس اضافه شد` : "عکس اضافه شد");
+      setImages((prev) => [...prev.filter((img) => !img.startsWith("data:image/")), ...base64List]);
+      setImageData((prev) => [
+        ...prev.filter((img) => !img.url.startsWith("data:image/")),
+        ...base64List.map((url) => ({ url })),
+      ]);
+      props.props.refreshGrid?.();
+    } catch {
+      toast.error("خطا در افزودن عکس");
+    } finally {
+      setQuickImageBusy(false);
     }
   };
 
@@ -674,6 +743,40 @@ export default function CardUser(props: any) {
               </IconButton>
             </Tooltip>
           )}
+          {!isProduced ? (
+            <>
+              <input
+                ref={quickImageInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => void handleQuickAddImage(e)}
+              />
+              <Tooltip title="افزودن عکس" arrow placement="top">
+                <span>
+                  <IconButton
+                    size="small"
+                    disabled={quickImageBusy}
+                    onClick={() => quickImageInputRef.current?.click()}
+                    sx={{
+                      backgroundColor: "var(--admin-online)",
+                      color: "var(--admin-on-accent)",
+                      "&:hover": { backgroundColor: "var(--admin-primary-blue)", color: "var(--admin-on-accent)" },
+                      "&.Mui-disabled": { opacity: 0.6, color: "var(--admin-on-accent)" },
+                      ...compactActionBtnSx,
+                    }}
+                  >
+                    {quickImageBusy ? (
+                      <CircularProgress size={14} color="inherit" />
+                    ) : (
+                      <AddPhotoAlternateIcon />
+                    )}
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </>
+          ) : null}
           {!isProduced ? (
           <Tooltip title="سایز و رنگ" arrow placement="top">
             <IconButton
