@@ -40,6 +40,17 @@ import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import ShopSmsQuotaCard from "@/app/coponent/ShopSmsQuotaCard";
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
 import { BROADCAST_PRESELECT_STORAGE_KEY } from "@/app/lib/broadcastPreselect";
+import {
+  BROADCAST_SMS_BATCH_DELAY_MS,
+  BROADCAST_SMS_BATCH_SIZE,
+  type BroadcastSmsBatchProgress,
+  chunkPhones,
+  clearBroadcastSmsBatchProgress,
+  loadBroadcastSmsBatchProgress,
+  remainingBroadcastPhones,
+  saveBroadcastSmsBatchProgress,
+  sleepUnless,
+} from "@/app/lib/broadcastSmsBatch";
 import { useSearchParams } from "next/navigation";
 
 interface Customer {
@@ -326,12 +337,20 @@ export default function BroadcastSMSPage() {
   const [minPurchases, setMinPurchases] = useState(0);
   const [customerSort, setCustomerSort] = useState<CustomerSort>("amount_desc");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sendProgress, setSendProgress] = useState<{
+    currentBatch: number;
+    totalBatches: number;
+    sentCount: number;
+    totalCount: number;
+  } | null>(null);
+  const [pausedBatch, setPausedBatch] = useState<BroadcastSmsBatchProgress | null>(null);
   const [groups, setGroups] = useState<CustomerGroup[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<number | "">("");
   const [newGroupName, setNewGroupName] = useState("");
   const [savingGroup, setSavingGroup] = useState(false);
   const [quotaEstimateMessage, setQuotaEstimateMessage] = useState("");
   const preselectApplied = useRef(false);
+  const sendAbortRef = useRef(false);
 
   const deferredSearch = useDeferredValue(phoneSearch);
   const selectedSet = useMemo(() => new Set(selectedPhones), [selectedPhones]);
@@ -340,6 +359,18 @@ export default function BroadcastSMSPage() {
     const t = window.setTimeout(() => setQuotaEstimateMessage(message), 350);
     return () => window.clearTimeout(t);
   }, [message]);
+
+  useEffect(() => {
+    const saved = loadBroadcastSmsBatchProgress();
+    if (!saved) return;
+    const sentSet = new Set(saved.sentPhones);
+    const unfinished = saved.phones.filter((p) => !sentSet.has(p));
+    if (unfinished.length === 0) {
+      clearBroadcastSmsBatchProgress();
+      return;
+    }
+    setPausedBatch(saved);
+  }, []);
 
   const loadGroups = useCallback(async () => {
     try {
@@ -603,6 +634,138 @@ export default function BroadcastSMSPage() {
     );
   }, []);
 
+  const discardPausedBatch = useCallback(() => {
+    clearBroadcastSmsBatchProgress();
+    setPausedBatch(null);
+    toast.info("پیشرفت ارسال ناقص پاک شد");
+  }, []);
+
+  const runBatchedSend = useCallback(
+    async (progress: BroadcastSmsBatchProgress) => {
+      sendAbortRef.current = false;
+      setIsSubmitting(true);
+      setPausedBatch(null);
+
+      const text = progress.message.trim();
+      let sentPhones = [...progress.sentPhones];
+      let failedPhones = [...progress.failedPhones];
+      const allPhones = progress.phones;
+      const pending = remainingBroadcastPhones({
+        ...progress,
+        sentPhones,
+        failedPhones,
+      });
+      const batches = chunkPhones(pending, BROADCAST_SMS_BATCH_SIZE);
+      const alreadyDone = sentPhones.length + failedPhones.length;
+      const totalBatches =
+        Math.ceil(allPhones.length / BROADCAST_SMS_BATCH_SIZE) || batches.length;
+
+      const persist = (nextSent: string[], nextFailed: string[]) => {
+        const next: BroadcastSmsBatchProgress = {
+          message: text,
+          phones: allPhones,
+          sentPhones: nextSent,
+          failedPhones: nextFailed,
+          updatedAt: Date.now(),
+        };
+        saveBroadcastSmsBatchProgress(next);
+        return next;
+      };
+
+      persist(sentPhones, failedPhones);
+
+      try {
+        for (let i = 0; i < batches.length; i++) {
+          if (sendAbortRef.current) {
+            const saved = persist(sentPhones, failedPhones);
+            setPausedBatch(saved);
+            toast.warning("ارسال متوقف شد؛ می‌توانید بعداً ادامه دهید");
+            return;
+          }
+
+          const batch = batches[i];
+          const doneBefore = alreadyDone + i * BROADCAST_SMS_BATCH_SIZE;
+          const currentBatchNum = Math.floor(doneBefore / BROADCAST_SMS_BATCH_SIZE) + 1;
+
+          setSendProgress({
+            currentBatch: currentBatchNum,
+            totalBatches,
+            sentCount: sentPhones.length,
+            totalCount: allPhones.length,
+          });
+
+          try {
+            const res = await FetchWithJwtClient("POST", "/api/customer-broadcast/message", {
+              message: text,
+              phones: batch,
+            });
+            if (!res || res.hasError) {
+              failedPhones = Array.from(new Set([...failedPhones, ...batch]));
+              const saved = persist(sentPhones, failedPhones);
+              setPausedBatch(saved);
+              toast.error(
+                getApiErrorMessage(
+                  res,
+                  `خطا در بچ ${currentBatchNum} از ${totalBatches} — پیشرفت ذخیره شد`,
+                ),
+              );
+              return;
+            }
+            sentPhones = Array.from(new Set([...sentPhones, ...batch]));
+            persist(sentPhones, failedPhones);
+            setSendProgress({
+              currentBatch: currentBatchNum,
+              totalBatches,
+              sentCount: sentPhones.length,
+              totalCount: allPhones.length,
+            });
+          } catch (error) {
+            console.error("Error sending batch:", error);
+            failedPhones = Array.from(new Set([...failedPhones, ...batch]));
+            const saved = persist(sentPhones, failedPhones);
+            setPausedBatch(saved);
+            toast.error(`خطا در بچ ${currentBatchNum} — پیشرفت ذخیره شد`);
+            return;
+          }
+
+          if (i < batches.length - 1) {
+            toast.info(
+              `بچ ${currentBatchNum}/${totalBatches} ارسال شد — ${BROADCAST_SMS_BATCH_DELAY_MS / 1000} ثانیه صبر...`,
+              { autoClose: BROADCAST_SMS_BATCH_DELAY_MS - 500 },
+            );
+            const wait = await sleepUnless(
+              BROADCAST_SMS_BATCH_DELAY_MS,
+              () => sendAbortRef.current,
+            );
+            if (wait === "aborted") {
+              const saved = persist(sentPhones, failedPhones);
+              setPausedBatch(saved);
+              toast.warning("ارسال متوقف شد؛ می‌توانید بعداً ادامه دهید");
+              return;
+            }
+          }
+        }
+
+        clearBroadcastSmsBatchProgress();
+        setPausedBatch(null);
+        const failCount = failedPhones.length;
+        if (failCount > 0) {
+          toast.warning(
+            `ارسال تمام شد: ${sentPhones.length} موفق، ${failCount} ناموفق`,
+          );
+        } else {
+          toast.success(`پیام برای ${sentPhones.length} شماره ارسال شد`);
+        }
+        setSelectedPhones(manualPhones);
+        setMessage("");
+      } finally {
+        setIsSubmitting(false);
+        setSendProgress(null);
+      }
+    },
+    [manualPhones],
+  );
+
   const handleSendMessage = async () => {
     if (selectedPhones.length === 0) {
       toast.error("حداقل یک شماره انتخاب کنید");
@@ -613,28 +776,52 @@ export default function BroadcastSMSPage() {
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const res = await FetchWithJwtClient("POST", "/api/customer-broadcast/message", {
-        message,
-        phones: selectedPhones,
-      });
-      if (!res || res.hasError) {
-        toast.error(getApiErrorMessage(res, "خطا در ارسال پیام"));
-        return;
-      }
-      toast.success(`پیام برای ${selectedPhones.length} شماره ارسال شد`);
-      setSelectedPhones(manualPhones);
-      setMessage("");
-    } catch (error) {
-      console.error("Error sending message:", error);
-      toast.error("خطا در ارسال پیام");
-    } finally {
-      setIsSubmitting(false);
+    const uniquePhones = Array.from(new Set(selectedPhones.filter(Boolean)));
+    await runBatchedSend({
+      message: message.trim(),
+      phones: uniquePhones,
+      sentPhones: [],
+      failedPhones: [],
+      updatedAt: Date.now(),
+    });
+  };
+
+  const handleResumeBatch = async () => {
+    const saved = pausedBatch || loadBroadcastSmsBatchProgress();
+    if (!saved) {
+      toast.error("پیشرفت ذخیره‌شده‌ای نیست");
+      setPausedBatch(null);
+      return;
     }
+    // شماره‌های ارسال‌نشده + ناموفق‌ها دوباره امتحان می‌شوند
+    const sentSet = new Set(saved.sentPhones);
+    const toSend = saved.phones.filter((p) => !sentSet.has(p));
+    if (toSend.length === 0) {
+      clearBroadcastSmsBatchProgress();
+      setPausedBatch(null);
+      toast.info("همه گیرندگان قبلاً ارسال شده‌اند");
+      return;
+    }
+    setMessage(saved.message);
+    setSelectedPhones(saved.phones);
+    await runBatchedSend({
+      message: saved.message,
+      phones: saved.phones,
+      sentPhones: saved.sentPhones,
+      failedPhones: [],
+      updatedAt: Date.now(),
+    });
   };
 
   const listEmpty = !loading && listItems.length === 0;
+
+  const pausedSent = pausedBatch?.sentPhones.length ?? 0;
+  const pausedTotal = pausedBatch?.phones.length ?? 0;
+  const pausedRemaining = useMemo(() => {
+    if (!pausedBatch) return 0;
+    const sent = new Set(pausedBatch.sentPhones);
+    return pausedBatch.phones.filter((p) => !sent.has(p)).length;
+  }, [pausedBatch]);
 
   return (
     <Box sx={{ ...adminPageSx, p: 2, pb: 12 }}>
@@ -644,6 +831,63 @@ export default function BroadcastSMSPage() {
         estimateRecipientCount={selectedPhones.length}
         preferLocalEstimate
       />
+
+      {pausedBatch && !isSubmitting ? (
+        <Box
+          sx={{
+            mb: 2,
+            p: 1.5,
+            borderRadius: "12px",
+            border: "1px solid var(--admin-warning-border, #e6b800)",
+            bgcolor: "var(--admin-warning-bg, rgba(230, 184, 0, 0.12))",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 1,
+            justifyContent: "space-between",
+          }}
+        >
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography sx={{ fontSize: "14px", fontWeight: 700, color: "var(--admin-text)" }}>
+              ارسال ناتمام ذخیره شده
+            </Typography>
+            <Typography sx={{ fontSize: "12px", color: "var(--admin-text-muted)", mt: 0.25 }}>
+              {pausedSent} از {pausedTotal} ارسال شده · {pausedRemaining} باقی‌مانده
+              {pausedBatch.failedPhones.length > 0
+                ? ` (شامل ${pausedBatch.failedPhones.length} ناموفق — با ادامه دوباره تلاش می‌شود)`
+                : ""}
+            </Typography>
+          </Box>
+          <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={discardPausedBatch}
+              sx={{
+                ...adminButtonStartIconSx,
+                borderColor: "var(--admin-border)",
+                color: "var(--admin-text)",
+              }}
+            >
+              پاک کردن
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              onClick={() => void handleResumeBatch()}
+              startIcon={<SendIcon />}
+              sx={{
+                ...adminButtonStartIconSx,
+                bgcolor: "var(--admin-accent)",
+                color: "var(--admin-on-accent)",
+                "&:hover": { bgcolor: "var(--admin-accent-hover)" },
+              }}
+            >
+              ادامه ارسال
+            </Button>
+          </Box>
+        </Box>
+      ) : null}
 
       <Grid container spacing={2} sx={{ alignItems: "stretch" }}>
         <Grid item xs={12} md={6} sx={{ display: "flex" }}>
@@ -795,29 +1039,82 @@ export default function BroadcastSMSPage() {
                   ))}
                 </Box>
               ) : null}
-              <Button
-                fullWidth
-                variant="contained"
-                disabled={isSubmitting || selectedPhones.length === 0 || !message.trim()}
-                onClick={() => void handleSendMessage()}
-                startIcon={<SendIcon />}
-                sx={{
-                  ...adminButtonStartIconSx,
-                  py: 1,
-                  fontWeight: 700,
-                  bgcolor: "var(--admin-accent)",
-                  color: "var(--admin-on-accent)",
-                  "&:hover": { bgcolor: "var(--admin-accent-hover)", color: "var(--admin-on-accent)" },
-                  "&.Mui-disabled": {
-                    bgcolor: "var(--admin-border)",
-                    color: "var(--admin-text-secondary)",
-                  },
-                }}
-              >
-                {isSubmitting
-                  ? "در حال ارسال..."
-                  : `ارسال (${selectedPhones.length} گیرنده)`}
-              </Button>
+              {isSubmitting && sendProgress ? (
+                <Box sx={{ mb: 1 }}>
+                  <Typography sx={{ fontSize: "12px", color: "var(--admin-text-muted)", mb: 0.5 }}>
+                    بچ {sendProgress.currentBatch} از {sendProgress.totalBatches}
+                    {" · "}
+                    {sendProgress.sentCount} / {sendProgress.totalCount} ارسال‌شده
+                    {" · "}
+                    هر {BROADCAST_SMS_BATCH_SIZE} شماره با فاصله{" "}
+                    {BROADCAST_SMS_BATCH_DELAY_MS / 1000} ثانیه
+                  </Typography>
+                  <Box
+                    sx={{
+                      height: 6,
+                      borderRadius: 99,
+                      bgcolor: "var(--admin-border)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        height: "100%",
+                        width: `${Math.min(
+                          100,
+                          (sendProgress.sentCount / Math.max(1, sendProgress.totalCount)) * 100,
+                        )}%`,
+                        bgcolor: "var(--admin-accent)",
+                        transition: "width 0.3s ease",
+                      }}
+                    />
+                  </Box>
+                </Box>
+              ) : null}
+              <Box sx={{ display: "flex", gap: 1 }}>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  disabled={isSubmitting || selectedPhones.length === 0 || !message.trim()}
+                  onClick={() => void handleSendMessage()}
+                  startIcon={
+                    isSubmitting ? <CircularProgress size={16} color="inherit" /> : <SendIcon />
+                  }
+                  sx={{
+                    ...adminButtonStartIconSx,
+                    py: 1,
+                    fontWeight: 700,
+                    bgcolor: "var(--admin-accent)",
+                    color: "var(--admin-on-accent)",
+                    "&:hover": {
+                      bgcolor: "var(--admin-accent-hover)",
+                      color: "var(--admin-on-accent)",
+                    },
+                    "&.Mui-disabled": {
+                      bgcolor: "var(--admin-border)",
+                      color: "var(--admin-text-secondary)",
+                    },
+                  }}
+                >
+                  {isSubmitting && sendProgress
+                    ? `ارسال بچ ${sendProgress.currentBatch}/${sendProgress.totalBatches}...`
+                    : isSubmitting
+                      ? "در حال ارسال..."
+                      : `ارسال (${selectedPhones.length} گیرنده)`}
+                </Button>
+                {isSubmitting ? (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    onClick={() => {
+                      sendAbortRef.current = true;
+                    }}
+                    sx={{ ...adminButtonStartIconSx, minWidth: 88, flexShrink: 0 }}
+                  >
+                    توقف
+                  </Button>
+                ) : null}
+              </Box>
             </CardContent>
           </Card>
         </Grid>
