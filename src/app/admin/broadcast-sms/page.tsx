@@ -135,27 +135,36 @@ function extractCustomers(res: unknown): Customer[] {
 }
 
 const PhoneRow = memo(function PhoneRow({
+  index,
+  listIndex,
   phone,
   name,
   purchases,
   spent,
   selected,
   manual,
-  onToggle,
+  onSelect,
   onRemove,
 }: {
+  index: number;
+  listIndex: number;
   phone: string;
   name?: string | null;
   purchases?: number;
   spent?: number;
   selected: boolean;
   manual?: boolean;
-  onToggle: (phone: string) => void;
+  onSelect: (listIndex: number, shiftKey: boolean) => void;
   onRemove?: (phone: string) => void;
 }) {
   const displayName = String(name || "").trim();
+  const handleSelectClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    onSelect(listIndex, e.shiftKey);
+  };
   return (
     <Box
+      onClick={handleSelectClick}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -165,12 +174,33 @@ const PhoneRow = memo(function PhoneRow({
         borderBottom: "1px solid var(--admin-divider)",
         bgcolor: selected ? "var(--admin-menu-hover)" : "transparent",
         boxSizing: "border-box",
+        cursor: "pointer",
+        userSelect: "none",
       }}
     >
+      <Typography
+        component="span"
+        sx={{
+          width: 36,
+          flexShrink: 0,
+          textAlign: "center",
+          fontSize: "12px",
+          fontWeight: 600,
+          color: "var(--admin-text-secondary)",
+          fontVariantNumeric: "tabular-nums",
+          direction: "ltr",
+        }}
+      >
+        {index}
+      </Typography>
       <Checkbox
         size="small"
         checked={selected}
-        onChange={() => onToggle(phone)}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleSelectClick(e);
+        }}
+        onChange={() => {}}
         sx={{
           p: 0.5,
           color: "var(--admin-accent)",
@@ -238,7 +268,14 @@ const PhoneRow = memo(function PhoneRow({
         />
       ) : null}
       {manual && onRemove ? (
-        <IconButton size="small" onClick={() => onRemove(phone)} sx={{ color: "#e53935", p: 0.5 }}>
+        <IconButton
+          size="small"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(phone);
+          }}
+          sx={{ color: "#e53935", p: 0.5 }}
+        >
           <DeleteIcon sx={{ fontSize: 18 }} />
         </IconButton>
       ) : null}
@@ -249,12 +286,12 @@ const PhoneRow = memo(function PhoneRow({
 const VirtualCustomerList = memo(function VirtualCustomerList({
   items,
   selectedSet,
-  onToggle,
+  onSelect,
   onRemoveManual,
 }: {
   items: ListItem[];
   selectedSet: Set<string>;
-  onToggle: (phone: string) => void;
+  onSelect: (listIndex: number, shiftKey: boolean) => void;
   onRemoveManual: (phone: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -297,28 +334,34 @@ const VirtualCustomerList = memo(function VirtualCustomerList({
             right: 0,
           }}
         >
-          {slice.map((item) =>
-            item.kind === "manual" ? (
+          {slice.map((item, offset) => {
+            const listIndex = start + offset;
+            const rowIndex = listIndex + 1;
+            return item.kind === "manual" ? (
               <PhoneRow
                 key={`m-${item.phone}`}
+                index={rowIndex}
+                listIndex={listIndex}
                 phone={item.phone}
                 manual
                 selected={selectedSet.has(item.phone)}
-                onToggle={onToggle}
+                onSelect={onSelect}
                 onRemove={onRemoveManual}
               />
             ) : (
               <PhoneRow
                 key={item.phone}
+                index={rowIndex}
+                listIndex={listIndex}
                 phone={item.phone || "بدون شماره"}
                 name={item.name}
                 purchases={item.purchases}
                 spent={item.spent}
                 selected={selectedSet.has(item.phone)}
-                onToggle={onToggle}
+                onSelect={onSelect}
               />
-            ),
-          )}
+            );
+          })}
         </Box>
       </Box>
     </Box>
@@ -351,9 +394,14 @@ export default function BroadcastSMSPage() {
   const [quotaEstimateMessage, setQuotaEstimateMessage] = useState("");
   const preselectApplied = useRef(false);
   const sendAbortRef = useRef(false);
+  const lastSelectIndexRef = useRef<number | null>(null);
 
   const deferredSearch = useDeferredValue(phoneSearch);
   const selectedSet = useMemo(() => new Set(selectedPhones), [selectedPhones]);
+
+  useEffect(() => {
+    lastSelectIndexRef.current = null;
+  }, [deferredSearch, minPurchases, customerSort]);
 
   useEffect(() => {
     const t = window.setTimeout(() => setQuotaEstimateMessage(message), 350);
@@ -628,11 +676,30 @@ export default function BroadcastSMSPage() {
     }
   };
 
-  const togglePhone = useCallback((phone: string) => {
-    setSelectedPhones((prev) =>
-      prev.includes(phone) ? prev.filter((p) => p !== phone) : [...prev, phone],
-    );
-  }, []);
+  const handleRowSelect = useCallback(
+    (listIndex: number, shiftKey: boolean) => {
+      const item = listItems[listIndex];
+      if (!item?.phone) return;
+
+      if (shiftKey && lastSelectIndexRef.current != null) {
+        const from = Math.min(lastSelectIndexRef.current, listIndex);
+        const to = Math.max(lastSelectIndexRef.current, listIndex);
+        const rangePhones = listItems
+          .slice(from, to + 1)
+          .map((row) => row.phone)
+          .filter(Boolean);
+        setSelectedPhones((prev) => Array.from(new Set([...prev, ...rangePhones])));
+        return;
+      }
+
+      const phone = item.phone;
+      setSelectedPhones((prev) =>
+        prev.includes(phone) ? prev.filter((p) => p !== phone) : [...prev, phone],
+      );
+      lastSelectIndexRef.current = listIndex;
+    },
+    [listItems],
+  );
 
   const discardPausedBatch = useCallback(() => {
     clearBroadcastSmsBatchProgress();
@@ -1235,7 +1302,7 @@ export default function BroadcastSMSPage() {
               <VirtualCustomerList
                 items={listItems}
                 selectedSet={selectedSet}
-                onToggle={togglePhone}
+                onSelect={handleRowSelect}
                 onRemoveManual={handleRemoveManualPhone}
               />
             )}
