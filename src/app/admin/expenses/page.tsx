@@ -17,6 +17,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  InputAdornment,
   Pagination,
   Paper,
   MenuItem,
@@ -38,6 +39,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import SearchIcon from "@mui/icons-material/Search";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Link from "next/link";
@@ -251,22 +253,38 @@ function pendingExpenseCheques(expense: Expense): LinkedCheque[] {
   return out;
 }
 
-function currentUserNames(): string[] {
-  try {
-    const user = JSON.parse(localStorage.getItem("user") || "{}");
-    const full = `${user.name || ""} ${user.last_name || ""}`.trim();
-    return [full, user.name || ""].filter(Boolean);
-  } catch {
-    return [];
-  }
+function canMutateExpense(expense: Expense): boolean {
+  // فقط هزینه‌های ناشی از مصرف اعتبار قفل‌اند؛ واردات اکسل و بقیه قابل ویرایش‌اند
+  return !expenseCreditSource(expense);
 }
 
-function canMutateExpense(expense: Expense): boolean {
-  if (expenseCreditSource(expense)) return false;
-  const names = currentUserNames();
-  if (!names.length) return true;
-  return names.includes(String(expense.user_name || "").trim());
-}
+const stickyActionsSx = {
+  position: "sticky",
+  left: 0,
+  zIndex: 3,
+  minWidth: 108,
+  width: 108,
+  backgroundColor: "var(--admin-surface)",
+  boxShadow: "6px 0 10px rgba(0,0,0,0.14)",
+  borderLeft: "1px solid var(--admin-border)",
+  ".MuiTableRow-root:nth-of-type(even) &": {
+    backgroundColor: "var(--admin-surface-alt)",
+  },
+  ".MuiTableRow-root:hover &": {
+    backgroundColor: "var(--admin-menu-hover)",
+  },
+} as const;
+
+const stickyActionsHeadSx = {
+  position: "sticky",
+  left: 0,
+  zIndex: 4,
+  minWidth: 108,
+  width: 108,
+  backgroundColor: "var(--admin-surface-alt)",
+  boxShadow: "6px 0 10px rgba(0,0,0,0.14)",
+  borderLeft: "1px solid var(--admin-border)",
+} as const;
 
 const chipSx = {
   height: 18,
@@ -359,6 +377,7 @@ export default function ExpensesPage() {
   const [filterMode, setFilterMode] = useState<"today" | "week" | "month" | "year" | "range" | null>(null);
   const [dateRange, setDateRange] = useState<any>([]);
   const [expenseTypeFilter, setExpenseTypeFilter] = useState<"all" | "جاری" | "سرمایه">("all");
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterBeneficiaryId, setFilterBeneficiaryId] = useState<number | "">("");
   const [filterBeneficiaryOption, setFilterBeneficiaryOption] = useState<Beneficiary | null>(null);
@@ -381,6 +400,17 @@ export default function ExpensesPage() {
       setCreditSourceFilter(source);
     }
   }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery((prev) => {
+        if (prev === searchInput) return prev;
+        setCurrentPage(1);
+        return searchInput;
+      });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const buildUrl = useCallback(() => {
     const params: string[] = [`per_page=${perPage}`, `page=${currentPage}`];
@@ -674,7 +704,6 @@ export default function ExpensesPage() {
     expenseTypeFilter !== "all" ||
     filterMode !== null ||
     dateRange.length > 0 ||
-    searchQuery.trim() !== "" ||
     filterBeneficiaryId !== "" ||
     creditSourceFilter !== "none";
 
@@ -779,6 +808,29 @@ export default function ExpensesPage() {
           </Card>
         )}
 
+        <TextField
+          size="small"
+          fullWidth
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="جستجو (عنوان یا ثبت‌کننده)"
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon sx={{ color: "var(--admin-text)", opacity: 0.55, fontSize: 20 }} />
+              </InputAdornment>
+            ),
+          }}
+          sx={{
+            ...fieldSx,
+            mb: 1.5,
+            "& .MuiOutlinedInput-root": {
+              ...fieldSx["& .MuiOutlinedInput-root"],
+              backgroundColor: "var(--admin-surface)",
+            },
+          }}
+        />
+
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress size={28} sx={{ color: "var(--admin-accent)" }} />
@@ -807,18 +859,18 @@ export default function ExpensesPage() {
               overflowX: "auto",
             }}
           >
-            <Table size="small">
+            <Table size="small" sx={{ minWidth: 980, borderCollapse: "separate", borderSpacing: 0 }}>
               <TableHead>
                 <TableRow>
                   <StyledTableCell align="right">شماره</StyledTableCell>
-                  <StyledTableCell align="right">عنوان</StyledTableCell>
+                  <StyledTableCell align="right" sx={{ minWidth: 160, maxWidth: 220 }}>عنوان</StyledTableCell>
                   <StyledTableCell align="right">نوع</StyledTableCell>
                   <StyledTableCell align="right">مبلغ</StyledTableCell>
                   <StyledTableCell align="right">پرداخت</StyledTableCell>
                   <StyledTableCell align="right">تاریخ</StyledTableCell>
-                  <StyledTableCell align="right">ذینفع</StyledTableCell>
-                  <StyledTableCell align="right">ثبت‌کننده</StyledTableCell>
-                  <StyledTableCell align="right">عملیات</StyledTableCell>
+                  <StyledTableCell align="right" sx={{ minWidth: 120, maxWidth: 160 }}>ذینفع</StyledTableCell>
+                  <StyledTableCell align="right" sx={{ minWidth: 110, maxWidth: 150 }}>ثبت‌کننده</StyledTableCell>
+                  <StyledTableCell align="right" sx={stickyActionsHeadSx}>عملیات</StyledTableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -832,12 +884,36 @@ export default function ExpensesPage() {
                           {formatNumber(expense.id)}
                         </Typography>
                       </StyledTableCell>
-                      <StyledTableCell align="right">
-                        <Typography sx={{ fontWeight: 600, color: "var(--admin-text)", whiteSpace: "normal" }}>
+                      <StyledTableCell align="right" sx={{ minWidth: 160, maxWidth: 220 }}>
+                        <Typography
+                          title={expense.title}
+                          sx={{
+                            fontWeight: 600,
+                            color: "var(--admin-text)",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            maxWidth: 200,
+                          }}
+                        >
                           {expense.title}
                         </Typography>
                         {expense.accounting_account?.name ? (
-                          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, mt: 0.25 }}>
+                          <Typography
+                            title={
+                              (expense.accounting_account.code ? `${expense.accounting_account.code} — ` : "") +
+                              expense.accounting_account.name
+                            }
+                            sx={{
+                              color: "var(--admin-text-muted)",
+                              fontSize: 11,
+                              mt: 0.25,
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              maxWidth: 200,
+                            }}
+                          >
                             {expense.accounting_account.code ? `${expense.accounting_account.code} — ` : ""}
                             {expense.accounting_account.name}
                           </Typography>
@@ -937,34 +1013,54 @@ export default function ExpensesPage() {
                       <StyledTableCell align="right">
                         <Typography sx={{ color: "var(--admin-text-muted)" }}>{expenseDate(expense)}</Typography>
                       </StyledTableCell>
-                      <StyledTableCell align="right">
+                      <StyledTableCell align="right" sx={{ minWidth: 120, maxWidth: 160 }}>
                         {(() => {
                           const beneficiary = beneficiaryFromRecord(expense);
                           if (!beneficiary) {
                             return <Typography sx={{ color: "var(--admin-text-muted)" }}>—</Typography>;
                           }
+                          const label = formatBeneficiaryLabel(beneficiary);
                           return (
                             <Typography
                               component={Link}
                               href={`/admin/beneficiaries/${beneficiary.id}`}
-                              sx={{ color: "var(--admin-accent)", textDecoration: "none", fontSize: 12 }}
+                              title={label}
+                              sx={{
+                                color: "var(--admin-accent)",
+                                textDecoration: "none",
+                                fontSize: 12,
+                                display: "block",
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                maxWidth: 140,
+                              }}
                             >
-                              {formatBeneficiaryLabel(beneficiary)}
+                              {label}
                             </Typography>
                           );
                         })()}
                       </StyledTableCell>
-                      <StyledTableCell align="right">
-                        <Typography sx={{ color: "var(--admin-text-muted)" }}>
+                      <StyledTableCell align="right" sx={{ minWidth: 110, maxWidth: 150 }}>
+                        <Typography
+                          title={expense.user_name || undefined}
+                          sx={{
+                            color: "var(--admin-text-muted)",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            maxWidth: 140,
+                          }}
+                        >
                           {expense.user_name || "—"}
                         </Typography>
                       </StyledTableCell>
-                      <StyledTableCell align="right">
+                      <StyledTableCell align="right" sx={stickyActionsSx}>
                         {(() => {
                           const pendingCheques = pendingExpenseCheques(expense);
                           if (!mutable && pendingCheques.length === 0) return null;
                           return (
-                          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25, alignItems: "center", flexWrap: "wrap" }}>
+                          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25, alignItems: "center", flexWrap: "nowrap" }}>
                             {pendingCheques.length > 0 ? (
                               <IconButton
                                 size="small"
@@ -983,7 +1079,7 @@ export default function ExpensesPage() {
                               </IconButton>
                             ) : null}
                             {mutable ? (
-                          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25, alignItems: "center", flexWrap: "wrap" }}>
+                          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25, alignItems: "center", flexWrap: "nowrap" }}>
                             {documentNeedsSettle(expense) ? (
                               <Button
                                 size="small"
@@ -1340,18 +1436,6 @@ export default function ExpensesPage() {
           onClose={() => setOpenFilterSheet(false)}
         >
           <Box sx={{ px: 1.5, pt: 1, pb: 1.5 }}>
-            <TextField
-              size="small"
-              label="جستجو"
-              placeholder="عنوان یا ثبت‌کننده"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              fullWidth
-              sx={{ ...fieldSx, mb: 1 }}
-            />
             <Box sx={{ mb: 1 }}>
               <BeneficiarySelect
                 value={filterBeneficiaryId}
@@ -1451,7 +1535,6 @@ export default function ExpensesPage() {
                   setFilterMode(null);
                   setDateRange([]);
                   setExpenseTypeFilter("all");
-                  setSearchQuery("");
                   setFilterBeneficiaryId("");
                   setFilterBeneficiaryOption(null);
                   setCreditSourceFilter("none");
