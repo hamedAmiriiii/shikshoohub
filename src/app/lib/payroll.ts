@@ -472,7 +472,13 @@ export type PayrollPayslip = {
   shopName: string;
   employeeName: string;
   employeePhone: string;
+  employeeCode: string;
+  jobTitle: string;
   periodLabel: string;
+  periodPhrase: string;
+  issueDate: string;
+  year: number;
+  month: number;
   statusLabel: string;
   salaryType: SalaryType;
   hoursWorked: number;
@@ -494,6 +500,7 @@ export type PayrollPayslip = {
     title: string;
     amount: number;
     signedAmount: number;
+    itemType: PayrollItemType;
   }>;
   itemsAddition: number;
   itemsDeduction: number;
@@ -510,6 +517,15 @@ export type PayrollPayslip = {
     title?: string;
     note?: string;
   }>;
+};
+
+/** ردیف‌های قابل نمایش در فیش کلاسیک (پرداخت / نرخ / کسورات) */
+export type PayslipLine = {
+  title: string;
+  amount: number;
+  unit?: number | null;
+  qty?: number | null;
+  qtyLabel?: string;
 };
 
 export function formatPayrollHours(n: number): string {
@@ -606,6 +622,7 @@ export function buildPayrollPayslip(
       title: item.title,
       amount,
       signedAmount: signed,
+      itemType: item.item_type,
     };
   });
   const itemsAddition =
@@ -632,12 +649,23 @@ export function buildPayrollPayslip(
     .filter((p) => p.typeLabel === "سایر")
     .reduce((sum, p) => sum + p.amount, 0);
 
+  const year = getPayrollYear(payroll);
+  const month = getPayrollMonth(payroll);
+  const monthName = PERSIAN_MONTHS[month - 1] || String(month);
+  const employeeId = getPayrollEmployeeId(payroll) || emp?.id || 0;
+
   return {
     shopName: shopName || readPayrollShopName(),
     employeeName:
       payroll.employee_name || emp?.name || "—",
     employeePhone: emp?.phone || "—",
-    periodLabel: formatJalaliYearMonth(getPayrollYear(payroll), getPayrollMonth(payroll)),
+    employeeCode: employeeId ? formatNumber(employeeId) : "—",
+    jobTitle: salaryTypeLabel(salaryType),
+    periodLabel: formatJalaliYearMonth(year, month),
+    periodPhrase: `در ${monthName} ماه سال ${formatNumber(year)}`,
+    issueDate: new DateObject({ calendar: persian, locale: persian_fa }).format("YYYY/MM/DD"),
+    year,
+    month,
     statusLabel: payrollStatusLabel(getPayrollStatus(payroll)),
     salaryType,
     hoursWorked,
@@ -667,6 +695,119 @@ export function buildPayrollPayslip(
     remaining: getPayrollRemaining(payroll),
     hasHours: hoursWorked > 0 || daysWorked > 0,
     payments,
+  };
+}
+
+/** ساخت ردیف‌های پرداخت‌ها / نرخ‌ها / کسورات برای فیش کلاسیک */
+export function buildPayslipClassicLines(slip: PayrollPayslip): {
+  payments: PayslipLine[];
+  rates: PayslipLine[];
+  deductions: PayslipLine[];
+  totalPayments: number;
+  totalDeductions: number;
+  netPayable: number;
+} {
+  const payments: PayslipLine[] = [];
+  const rates: PayslipLine[] = [];
+  const deductions: PayslipLine[] = [];
+
+  const baseTitle =
+    slip.salaryType === "daily"
+      ? "حقوق روزها"
+      : slip.salaryType === "hourly"
+        ? "حقوق ساعتی"
+        : slip.salaryType === "fixed"
+          ? "حقوق توافقی"
+          : "پایه حقوق";
+
+  const baseAmount = slip.regularPay || (slip.salaryType === "fixed" ? slip.baseEarned : 0);
+  if (baseAmount > 0) {
+    payments.push({ title: baseTitle, amount: baseAmount });
+  }
+
+  if (slip.salaryType === "daily") {
+    if (slip.dailyWage > 0 || slip.daysWorked > 0) {
+      rates.push({
+        title: "دستمزد روزانه",
+        amount: Math.round(slip.dailyWage * slip.daysWorked),
+        unit: slip.dailyWage,
+        qty: slip.daysWorked,
+        qtyLabel: "روز",
+      });
+    }
+  } else if (slip.salaryType === "hourly") {
+    if (slip.overtimeHourly > 0 || slip.hoursWorked > 0) {
+      rates.push({
+        title: "نرخ ساعتی",
+        amount: slip.regularPay,
+        unit: slip.overtimeHourly,
+        qty: slip.hoursWorked,
+        qtyLabel: "ساعت",
+      });
+    }
+  } else if (slip.salaryType !== "commission" && slip.salaryType !== "fixed") {
+    if (slip.hourlyRate > 0 || slip.hoursWorked > 0) {
+      rates.push({
+        title: "حقوق / ساعت",
+        amount: slip.regularPay,
+        unit: slip.hourlyRate,
+        qty: slip.hasHours ? Math.min(slip.hoursWorked, slip.baseHours || slip.hoursWorked) : 0,
+        qtyLabel: "ساعت",
+      });
+    }
+  }
+
+  if (slip.overtimePay > 0 || slip.overtimeHours > 0) {
+    payments.push({ title: "اضافه‌کاری", amount: slip.overtimePay });
+    rates.push({
+      title: "اضافه‌کاری",
+      amount: slip.overtimePay,
+      unit: slip.overtimeHourly,
+      qty: slip.overtimeHours,
+      qtyLabel: "ساعت",
+    });
+  }
+
+  if (slip.commissionAmount > 0) {
+    payments.push({ title: "پورسانت فروش", amount: slip.commissionAmount });
+  }
+
+  for (const item of slip.items) {
+    if (item.signedAmount > 0) {
+      payments.push({ title: item.title || item.typeLabel, amount: item.amount });
+    } else if (item.signedAmount < 0) {
+      deductions.push({ title: item.title || item.typeLabel, amount: item.amount });
+    }
+  }
+
+  if (slip.shortageAmount > 0 || slip.shortageHours > 0) {
+    deductions.push({
+      title: "کسر کار / مرخصی",
+      amount: slip.shortageAmount,
+      unit: slip.hourlyRate,
+      qty: slip.shortageHours,
+      qtyLabel: "ساعت",
+    });
+  }
+
+  if (slip.advances > 0) {
+    deductions.push({ title: "مساعده", amount: slip.advances });
+  }
+
+  const totalPayments = payments.reduce((s, r) => s + r.amount, 0);
+  const totalDeductions = deductions.reduce((s, r) => s + r.amount, 0);
+  const hasLineItems = payments.length > 0 || deductions.length > 0;
+  const netPayable = hasLineItems
+    ? Math.max(0, totalPayments - totalDeductions)
+    : Math.max(0, slip.salary - slip.advances);
+
+  return {
+    payments,
+    rates,
+    deductions,
+    totalPayments,
+    totalDeductions,
+    netPayable,
   };
 }
 
