@@ -260,6 +260,7 @@ function resolveItemKind(
   invoice?: InvoiceRecord | null
 ): ItemKind {
   const own = asItemKind(item?.stock_target);
+  // نوع صریح روی قلم (از جمله سرمایه/هزینه) اولویت دارد؛ از لات‌های قدیمی ارث نبر
   if (own) return own;
   const inherited = resolveInvoiceStockKind(invoice);
   return inherited || "capital";

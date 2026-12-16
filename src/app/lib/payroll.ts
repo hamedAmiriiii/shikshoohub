@@ -705,7 +705,12 @@ export function buildPayslipClassicLines(slip: PayrollPayslip): {
   deductions: PayslipLine[];
   totalPayments: number;
   totalDeductions: number;
+  /** حقوق خالص دوره (از فیش ثبت‌شده) */
   netPayable: number;
+  /** جمع پرداخت‌شده (مساعده + حقوق + سایر) */
+  totalPaid: number;
+  /** مانده‌ای که هنوز باید پرداخت شود */
+  remaining: number;
 } {
   const payments: PayslipLine[] = [];
   const rates: PayslipLine[] = [];
@@ -720,7 +725,11 @@ export function buildPayslipClassicLines(slip: PayrollPayslip): {
           ? "حقوق توافقی"
           : "پایه حقوق";
 
-  const baseAmount = slip.regularPay || (slip.salaryType === "fixed" ? slip.baseEarned : 0);
+  // مبلغ کارکرد همین دوره (کمبود ساعت از قبل در این مبلغ لحاظ شده؛ دوباره کسر نشود)
+  const baseAmount =
+    slip.baseEarned > 0
+      ? slip.baseEarned
+      : slip.regularPay || (slip.salaryType === "fixed" ? slip.salary : 0);
   if (baseAmount > 0) {
     payments.push({ title: baseTitle, amount: baseAmount });
   }
@@ -758,7 +767,10 @@ export function buildPayslipClassicLines(slip: PayrollPayslip): {
   }
 
   if (slip.overtimePay > 0 || slip.overtimeHours > 0) {
-    payments.push({ title: "اضافه‌کاری", amount: slip.overtimePay });
+    // اگر پایه از baseEarned آمده معمولاً اضافه‌کار داخلش هست؛ فقط با regularPay جدا نشان بده
+    if (!(slip.baseEarned > 0) && slip.overtimePay > 0) {
+      payments.push({ title: "اضافه‌کاری", amount: slip.overtimePay });
+    }
     rates.push({
       title: "اضافه‌کاری",
       amount: slip.overtimePay,
@@ -780,8 +792,9 @@ export function buildPayslipClassicLines(slip: PayrollPayslip): {
     }
   }
 
-  if (slip.shortageAmount > 0 || slip.shortageHours > 0) {
-    deductions.push({
+  // کمبود ساعت فقط در ستون نرخ/کارکرد؛ چون پایه حقوق همین الان روی کارکرد واقعی است
+  if (slip.shortageHours > 0) {
+    rates.push({
       title: "کسر کار / مرخصی",
       amount: slip.shortageAmount,
       unit: slip.hourlyRate,
@@ -790,16 +803,12 @@ export function buildPayslipClassicLines(slip: PayrollPayslip): {
     });
   }
 
-  if (slip.advances > 0) {
-    deductions.push({ title: "مساعده", amount: slip.advances });
-  }
-
   const totalPayments = payments.reduce((s, r) => s + r.amount, 0);
   const totalDeductions = deductions.reduce((s, r) => s + r.amount, 0);
-  const hasLineItems = payments.length > 0 || deductions.length > 0;
-  const netPayable = hasLineItems
-    ? Math.max(0, totalPayments - totalDeductions)
-    : Math.max(0, slip.salary - slip.advances);
+  // منبع حقیقت برای تسویه: مبلغ فیش و ماندهٔ پرداخت
+  const netPayable = Math.max(0, slip.salary);
+  const totalPaid = Math.max(0, slip.totalPaid);
+  const remaining = Math.max(0, slip.remaining);
 
   return {
     payments,
@@ -808,6 +817,8 @@ export function buildPayslipClassicLines(slip: PayrollPayslip): {
     totalPayments,
     totalDeductions,
     netPayable,
+    totalPaid,
+    remaining,
   };
 }
 

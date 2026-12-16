@@ -59,6 +59,7 @@ function ClassicPayslipBody({ slip }: { slip: PayrollPayslip }) {
   const rates = padLines(lines.rates, rowCount, empty);
   const deductions = padLines(lines.deductions, rowCount, empty);
   const netWords = `${numberToPersianWords(lines.netPayable)} تومان`;
+  const remainingWords = `${numberToPersianWords(lines.remaining)} تومان`;
 
   const cellBorder = "1px solid #222";
   const headBg = "#f3f3f3";
@@ -377,26 +378,66 @@ function ClassicPayslipBody({ slip }: { slip: PayrollPayslip }) {
         </Box>
       </Box>
 
-      {/* Net payable */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "auto 1fr auto",
-          alignItems: "center",
-          gap: 1,
-          borderTop: "2px solid #111",
-          px: 1.25,
-          py: 1,
-          bgcolor: "#f7f7f7",
-          fontWeight: 700,
-        }}
-      >
-        <Box>خالص پرداختی:</Box>
-        <Box sx={{ fontSize: 12, fontWeight: 600, color: "#222" }}>
-          معادل {netWords}
+      {/* Net / paid / remaining */}
+      <Box sx={{ borderTop: "2px solid #111" }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "auto 1fr auto",
+            alignItems: "center",
+            gap: 1,
+            px: 1.25,
+            py: 0.85,
+            bgcolor: "#f7f7f7",
+            fontWeight: 700,
+            borderBottom: cellBorder,
+          }}
+        >
+          <Box>خالص حقوق:</Box>
+          <Box sx={{ fontSize: 12, fontWeight: 600, color: "#222" }}>معادل {netWords}</Box>
+          <Box sx={{ fontSize: 14, fontWeight: 800, direction: "ltr", whiteSpace: "nowrap" }}>
+            {money(lines.netPayable)} تومان
+          </Box>
         </Box>
-        <Box sx={{ fontSize: 14, fontWeight: 800, direction: "ltr", whiteSpace: "nowrap" }}>
-          {money(lines.netPayable)} تومان
+        {lines.totalPaid > 0 ? (
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "auto 1fr auto",
+              alignItems: "center",
+              gap: 1,
+              px: 1.25,
+              py: 0.75,
+              borderBottom: cellBorder,
+              fontWeight: 600,
+            }}
+          >
+            <Box>پرداخت‌شده (مساعده و حقوق):</Box>
+            <Box />
+            <Box sx={{ direction: "ltr", whiteSpace: "nowrap" }}>
+              {money(lines.totalPaid)} تومان
+            </Box>
+          </Box>
+        ) : null}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "auto 1fr auto",
+            alignItems: "center",
+            gap: 1,
+            px: 1.25,
+            py: 1,
+            bgcolor: lines.remaining > 0 ? "#fff8e8" : "#f0faf0",
+            fontWeight: 800,
+          }}
+        >
+          <Box>مانده قابل پرداخت:</Box>
+          <Box sx={{ fontSize: 12, fontWeight: 600, color: "#222" }}>
+            معادل {remainingWords}
+          </Box>
+          <Box sx={{ fontSize: 15, fontWeight: 900, direction: "ltr", whiteSpace: "nowrap" }}>
+            {money(lines.remaining)} تومان
+          </Box>
         </Box>
       </Box>
 
@@ -442,6 +483,7 @@ function buildPrintHtml(slip: PayrollPayslip): string {
   const rates = padLines(lines.rates, rowCount, empty);
   const deductions = padLines(lines.deductions, rowCount, empty);
   const netWords = `${numberToPersianWords(lines.netPayable)} تومان`;
+  const remainingWords = `${numberToPersianWords(lines.remaining)} تومان`;
 
   const dedRows = deductions
     .map(
@@ -569,18 +611,23 @@ function buildPrintHtml(slip: PayrollPayslip): string {
       border-top: 2px solid #111;
       background: #fafafa;
     }
-    .net {
+    .summary { border-top: 2px solid #111; }
+    .net, .paid, .remain {
       display: grid;
       grid-template-columns: auto 1fr auto;
       gap: 8px;
       align-items: center;
-      border-top: 2px solid #111;
-      padding: 10px 12px;
-      background: #f7f7f7;
+      padding: 8px 12px;
       font-weight: 700;
+      border-bottom: 1px solid #222;
     }
-    .net .words { font-size: 12px; font-weight: 600; }
+    .net { background: #f7f7f7; }
+    .remain { background: #fff8e8; font-weight: 800; border-bottom: none; }
+    .remain.settled { background: #f0faf0; }
+    .net .words, .remain .words { font-size: 12px; font-weight: 600; }
     .net .amount { font-size: 14px; font-weight: 800; direction: ltr; white-space: nowrap; }
+    .remain .amount { font-size: 15px; font-weight: 900; direction: ltr; white-space: nowrap; }
+    .paid .amount { direction: ltr; white-space: nowrap; }
     .foot {
       display: flex;
       justify-content: space-between;
@@ -655,10 +702,22 @@ function buildPrintHtml(slip: PayrollPayslip): string {
       </div>
     </div>
 
-    <div class="net">
-      <div>خالص پرداختی:</div>
-      <div class="words">معادل ${escapeHtml(netWords)}</div>
-      <div class="amount">${money(lines.netPayable)} تومان</div>
+    <div class="summary">
+      <div class="net">
+        <div>خالص حقوق:</div>
+        <div class="words">معادل ${escapeHtml(netWords)}</div>
+        <div class="amount">${money(lines.netPayable)} تومان</div>
+      </div>
+      ${
+        lines.totalPaid > 0
+          ? `<div class="paid"><div>پرداخت‌شده (مساعده و حقوق):</div><div></div><div class="amount">${money(lines.totalPaid)} تومان</div></div>`
+          : ""
+      }
+      <div class="remain${lines.remaining > 0 ? "" : " settled"}">
+        <div>مانده قابل پرداخت:</div>
+        <div class="words">معادل ${escapeHtml(remainingWords)}</div>
+        <div class="amount">${money(lines.remaining)} تومان</div>
+      </div>
     </div>
 
     <div class="foot">
@@ -671,12 +730,27 @@ function buildPrintHtml(slip: PayrollPayslip): string {
 }
 
 export function printPayrollPayslip(slip: PayrollPayslip) {
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=920,height=900");
-  if (!popup) return false;
-  popup.document.write(buildPrintHtml(slip));
-  popup.document.close();
-  popup.focus();
-  setTimeout(() => popup.print(), 250);
+  if (typeof document === "undefined") return false;
+  const html = buildPrintHtml(slip);
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;left:0;top:0;width:920px;height:800px;border:0;opacity:0;pointer-events:none;z-index:-1";
+  const cleanup = () => window.setTimeout(() => iframe.remove(), 400);
+  iframe.onload = () => {
+    const frameWindow = iframe.contentWindow;
+    if (!frameWindow) {
+      iframe.remove();
+      return;
+    }
+    frameWindow.addEventListener("afterprint", cleanup, { once: true });
+    // اگر afterprint نیامد، خودمان پاک کنیم
+    window.setTimeout(cleanup, 60_000);
+    frameWindow.focus();
+    frameWindow.print();
+  };
+  document.body.appendChild(iframe);
+  iframe.srcdoc = html;
   return true;
 }
 
