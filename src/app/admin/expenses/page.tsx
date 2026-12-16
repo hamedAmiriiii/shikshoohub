@@ -97,6 +97,12 @@ import {
   isExpenseCreditSource,
   type ExpenseCreditSource,
 } from "@/app/lib/expenseCreditSource";
+import type { ExpenseType } from "@/app/lib/cheques";
+
+const FORM_EXPENSE_TYPE_OPTIONS = [
+  ["جاری", "هزینه"],
+  ["سرمایه", "سرمایه"],
+] as const;
 
 const StyledTableCell = styled(TableCell)({
   [`&.${tableCellClasses.head}`]: {
@@ -332,6 +338,7 @@ export default function ExpensesPage() {
   const [openFilterSheet, setOpenFilterSheet] = useState(false);
 
   const [expenseAccounts, setExpenseAccounts] = useState<ExpenseAccountOption[]>([]);
+  const [formExpenseType, setFormExpenseType] = useState<ExpenseType | "">("");
   const [accountingAccountId, setAccountingAccountId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -474,7 +481,14 @@ export default function ExpensesPage() {
     });
   }, []);
 
+  const accountsForSelectedType = (() => {
+    if (!formExpenseType) return [] as ExpenseAccountOption[];
+    const bucket = formExpenseType === "سرمایه" ? "capex" : "opex";
+    return expenseAccounts.filter((item) => (item.bucket || "opex") === bucket);
+  })();
+
   const resetForm = () => {
+    setFormExpenseType("");
     setAccountingAccountId(null);
     setTitle("");
     setAmount("");
@@ -513,6 +527,15 @@ export default function ExpensesPage() {
   const openEdit = (expense: Expense) => {
     setEditingExpense(expense);
     const linkedId = expense.accounting_account_id ?? expense.accounting_account?.id ?? null;
+    const linkedCode = expense.accounting_account?.code || "";
+    const linkedAccount = expenseAccounts.find((item) => Number(item.id) === Number(linkedId));
+    const inferredType: ExpenseType =
+      expense.type === "سرمایه" || expense.type === "جاری"
+        ? expense.type
+        : linkedAccount?.bucket === "capex" || linkedCode.startsWith("121")
+          ? "سرمایه"
+          : "جاری";
+    setFormExpenseType(inferredType);
     setAccountingAccountId(linkedId != null ? Number(linkedId) : null);
     setTitle(expense.title || "");
     setAmount(formatNumber(expenseAmount(expense)));
@@ -568,16 +591,20 @@ export default function ExpensesPage() {
       toast.error("لطفاً وارد شوید");
       return;
     }
+    if (!formExpenseType) {
+      toast.error("ابتدا نوع را مشخص کنید: هزینه یا سرمایه");
+      return;
+    }
     const accountingEnabled = readShopFeatures().accounting_enabled;
     if (accountingEnabled && !accountingAccountId) {
-      toast.error("حساب درخت هزینه را انتخاب کنید");
+      toast.error("حساب درخت را انتخاب کنید");
       return;
     }
     const date = dateObjectToPayload(formExpenseDate) ?? dateObjectToPayload(todayJalaliDateObject());
     const payload: Record<string, unknown> = {
       title: title.trim(),
       amount: amountNum,
-      type: "جاری",
+      type: formExpenseType,
       user_name: userName.trim() || undefined,
     };
     if (date) {
@@ -1084,65 +1111,107 @@ export default function ExpensesPage() {
                   />
                 </Box>
               </Box>
+              <FilterChipRow
+                label="نوع"
+                value={formExpenseType}
+                options={FORM_EXPENSE_TYPE_OPTIONS}
+                onChange={(value) => {
+                  const next = value as ExpenseType;
+                  setFormExpenseType(next);
+                  const nextBucket = next === "سرمایه" ? "capex" : "opex";
+                  const stillValid =
+                    accountingAccountId != null &&
+                    expenseAccounts.some(
+                      (item) =>
+                        Number(item.id) === Number(accountingAccountId) &&
+                        (item.bucket || "opex") === nextBucket,
+                    );
+                  if (!stillValid) setAccountingAccountId(null);
+                }}
+              />
               {readShopFeatures().accounting_enabled ? (
-                <Autocomplete
-                  options={(() => {
-                    const extra =
-                      accountingAccountId &&
-                      editingExpense?.accounting_account &&
-                      Number(editingExpense.accounting_account.id) === Number(accountingAccountId) &&
-                      !expenseAccounts.some((item) => Number(item.id) === Number(accountingAccountId))
-                        ? [
-                            {
-                              id: Number(editingExpense.accounting_account.id),
-                              code: editingExpense.accounting_account.code || "",
-                              name: editingExpense.accounting_account.name || "",
-                            },
-                          ]
-                        : [];
-                    return [...extra, ...expenseAccounts];
-                  })()}
-                  value={
-                    (() => {
-                      if (accountingAccountId == null) return null;
-                      const fromList = expenseAccounts.find(
-                        (item) => Number(item.id) === Number(accountingAccountId),
-                      );
-                      if (fromList) return fromList;
-                      if (
+                formExpenseType ? (
+                  <Autocomplete
+                    options={(() => {
+                      const extra =
+                        accountingAccountId &&
                         editingExpense?.accounting_account &&
-                        Number(editingExpense.accounting_account.id) === Number(accountingAccountId)
-                      ) {
-                        return {
-                          id: Number(editingExpense.accounting_account.id),
-                          code: editingExpense.accounting_account.code || "",
-                          name: editingExpense.accounting_account.name || "",
-                        };
-                      }
-                      return null;
-                    })()
-                  }
-                  onChange={(_event, option) =>
-                    setAccountingAccountId(option?.id != null ? Number(option.id) : null)
-                  }
-                  getOptionLabel={(option) =>
-                    option.code ? `${option.code} — ${option.name}` : option.name
-                  }
-                  isOptionEqualToValue={(option, value) => Number(option.id) === Number(value.id)}
-                  noOptionsText={
-                    expenseAccounts.length === 0 ? "در حال بارگذاری حساب‌ها..." : "حساب هزینه‌ای در درخت نیست"
-                  }
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      size="small"
-                      required
-                      label="حساب درخت"
-                      helperText="مثلاً کرایه مغازه، حقوق، هزینه جاری"
-                      sx={fieldSx}
-                    />
-                  )}
-                />
+                        Number(editingExpense.accounting_account.id) === Number(accountingAccountId) &&
+                        !accountsForSelectedType.some(
+                          (item) => Number(item.id) === Number(accountingAccountId),
+                        )
+                          ? [
+                              {
+                                id: Number(editingExpense.accounting_account.id),
+                                code: editingExpense.accounting_account.code || "",
+                                name: editingExpense.accounting_account.name || "",
+                                bucket:
+                                  formExpenseType === "سرمایه"
+                                    ? ("capex" as const)
+                                    : ("opex" as const),
+                              },
+                            ]
+                          : [];
+                      return [...extra, ...accountsForSelectedType];
+                    })()}
+                    value={
+                      (() => {
+                        if (accountingAccountId == null) return null;
+                        const fromList = accountsForSelectedType.find(
+                          (item) => Number(item.id) === Number(accountingAccountId),
+                        );
+                        if (fromList) return fromList;
+                        if (
+                          editingExpense?.accounting_account &&
+                          Number(editingExpense.accounting_account.id) === Number(accountingAccountId)
+                        ) {
+                          return {
+                            id: Number(editingExpense.accounting_account.id),
+                            code: editingExpense.accounting_account.code || "",
+                            name: editingExpense.accounting_account.name || "",
+                            bucket:
+                              formExpenseType === "سرمایه"
+                                ? ("capex" as const)
+                                : ("opex" as const),
+                          };
+                        }
+                        return null;
+                      })()
+                    }
+                    onChange={(_event, option) =>
+                      setAccountingAccountId(option?.id != null ? Number(option.id) : null)
+                    }
+                    getOptionLabel={(option) =>
+                      option.code ? `${option.code} — ${option.name}` : option.name
+                    }
+                    isOptionEqualToValue={(option, value) => Number(option.id) === Number(value.id)}
+                    noOptionsText={
+                      expenseAccounts.length === 0
+                        ? "در حال بارگذاری حساب‌ها..."
+                        : formExpenseType === "سرمایه"
+                          ? "حساب سرمایه‌ای در درخت نیست"
+                          : "حساب هزینه‌ای در درخت نیست"
+                    }
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        size="small"
+                        required
+                        label="حساب درخت"
+                        helperText={
+                          formExpenseType === "سرمایه"
+                            ? "زیرمجموعه‌های اموال و تجهیزات / دارایی سرمایه‌ای"
+                            : "زیرمجموعه‌های هزینه جاری، حقوق و ..."
+                        }
+                        sx={fieldSx}
+                      />
+                    )}
+                  />
+                ) : (
+                  <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
+                    ابتدا هزینه یا سرمایه را انتخاب کنید تا زیرمجموعه‌های درخت نمایش داده شود
+                  </Typography>
+                )
               ) : null}
               <TextField
                 size="small"

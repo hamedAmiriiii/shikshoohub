@@ -543,10 +543,15 @@ export async function fetchAccountingAccounts(options?: {
   return list.map(parseAccount).filter((item): item is AccountingAccount => item != null);
 }
 
+export type ExpenseAccountBucket = "opex" | "capex";
+
 export type ExpenseAccountOption = {
   id: number;
   code: string;
   name: string;
+  kind?: string;
+  /** opex = هزینه جاری؛ capex = سرمایه / اموال */
+  bucket?: ExpenseAccountBucket;
 };
 
 /** حساب‌های نهایی درخت که ثبت هزینه می‌تواند به آن‌ها وصل شود. خرید کالا در این فهرست نیست. */
@@ -564,7 +569,16 @@ export async function fetchExpenseAccounts(): Promise<ExpenseAccountOption[]> {
       if (!obj) return null;
       const id = asNumber(obj.id, 0);
       if (!id) return null;
-      return { id, code: asString(obj.code), name: asString(obj.name) };
+      const code = asString(obj.code);
+      const kind = asString(obj.kind);
+      const bucketRaw = asString(obj.bucket);
+      const bucket: ExpenseAccountBucket =
+        bucketRaw === "capex" || bucketRaw === "opex"
+          ? bucketRaw
+          : code.startsWith("121")
+            ? "capex"
+            : "opex";
+      return { id, code, name: asString(obj.name), kind: kind || undefined, bucket };
     })
     .filter((item): item is ExpenseAccountOption => item != null);
 }
