@@ -14,21 +14,29 @@ export type PurchasesDateRange = Array<{
   day: number;
 }>;
 
+/** نام فروشگاه برای فیش — هرگز نام/سمت کاربر را برنمی‌گرداند */
 export function getShopNameFromUser(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
     const user = JSON.parse(localStorage.getItem("user") || "{}") as Record<string, unknown>;
     const atelier = user.atelier as Record<string, unknown> | undefined;
-    return (
-      (user.atelier_name as string) ||
-      (user.name as string) ||
-      (user.shop_name as string) ||
-      (atelier?.name as string) ||
-      undefined
-    );
+    const shop = user.shop as Record<string, unknown> | undefined;
+    const candidates = [
+      user.atelier_name,
+      user.shop_name,
+      atelier?.name,
+      atelier?.atelier_name,
+      atelier?.shop_name,
+      shop?.name,
+      shop?.shop_name,
+    ];
+    for (const value of candidates) {
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
   } catch {
-    return undefined;
+    // ignore
   }
+  return undefined;
 }
 
 export function buildPurchasesListApiUrl(

@@ -236,7 +236,6 @@ function classicHallInner(receipt: SaleReceiptData, settings: SaleReceiptPrintSe
 
 function retailHallInner(receipt: SaleReceiptData, settings: SaleReceiptPrintSettings): string {
   const shopTitle = escapeHtml(settings.shopTitle || receipt.shopName || "فاکتور فروش");
-  const cashierLabel = escapeHtml(settings.cashierLabel || "صندوق‌دار");
   const unitCol = settings.showItemUnitPrice;
   const nameWidth = unitCol ? "46%" : "58%";
   const qtyWidth = unitCol ? "16%" : "18%";
@@ -262,8 +261,7 @@ function retailHallInner(receipt: SaleReceiptData, settings: SaleReceiptPrintSet
       <table class="row" style="font-size:92%">
         <tr>
           <td class="label">${saleNumberHtml(receipt, settings.showPurchaseId)}</td>
-          <td style="text-align:center">${settings.showDate ? `${ltr(formatReceiptTimeOnly(receipt.createdAt))}<br/>${ltr(formatReceiptDateOnly(receipt.createdAt))}` : ""}</td>
-          <td class="value">${receipt.cashierName ? `${cashierLabel}: ${escapeHtml(receipt.cashierName)}` : cashierLabel}</td>
+          <td class="value">${settings.showDate ? `${ltr(formatReceiptTimeOnly(receipt.createdAt))}<br/>${ltr(formatReceiptDateOnly(receipt.createdAt))}` : ""}</td>
         </tr>
       </table>
       ${

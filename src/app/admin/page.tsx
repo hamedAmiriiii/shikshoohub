@@ -117,6 +117,7 @@ import {
   readSaleReceiptPrintSettings,
   silentPrintSaleReceiptOrFail,
 } from '@/app/lib/saleReceiptPrint';
+import { getShopNameFromUser } from '@/app/lib/purchaseReceiptPrint';
 import { dailyTicketFromRecord, formatDailyTicketNumber } from '@/app/lib/dailyTicketNumber';
 import {
   consumeProformaCartLoad,
@@ -1627,15 +1628,6 @@ export default function ShoppingPage() {
     }, 100);
   }, []);
 
-  const getShopNameFromUser = useCallback((): string | undefined => {
-    try {
-      const user = JSON.parse(localStorage.getItem("user") || "{}");
-      return user.atelier_name || user.name || user.shop_name || undefined;
-    } catch {
-      return undefined;
-    }
-  }, []);
-
   const buildSaleReceiptFromCurrentSale = useCallback(
     (purchaseId?: number | string): SaleReceiptData => {
       const calc = installmentCalculationRef.current ?? installmentCalculation;
@@ -1697,7 +1689,6 @@ export default function ShoppingPage() {
       installmentCalculation,
       selectedChequeId,
       selectedCheque,
-      getShopNameFromUser,
       parseAmountInput,
       customerName,
       cartDiningModeEnabled,
@@ -2883,7 +2874,7 @@ export default function ShoppingPage() {
       setSavingProforma(false);
       toast.error("ثبت پیش‌فاکتور انجام نشد");
     });
-  }, [cart, savingProforma, phone, customerName, discounttype, clearOrRemoveActiveCart, getShopNameFromUser]);
+  }, [cart, savingProforma, phone, customerName, discounttype, clearOrRemoveActiveCart]);
 
   const applyCartProfitPercent = useCallback((raw: string, commit = false) => {
     if (!cartProfitEnabledRef.current && parseProfitPercent(raw) > 0) return;

@@ -72,7 +72,6 @@ export const SAMPLE_RECEIPT_FOR_PREVIEW: SaleReceiptData = {
   shopName: "فروشگاه نمونه",
   phone: "09121234567",
   customerName: "قبادی",
-  cashierName: "مدیر",
   items: [
     { name: "موسلی", quantity: 1, unitPrice: 185000, lineTotal: 185000 },
     { name: "خیارشور", quantity: 2, unitPrice: 45000, lineTotal: 90000 },

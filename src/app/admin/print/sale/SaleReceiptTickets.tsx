@@ -319,7 +319,6 @@ function RetailHallTicket({
 }) {
   const shopTitle = settings.shopTitle || receipt.shopName || "فاکتور فروش";
   const fs = Math.max(9, settings.fontSize - 1);
-  const cashierLabel = settings.cashierLabel || "صندوق‌دار";
 
   return (
     <Box className="print-ticket print-ticket-hall" sx={{ ...ticketSx(paperWidthMm, settings), p: `${Math.max(2, settings.paddingMm)}mm` }}>
@@ -330,7 +329,7 @@ function RetailHallTicket({
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr",
+            gridTemplateColumns: "1fr 1fr",
             gap: 0.5,
             fontSize: `${fs}px`,
             mb: 0.5,
@@ -345,7 +344,7 @@ function RetailHallTicket({
             />
           </Box>
           {settings.showDate ? (
-            <Typography align="center" sx={{ fontSize: `${fs}px` }}>
+            <Typography align="left" sx={{ fontSize: `${fs}px` }} dir="rtl">
               {formatReceiptTimeOnly(receipt.createdAt)}
               <br />
               {formatReceiptDateOnly(receipt.createdAt)}
@@ -353,9 +352,6 @@ function RetailHallTicket({
           ) : (
             <span />
           )}
-          <Typography align="left" sx={{ fontSize: `${fs}px` }} dir="rtl">
-            {receipt.cashierName ? `${cashierLabel}: ${receipt.cashierName}` : cashierLabel}
-          </Typography>
         </Box>
         {(receipt.customerName || (settings.showCustomerPhone && receipt.phone)) && (
           <>
