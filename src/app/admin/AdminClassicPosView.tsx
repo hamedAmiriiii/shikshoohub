@@ -176,7 +176,7 @@ export default function AdminClassicPosView({
   const finalTotal = Math.max(0, total - useCreditAmount - discounttype - backPrice);
 
   const submitDisabled =
-    !total ||
+    cart.length === 0 ||
     isSubmitting ||
     (paymentType !== "debt" &&
       paymentType !== "cheque" &&
@@ -988,7 +988,7 @@ export default function AdminClassicPosView({
           {proformaEnabled ? (
             <Button
               variant="outlined"
-              disabled={!total || isSubmitting || savingProforma}
+              disabled={cart.length === 0 || isSubmitting || savingProforma}
               onClick={onSaveProforma}
               sx={{ flex: 1, fontSize: "11px", borderColor: "var(--admin-accent)", color: "var(--admin-accent)" }}
             >

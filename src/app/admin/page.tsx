@@ -1899,7 +1899,14 @@ export default function ShoppingPage() {
         return;
       }
       const residual = Math.max(0, salePayableAmount - cash - card - chequeAmt);
-      if (cash <= 0 && card <= 0 && chequeAmt <= 0 && residual <= 0) {
+      // فاکتور رایگان (قیمت ۰): نیازی به انتخاب روش پرداخت نیست
+      if (
+        salePayableAmount > 0.02 &&
+        cash <= 0 &&
+        card <= 0 &&
+        chequeAmt <= 0 &&
+        residual <= 0
+      ) {
         toast.error("حداقل یکی از روش‌های نقد، کارت، چک یا نسیه را مشخص کنید");
         setIsSubmitting(false);
         return;
@@ -4772,7 +4779,7 @@ export default function ShoppingPage() {
                   <Button
                     type="button"
                     variant="outlined"
-                    disabled={!total || isSubmitting || savingProforma}
+                    disabled={cart.length === 0 || isSubmitting || savingProforma}
                     onClick={saveProforma}
                     sx={{
                       flex: 1,
@@ -4789,7 +4796,7 @@ export default function ShoppingPage() {
                 <Button
                   type="button"
                   disabled={
-                    !total || 
+                    cart.length === 0 ||
                     isSubmitting || 
                     (paymentType !== 'debt' && paymentType !== 'cheque' && paymentType !== 'mixed' && payableNow > 0 && !paymentFieldsValid) ||
                     (installmentPaymentEnabled && paymentType === 'installment' && (

@@ -287,7 +287,7 @@ export default function AdminMenuModeCartPanel({
   }, [cartWidth]);
 
   const submitDisabled =
-    !total ||
+    cart.length === 0 ||
     isSubmitting ||
     (paymentType !== "debt" &&
       paymentType !== "cheque" &&
@@ -919,7 +919,7 @@ export default function AdminMenuModeCartPanel({
             <Button
               size="small"
               variant="outlined"
-              disabled={!total || isSubmitting || savingProforma}
+              disabled={cart.length === 0 || isSubmitting || savingProforma}
               onClick={onSaveProforma}
               sx={{
                 flex: 1,
