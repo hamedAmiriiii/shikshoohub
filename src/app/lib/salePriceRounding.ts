@@ -26,13 +26,17 @@ export function persistSalePriceRoundingFromSettings(payload: unknown): void {
 export function roundToTen(amount: number): number {
   const n = Number(amount);
   if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.round(n / 10) * 10;
+  const rounded = Math.round(n / 10) * 10;
+  // مبالغ زیر ۵ تومان را صفر نکن
+  return rounded > 0 ? rounded : Math.round(n);
 }
 
 export function roundToThousand(amount: number): number {
   const n = Number(amount);
   if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.round(n / 1000) * 1000;
+  const rounded = Math.round(n / 1000) * 1000;
+  // مبالغ مثبت کوچک (مثل ۱ تومان تست) را صفر نکن
+  return rounded > 0 ? rounded : Math.round(n);
 }
 
 /** رند قیمت فروش طبق تنظیم فروشگاه: هزار تومان یا فقط یکان صفر. */
