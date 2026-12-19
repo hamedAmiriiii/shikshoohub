@@ -368,6 +368,8 @@ export default function ExpensesByCategoryPage() {
 
   const fetchReport = useCallback(async () => {
     setLoading(true);
+    setListItems([]);
+    setItemsTotal(0);
     const token = tokenCode();
     try {
       const res = await apiRequestError("Get", {}, {}, buildUrl(selectedNode?.id ?? null), true, true, token);
@@ -705,7 +707,7 @@ export default function ExpensesByCategoryPage() {
               borderRadius: "14px",
               bgcolor: "var(--admin-surface)",
               border: "1px solid var(--admin-border)",
-              opacity: loading ? 0.7 : 1,
+              position: "relative",
             }}
           >
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
@@ -714,17 +716,39 @@ export default function ExpensesByCategoryPage() {
                   لیست هزینه‌ها
                 </Typography>
                 <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
-                  {categoryLabel} · نمایش {formatNumber(items.length)} از {formatNumber(itemsTotal)} · جمع: {formatNumber(reportTotalAmount)} تومان
+                  {loading
+                    ? `${categoryLabel} · در حال بارگذاری...`
+                    : `${categoryLabel} · نمایش ${formatNumber(items.length)} از ${formatNumber(itemsTotal)} · جمع: ${formatNumber(reportTotalAmount)} تومان`}
                 </Typography>
               </Box>
               {selectedNode && (
-                <Button size="small" onClick={() => setSelectedNode(null)} sx={{ color: "var(--admin-accent)" }}>
+                <Button size="small" disabled={loading} onClick={() => setSelectedNode(null)} sx={{ color: "var(--admin-accent)" }}>
                   نمایش همه
                 </Button>
               )}
             </Box>
 
-            {items.length === 0 ? (
+            {loading ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 1.25,
+                  py: 6,
+                  minHeight: 180,
+                  border: "1px solid var(--admin-border)",
+                  borderRadius: "10px",
+                  bgcolor: "var(--admin-surface-alt)",
+                }}
+              >
+                <CircularProgress size={32} sx={{ color: "var(--admin-accent)" }} />
+                <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>
+                  در حال بارگذاری لیست هزینه‌ها...
+                </Typography>
+              </Box>
+            ) : items.length === 0 ? (
               <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13, py: 3, textAlign: "center" }}>
                 هزینه‌ای برای نمایش نیست
               </Typography>
