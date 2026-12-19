@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { readDocumentOpenRequest } from "@/app/lib/documentReturn";
 import {
   Autocomplete,
@@ -105,6 +105,16 @@ const FORM_EXPENSE_TYPE_OPTIONS = [
   ["جاری", "هزینه"],
   ["سرمایه", "سرمایه"],
 ] as const;
+
+function beneficiaryIdFromSearchParam(raw: string | null): number | "" {
+  const id = Number(raw);
+  return Number.isFinite(id) && id > 0 ? id : "";
+}
+
+function creditSourceFromSearchParam(raw: string | null): ExpenseCreditSource | "all" | "none" | null {
+  if (raw === "all" || raw === "none" || (raw != null && isExpenseCreditSource(raw))) return raw;
+  return null;
+}
 
 const StyledTableCell = styled(TableCell)({
   [`&.${tableCellClasses.head}`]: {
@@ -340,6 +350,8 @@ function FilterChipRow({
 }
 
 export default function ExpensesPage() {
+  const searchParams = useSearchParams();
+  const fetchGenRef = useRef(0);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -379,9 +391,14 @@ export default function ExpensesPage() {
   const [expenseTypeFilter, setExpenseTypeFilter] = useState<"all" | "جاری" | "سرمایه">("all");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterBeneficiaryId, setFilterBeneficiaryId] = useState<number | "">("");
+  const [filterBeneficiaryId, setFilterBeneficiaryId] = useState<number | "">(() =>
+    beneficiaryIdFromSearchParam(searchParams.get("beneficiary_id")),
+  );
   const [filterBeneficiaryOption, setFilterBeneficiaryOption] = useState<Beneficiary | null>(null);
-  const [creditSourceFilter, setCreditSourceFilter] = useState<ExpenseCreditSource | "all" | "none">("none");
+  const [creditSourceFilter, setCreditSourceFilter] = useState<ExpenseCreditSource | "all" | "none">(() => {
+    const fromUrl = creditSourceFromSearchParam(searchParams.get("credit_source"));
+    return fromUrl ?? "none";
+  });
   const [creditHelpOpen, setCreditHelpOpen] = useState(false);
 
   useEffect(() => {
@@ -391,15 +408,19 @@ export default function ExpensesPage() {
     } catch {
       setUserName("");
     }
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const id = Number(params.get("beneficiary_id"));
-    if (Number.isFinite(id) && id > 0) setFilterBeneficiaryId(id);
-    const source = params.get("credit_source");
-    if (source === "all" || source === "none" || isExpenseCreditSource(source)) {
-      setCreditSourceFilter(source);
-    }
   }, []);
+
+  // همگام‌سازی فیلتر با query وقتی از صفحهٔ ذینفع یا لینک مستقیم می‌آییم
+  useEffect(() => {
+    const id = beneficiaryIdFromSearchParam(searchParams.get("beneficiary_id"));
+    if (id !== "") {
+      setFilterBeneficiaryId((prev) => (prev === id ? prev : id));
+    }
+    const source = creditSourceFromSearchParam(searchParams.get("credit_source"));
+    if (source != null) {
+      setCreditSourceFilter((prev) => (prev === source ? prev : source));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -446,15 +467,19 @@ export default function ExpensesPage() {
 
   const fetchExpenses = useCallback(async () => {
     const token = tokenCode();
+    const gen = ++fetchGenRef.current;
     if (!token) {
       toast.error("لطفاً وارد شوید");
-      setExpenses([]);
-      setLoading(false);
+      if (gen === fetchGenRef.current) {
+        setExpenses([]);
+        setLoading(false);
+      }
       return;
     }
     setLoading(true);
     try {
       const res = await FetchWithJwtClient("GET", buildUrl(), token);
+      if (gen !== fetchGenRef.current) return;
       if (!res || res.hasError) {
         toast.error(getApiErrorMessage(res, "خطا در دریافت هزینه‌ها"));
         setExpenses([]);
@@ -472,11 +497,12 @@ export default function ExpensesPage() {
         setTotalAmount(rows.reduce((sum: number, item: Expense) => sum + expenseAmount(item), 0));
       }
     } catch {
+      if (gen !== fetchGenRef.current) return;
       toast.error("خطا در دریافت هزینه‌ها");
       setExpenses([]);
       setTotalAmount(0);
     } finally {
-      setLoading(false);
+      if (gen === fetchGenRef.current) setLoading(false);
     }
   }, [buildUrl]);
 

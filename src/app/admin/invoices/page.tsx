@@ -1,6 +1,6 @@
 ﻿"use client";
 import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { readDocumentOpenRequest } from '@/app/lib/documentReturn';
 import { 
   Box, 
@@ -263,6 +263,8 @@ function getApiErrorMessage(res: any, fallback: string): string {
 }
 
 export default function InvoicesPage() {
+  const searchParams = useSearchParams();
+  const fetchGenRef = useRef(0);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalAmount, setTotalAmount] = useState(0);
@@ -297,7 +299,10 @@ export default function InvoicesPage() {
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [printing, setPrinting] = useState(false);
-  const [filterBeneficiaryId, setFilterBeneficiaryId] = useState<number | "">("");
+  const [filterBeneficiaryId, setFilterBeneficiaryId] = useState<number | "">(() => {
+    const id = Number(searchParams.get("beneficiary_id"));
+    return Number.isFinite(id) && id > 0 ? id : "";
+  });
   const [filterBeneficiaryOption, setFilterBeneficiaryOption] = useState<Beneficiary | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -330,10 +335,11 @@ export default function InvoicesPage() {
   }, [searchInput]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const id = Number(new URLSearchParams(window.location.search).get("beneficiary_id"));
-    if (Number.isFinite(id) && id > 0) setFilterBeneficiaryId(id);
-  }, []);
+    const id = Number(searchParams.get("beneficiary_id"));
+    if (Number.isFinite(id) && id > 0) {
+      setFilterBeneficiaryId((prev) => (prev === id ? prev : id));
+    }
+  }, [searchParams]);
 
   // باز شدن مستقیم یک فاکتور (از گردش مالی مشتری) و برگشت به همان صفحه بعد از بستن
   const router = useRouter();
@@ -422,19 +428,23 @@ export default function InvoicesPage() {
   };
 
   const fetchInvoices = async () => {
+    const gen = ++fetchGenRef.current;
     try {
       setLoading(true);
       const url = buildUrl();
       const token = tokenCode();
       if (!token) {
         toast.error('لطفاً وارد شوید');
-        setInvoices([]);
-        setTotalAmount(0);
+        if (gen === fetchGenRef.current) {
+          setInvoices([]);
+          setTotalAmount(0);
+        }
         return;
       }
 
       const res = await FetchWithJwtClient('GET', url, token);
-      
+      if (gen !== fetchGenRef.current) return;
+
       if (!res || res.hasError) {
         console.error("Error fetching invoices:", res);
         toast.error(getApiErrorMessage(res, 'خطا در دریافت فاکتورها'));
@@ -468,12 +478,13 @@ export default function InvoicesPage() {
         }
       }
     } catch (error) {
+      if (gen !== fetchGenRef.current) return;
       console.error("Error fetching invoices:", error);
       toast.error("خطا در دریافت فاکتورها");
       setInvoices([]);
       setTotalAmount(0);
     } finally {
-      setLoading(false);
+      if (gen === fetchGenRef.current) setLoading(false);
     }
   };
 
