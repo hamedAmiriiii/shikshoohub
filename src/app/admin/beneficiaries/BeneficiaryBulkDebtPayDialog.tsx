@@ -234,7 +234,39 @@ export default function BeneficiaryBulkDebtPayDialog({
             size="small"
             sx={inputSx}
             inputMode="numeric"
-            helperText={`بدهی قابل پرداخت فاکتورها تا ${formatAmountNumber(unpaidTotal)} تومان`}
+            helperText={
+              unpaidTotal > 0 ? (
+                <>
+                  بدهی قابل پرداخت فاکتورها تا{" "}
+                  <Box
+                    component="button"
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setAmount(formatAmountNumber(unpaidTotal))}
+                    sx={{
+                      display: "inline",
+                      p: 0,
+                      m: 0,
+                      border: 0,
+                      background: "none",
+                      cursor: loading ? "default" : "pointer",
+                      color: "var(--admin-accent)",
+                      fontWeight: 700,
+                      fontSize: "inherit",
+                      fontFamily: "inherit",
+                      textDecoration: "underline",
+                      textUnderlineOffset: 2,
+                      "&:hover": { opacity: loading ? 1 : 0.85 },
+                    }}
+                  >
+                    {formatAmountNumber(unpaidTotal)}
+                  </Box>{" "}
+                  تومان
+                </>
+              ) : (
+                "بدهی قابل پرداختی نیست"
+              )
+            }
           />
           <ShopAccountSelect
             value={accountId}
