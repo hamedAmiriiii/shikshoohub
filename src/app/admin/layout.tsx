@@ -101,6 +101,7 @@ const getPageTitle = (pathname: string | null): string | undefined => {
     '/admin/installments': 'اقساط',
     '/admin/installment-credits': 'اعتبار اقساطی',
     '/admin/profit-loss': 'سود و ضرر',
+    '/admin/capital-gap': 'شکاف سرمایه',
     '/admin/financial-activity': 'رویدادهای مالی',
     '/admin/smart-review': 'بررسی هوشمند',
     '/admin/accounting-service-contract': 'قرارداد حسابداری',

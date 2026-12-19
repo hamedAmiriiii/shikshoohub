@@ -1119,6 +1119,17 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     path: "/admin/profit-loss",
   },
   {
+    id: "capital-gap",
+    audience: "admin",
+    title: "شکاف سرمایه",
+    questions: ["شکاف سرمایه", "فاکتور خرید و فروش", "بدهی بستانکاران"],
+    keywords: ["شکاف سرمایه", "فروش قابل استفاده", "بستانکار"],
+    answers: [
+      "مالی → شکاف سرمایه: کل فاکتور خرید در برابر فروش قابل‌استفاده (فروش − اعتبار − نسیه مشتری باز)، پرداخت فاکتور از مغازه و بدهی باز بستانکاران.",
+    ],
+    path: "/admin/capital-gap",
+  },
+  {
     id: "smart-review",
     audience: "admin",
     title: "بررسی هوشمند",

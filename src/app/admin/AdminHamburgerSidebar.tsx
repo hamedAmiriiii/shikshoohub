@@ -317,6 +317,13 @@ export default function AdminHamburgerSidebar({
       },
       { id: "profit", label: "سود و ضرر", href: "/admin/profit-loss", icon: <TrendingUpIcon />, permission: "reports" },
       {
+        id: "capital-gap",
+        label: "شکاف سرمایه",
+        href: "/admin/capital-gap",
+        icon: <AccountBalanceWalletIcon />,
+        permission: "reports",
+      },
+      {
         id: "smart-review",
         label: "بررسی هوشمند",
         href: "/admin/smart-review",
