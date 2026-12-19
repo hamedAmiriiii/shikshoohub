@@ -317,6 +317,8 @@ export default function ShoppingPage() {
   const lastSyncTimeRef = useRef<number>(0);
   const installmentCalcRequestIdRef = useRef(0);
   const installmentCalculationRef = useRef<any>(null);
+  const creditCheckRequestIdRef = useRef(0);
+  const cartPersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualCodeInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const searchParams = useSearchParams();
@@ -667,14 +669,26 @@ export default function ShoppingPage() {
     if (editingPurchaseId) return;
     if (searchParams.get("editPurchase")?.trim()) return;
 
-    const slots = [...cartSlotsRef.current];
-    slots[activeCartIndex] = captureCurrentSlot();
-    cartSlotsRef.current = slots;
-    writePersistedMultiCart({
-      slots,
-      activeIndex: activeCartIndex,
-      pendingProformaId: pendingProformaIdRef.current,
-    });
+    // debounce تا با هر رقم شماره تماس localStorage قفل نشود
+    if (cartPersistTimerRef.current) clearTimeout(cartPersistTimerRef.current);
+    cartPersistTimerRef.current = setTimeout(() => {
+      cartPersistTimerRef.current = null;
+      const slots = [...cartSlotsRef.current];
+      slots[activeCartIndex] = captureCurrentSlot();
+      cartSlotsRef.current = slots;
+      writePersistedMultiCart({
+        slots,
+        activeIndex: activeCartIndex,
+        pendingProformaId: pendingProformaIdRef.current,
+      });
+    }, 250);
+
+    return () => {
+      if (cartPersistTimerRef.current) {
+        clearTimeout(cartPersistTimerRef.current);
+        cartPersistTimerRef.current = null;
+      }
+    };
   }, [
     captureCurrentSlot,
     activeCartIndex,
@@ -2415,14 +2429,16 @@ export default function ShoppingPage() {
     const withoutCountry = digits.startsWith("98") ? digits.slice(2) : digits;
     const national = withoutCountry.startsWith("0") ? withoutCountry.slice(1) : withoutCountry;
     const phoneValue = national ? `0${national.slice(0, 10)}` : "";
-    setPhone(phoneValue);
+    setPhone((prev) => (prev === phoneValue ? prev : phoneValue));
 
     if (isIranMobile(phoneValue)) {
-      checkCredit(phoneValue);
+      void checkCredit(phoneValue);
     } else {
+      creditCheckRequestIdRef.current += 1;
       setCredit(0);
       setUseCreditAmount(0);
       setCustomerName("");
+      setCheckingCredit(false);
     }
   };
 
@@ -2505,6 +2521,7 @@ export default function ShoppingPage() {
   }, [searchParams, items]);
 
   const checkCredit = async (phoneNumber: string) => {
+    const requestId = ++creditCheckRequestIdRef.current;
     setCheckingCredit(true);
 
     const applyCustomerName = (rawName: unknown) => {
@@ -2515,6 +2532,7 @@ export default function ShoppingPage() {
     if (!navigator.onLine) {
       try {
         const cached = await findCustomerCreditInCache(phoneNumber);
+        if (requestId !== creditCheckRequestIdRef.current) return;
         if (cached) {
           setCredit(cached.credit);
           applyCustomerName(cached.name);
@@ -2524,7 +2542,7 @@ export default function ShoppingPage() {
           toast.warn("اعتبار مشتری در حالت آفلاین در دسترس نیست");
         }
       } finally {
-        setCheckingCredit(false);
+        if (requestId === creditCheckRequestIdRef.current) setCheckingCredit(false);
       }
       return;
     }
@@ -2532,31 +2550,25 @@ export default function ShoppingPage() {
     const token = tokenCode();
     try {
       const res = await apiRequestError("Get", {}, {}, `/api/purchased-products/credit?phone=${phoneNumber}`, true, true, token);
-      console.log("Credit API Response:", res);
-      
+      if (requestId !== creditCheckRequestIdRef.current) return;
+
       if (res.hasError) {
         setCredit(0);
         setUseCreditAmount(0);
         applyCustomerName("");
         return;
       }
-      
-      // بررسی اینکه داده‌ها در res هستند یا res.data
+
       const data = res.credit !== undefined ? res : (res.data || res);
-      console.log("Credit Data:", data);
-      
       const creditValue = data.credit ? parseFloat(String(data.credit)) : 0;
       const useCreditValue = data.use_credit ? parseFloat(String(data.use_credit)) : 0;
       const customerNameValue =
         (typeof data.name === "string" && data.name) ||
         (typeof data.customer_name === "string" && data.customer_name) ||
         "";
-      
-      console.log("Credit Values:", { creditValue, useCreditValue });
 
       setCredit(creditValue);
       applyCustomerName(customerNameValue);
-      // مبلغ مصرف از سبد با تقسیم هزارتومانی محاسبه می‌شود (effect جدا)
       void upsertCustomerCreditCache({
         phone: phoneNumber,
         credit: creditValue,
@@ -2564,12 +2576,13 @@ export default function ShoppingPage() {
         name: typeof customerNameValue === "string" ? customerNameValue : "",
       });
     } catch (error) {
+      if (requestId !== creditCheckRequestIdRef.current) return;
       console.error("Error checking credit:", error);
       setCredit(0);
       setUseCreditAmount(0);
       applyCustomerName("");
     } finally {
-      setCheckingCredit(false);
+      if (requestId === creditCheckRequestIdRef.current) setCheckingCredit(false);
     }
   };
 

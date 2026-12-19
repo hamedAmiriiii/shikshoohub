@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { InputAdornment, Box, SxProps, Theme, IconButton, Tooltip } from "@mui/material";
 import { StyledTextField } from "./style";
 import KeyboardOutlinedIcon from "@mui/icons-material/KeyboardOutlined";
@@ -29,6 +29,10 @@ function stripPhoneDigits(value: string): string {
   return digits.slice(0, 10);
 }
 
+function toParentPhone(digits: string): string {
+  return digits ? `0${digits}` : "";
+}
+
 const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
   name,
   defaultValue,
@@ -37,18 +41,58 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
   compact = false,
   sx,
 }) => {
-  const [loading, setLoading] = useState(false);
+  const [digits, setDigits] = useState(() => stripPhoneDigits(defaultValue));
+  const [complete, setComplete] = useState(() => {
+    const d = stripPhoneDigits(defaultValue);
+    return d.length >= 10 && d.startsWith("9");
+  });
   const [keypadOpen, setKeypadOpen] = useState(false);
-  const digits = useMemo(() => stripPhoneDigits(defaultValue), [defaultValue]);
+  const focusedRef = useRef(false);
+  const digitsRef = useRef(digits);
+  const parentNotifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  digitsRef.current = digits;
+
+  // همگام‌سازی فقط وقتی فوکوس نداریم (مثلاً تعویض سبد) تا تایپ پشت رندر سنگین والد نماند
+  useEffect(() => {
+    if (focusedRef.current) return;
+    const next = stripPhoneDigits(defaultValue);
+    digitsRef.current = next;
+    setDigits(next);
+    setComplete(next.length >= 10 && next.startsWith("9"));
+  }, [defaultValue]);
 
   useEffect(() => {
-    setLoading(digits.length >= 10 && digits.startsWith("9"));
-  }, [digits]);
+    return () => {
+      if (parentNotifyTimerRef.current) clearTimeout(parentNotifyTimerRef.current);
+    };
+  }, []);
 
-  const emitChange = (nextDigits: string) => {
-    const trimmed = stripPhoneDigits(nextDigits);
-    setLoading(trimmed.length >= 10 && trimmed.startsWith("9"));
-    onChange(trimmed);
+  const notifyParent = (nextDigits: string, immediate: boolean) => {
+    const payload = toParentPhone(nextDigits);
+    if (parentNotifyTimerRef.current) {
+      clearTimeout(parentNotifyTimerRef.current);
+      parentNotifyTimerRef.current = null;
+    }
+    if (immediate) {
+      onChangeRef.current(payload);
+      return;
+    }
+    parentNotifyTimerRef.current = setTimeout(() => {
+      parentNotifyTimerRef.current = null;
+      onChangeRef.current(payload);
+    }, 180);
+  };
+
+  const emitChange = (raw: string) => {
+    const trimmed = stripPhoneDigits(raw);
+    const isComplete = trimmed.length >= 10 && trimmed.startsWith("9");
+    digitsRef.current = trimmed;
+    setDigits(trimmed);
+    setComplete(isComplete);
+    // هنگام تایپ ناقص، آپدیت والد را کوتاه debounce کن تا صفحه فروش هنگ نکند
+    notifyParent(trimmed, isComplete || trimmed.length === 0);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -83,7 +127,7 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: loading ? "#1abf0b" : "var(--admin-text-muted, #888)",
+        color: complete ? "#1abf0b" : "var(--admin-text-muted, #888)",
         flexShrink: 0,
         ...(compact
           ? { width: 20, height: 20, mr: -0.25 }
@@ -91,7 +135,7 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
       }}
       aria-hidden
     >
-      {loading ? (
+      {complete ? (
         <DoneIcon sx={{ fontSize: compact ? 15 : 24 }} />
       ) : (
         <SmartphoneIcon sx={{ fontSize: compact ? 15 : 24 }} />
@@ -105,9 +149,19 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
         <StyledTextField
           placeholder={compact ? "09..." : "912..."}
           variant="outlined"
-          focused
           size={size}
           onChange={handleInputChange}
+          onFocus={() => {
+            focusedRef.current = true;
+          }}
+          onBlur={() => {
+            focusedRef.current = false;
+            if (parentNotifyTimerRef.current) {
+              clearTimeout(parentNotifyTimerRef.current);
+              parentNotifyTimerRef.current = null;
+            }
+            onChangeRef.current(toParentPhone(digitsRef.current));
+          }}
           name={name}
           value={digits}
           fullWidth
@@ -158,6 +212,7 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
             inputProps: {
               inputMode: "numeric",
               maxLength: 10,
+              autoComplete: "tel-national",
               style: {
                 direction: "ltr",
                 textAlign: "left",
