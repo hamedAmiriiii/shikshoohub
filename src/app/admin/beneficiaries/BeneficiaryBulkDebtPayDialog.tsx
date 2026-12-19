@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
+  Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -17,6 +19,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { toast } from "react-toastify";
 import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
@@ -38,6 +41,7 @@ type Allocation = {
   date: string;
   remaining: number;
   pay: number;
+  settleFull: boolean;
 };
 
 type Props = {
@@ -66,7 +70,7 @@ function invoiceSortKey(doc: UnpaidInvoice): string {
 }
 
 export function allocateBulkDebtPayment(invoices: UnpaidInvoice[], amount: number): Allocation[] {
-  const budget = Math.max(0, Math.round(amount || 0));
+  const budget = Math.max(0, Number(amount) || 0);
   if (budget <= 0) return [];
 
   const sorted = [...invoices]
@@ -77,7 +81,7 @@ export function allocateBulkDebtPayment(invoices: UnpaidInvoice[], amount: numbe
   const rows: Allocation[] = [];
   for (const invoice of sorted) {
     if (left <= 0) break;
-    const remaining = Math.round(documentCreditRemaining(invoice));
+    const remaining = documentCreditRemaining(invoice);
     if (remaining <= 0) continue;
     const pay = Math.min(remaining, left);
     if (pay <= 0) continue;
@@ -87,6 +91,8 @@ export function allocateBulkDebtPayment(invoices: UnpaidInvoice[], amount: numbe
       date: String(invoice.date || invoice.created_at || "—"),
       remaining,
       pay,
+      /** اگر کل مانده فاکتور پوشش داده شود، amount به API فرستاده نمی‌شود تا عین مانده DB ثبت شود */
+      settleFull: pay >= remaining,
     });
     left -= pay;
   }
@@ -103,21 +109,25 @@ export default function BeneficiaryBulkDebtPayDialog({
   const [amount, setAmount] = useState("");
   const [accountId, setAccountId] = useState<number | "">("");
   const [loading, setLoading] = useState(false);
+  const [paidIds, setPaidIds] = useState<number[]>([]);
+  const [payingId, setPayingId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setAmount("");
     setAccountId("");
+    setPaidIds([]);
+    setPayingId(null);
   }, [open]);
 
-  const amountNum = Math.round(parseAmountInput(amount));
+  const amountNum = parseAmountInput(amount);
   const allocations = useMemo(
     () => allocateBulkDebtPayment(invoices, amountNum),
     [invoices, amountNum],
   );
   const allocatedTotal = allocations.reduce((sum, row) => sum + row.pay, 0);
   const leftover = Math.max(0, amountNum - allocatedTotal);
-  const invoiceNumbers = allocations.map((row) => `#${row.id}`);
+  const paidIdSet = useMemo(() => new Set(paidIds), [paidIds]);
 
   const handleSubmit = async () => {
     if (allocations.length === 0) {
@@ -140,6 +150,8 @@ export default function BeneficiaryBulkDebtPayDialog({
     }
 
     setLoading(true);
+    setPaidIds([]);
+    setPayingId(null);
     let successCount = 0;
     const settlementBatchId =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -147,12 +159,18 @@ export default function BeneficiaryBulkDebtPayDialog({
         : `doc-batch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     try {
       for (const row of allocations) {
-        const res = await FetchWithJwtClient("POST", `/api/invoices/${row.id}/settle`, {
-          amount: row.pay,
+        setPayingId(row.id);
+        const body: Record<string, string | number> = {
           shop_account_id: accountId,
           settlement_batch_id: settlementBatchId,
-        });
+        };
+        // تسویه کامل: amount نفرست تا سرور عین باقی‌مانده نسیه را ثبت کند
+        if (!row.settleFull) {
+          body.amount = row.pay;
+        }
+        const res = await FetchWithJwtClient("POST", `/api/invoices/${row.id}/settle`, body);
         if (!res || res.hasError) {
+          setPayingId(null);
           toast.error(
             getApiErrorMessage(
               res,
@@ -163,15 +181,20 @@ export default function BeneficiaryBulkDebtPayDialog({
           return;
         }
         successCount += 1;
+        setPaidIds((prev) => (prev.includes(row.id) ? prev : [...prev, row.id]));
       }
+      setPayingId(null);
       toast.success(
         successCount > 1
           ? `پرداخت تجمعی ${formatAmountNumber(allocatedTotal)} تومان روی ${formatAmountNumber(successCount)} فاکتور ثبت شد`
           : `${formatAmountNumber(allocatedTotal)} تومان روی ۱ فاکتور پرداخت شد`,
       );
+      // فرصت کوتاه برای دیدن تیک سبز آخرین فاکتور
+      await new Promise((r) => window.setTimeout(r, 450));
       onClose();
       onSuccess();
     } catch {
+      setPayingId(null);
       toast.error("خطا در ارتباط با سرور");
       if (successCount > 0) onSuccess();
     } finally {
@@ -241,17 +264,59 @@ export default function BeneficiaryBulkDebtPayDialog({
               </Typography>
             ) : (
               <>
-                <Typography sx={{ fontSize: 13, color: "var(--admin-accent)", fontWeight: 700, mb: 0.75 }}>
-                  {invoiceNumbers.join("، ")}
-                </Typography>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 0.75 }}>
+                  {allocations.map((row) => {
+                    const paid = paidIdSet.has(row.id);
+                    const paying = payingId === row.id;
+                    return (
+                      <Chip
+                        key={row.id}
+                        size="small"
+                        icon={
+                          paid ? (
+                            <CheckCircleIcon sx={{ fontSize: "16px !important" }} />
+                          ) : paying ? (
+                            <CircularProgress size={12} thickness={5} sx={{ ml: 0.5 }} />
+                          ) : undefined
+                        }
+                        label={`#${row.id}`}
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: 12,
+                          bgcolor: paid
+                            ? "var(--admin-success-bg)"
+                            : paying
+                              ? "var(--admin-accent-soft, rgba(37, 99, 235, 0.12))"
+                              : "transparent",
+                          color: paid ? "var(--admin-success)" : "var(--admin-accent)",
+                          border: "1px solid",
+                          borderColor: paid
+                            ? "var(--admin-success-border)"
+                            : paying
+                              ? "var(--admin-accent)"
+                              : "var(--admin-border)",
+                          "& .MuiChip-icon": {
+                            color: paid ? "var(--admin-success)" : "var(--admin-accent)",
+                          },
+                        }}
+                      />
+                    );
+                  })}
+                </Box>
                 <Typography sx={{ fontSize: 12, color: "var(--admin-text-secondary)", mb: 1 }}>
                   جمع تخصیص: {formatAmountNumber(allocatedTotal)} تومان
                   {leftover > 0 ? ` — باقیمانده مبلغ بدون فاکتور: ${formatAmountNumber(leftover)}` : ""}
+                  {loading && paidIds.length > 0
+                    ? ` — پرداخت‌شده: ${paidIds.length} از ${allocations.length}`
+                    : ""}
                 </Typography>
                 <TableContainer sx={{ maxHeight: 220 }}>
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
+                        <TableCell align="center" sx={{ fontSize: 12, fontWeight: 700, width: 40 }}>
+                          وضعیت
+                        </TableCell>
                         <TableCell align="center" sx={{ fontSize: 12, fontWeight: 700 }}>
                           فاکتور
                         </TableCell>
@@ -267,22 +332,54 @@ export default function BeneficiaryBulkDebtPayDialog({
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {allocations.map((row) => (
-                        <TableRow key={row.id}>
-                          <TableCell align="center" sx={{ fontSize: 12 }}>
-                            #{row.id}
-                          </TableCell>
-                          <TableCell align="center" sx={{ fontSize: 12 }}>
-                            {row.title}
-                          </TableCell>
-                          <TableCell align="center" sx={{ fontSize: 12 }}>
-                            {formatAmountNumber(row.remaining)}
-                          </TableCell>
-                          <TableCell align="center" sx={{ fontSize: 12, fontWeight: 700, color: "var(--admin-accent)" }}>
-                            {formatAmountNumber(row.pay)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {allocations.map((row) => {
+                        const paid = paidIdSet.has(row.id);
+                        const paying = payingId === row.id;
+                        return (
+                          <TableRow
+                            key={row.id}
+                            sx={{
+                              bgcolor: paid
+                                ? "var(--admin-success-bg)"
+                                : paying
+                                  ? "var(--admin-accent-soft, rgba(37, 99, 235, 0.08))"
+                                  : undefined,
+                              transition: "background-color 0.2s ease",
+                              "& td": {
+                                color: paid ? "var(--admin-success)" : undefined,
+                                fontWeight: paid ? 700 : undefined,
+                              },
+                            }}
+                          >
+                            <TableCell align="center" sx={{ fontSize: 12, py: 0.75 }}>
+                              {paid ? (
+                                <CheckCircleIcon sx={{ fontSize: 18, color: "var(--admin-success)" }} />
+                              ) : paying ? (
+                                <CircularProgress size={16} thickness={5} />
+                              ) : null}
+                            </TableCell>
+                            <TableCell align="center" sx={{ fontSize: 12 }}>
+                              #{row.id}
+                            </TableCell>
+                            <TableCell align="center" sx={{ fontSize: 12 }}>
+                              {row.title}
+                            </TableCell>
+                            <TableCell align="center" sx={{ fontSize: 12 }}>
+                              {formatAmountNumber(row.remaining)}
+                            </TableCell>
+                            <TableCell
+                              align="center"
+                              sx={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: paid ? "var(--admin-success)" : "var(--admin-accent)",
+                              }}
+                            >
+                              {formatAmountNumber(row.pay)}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </TableContainer>

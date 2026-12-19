@@ -14,6 +14,9 @@ export type DocumentPaymentBreakdown = {
   credit?: number | string;
   credit_amount?: number | string;
   remaining?: number | string;
+  /** کلید واقعی API */
+  remaining_credit?: number | string;
+  /** نام قدیمی/اشتباه؛ برای سازگاری نگه داشته شده */
   credit_remaining?: number | string;
   unpaid?: number | string;
   payments?: Array<{
@@ -155,7 +158,10 @@ export function breakdownAmounts(breakdown?: DocumentPaymentBreakdown | null): {
   const cheque = asAmount(breakdown?.cheque ?? breakdown?.cheque_amount);
   const credit = asAmount(breakdown?.credit ?? breakdown?.credit_amount);
   const remaining = asAmount(
-    breakdown?.credit_remaining ?? breakdown?.remaining ?? breakdown?.unpaid,
+    breakdown?.remaining_credit ??
+      breakdown?.credit_remaining ??
+      breakdown?.remaining ??
+      breakdown?.unpaid,
   );
   return { cash, cheque, credit, remaining };
 }
