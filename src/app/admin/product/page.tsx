@@ -156,6 +156,9 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [productToDelete, setProductToDelete] = useState<any>(null);
     const [deletingProduct, setDeletingProduct] = useState(false);
+    const [activeDialogOpen, setActiveDialogOpen] = useState(false);
+    const [productToToggleActive, setProductToToggleActive] = useState<any>(null);
+    const [togglingActive, setTogglingActive] = useState(false);
 
     const applyEditScannedBarcode = useCallback((code: string) => {
         const trimmed = code.trim().slice(0, 255);
@@ -208,6 +211,80 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
         if (!product?.id) return;
         setProductToDelete(product);
         setDeleteDialogOpen(true);
+    };
+
+    const handleToggleActiveProduct = (product: any) => {
+        if (!product?.id || isProducedGoodItem(product)) return;
+        setProductToToggleActive(product);
+        setActiveDialogOpen(true);
+    };
+
+    const handleCloseActiveDialog = () => {
+        if (togglingActive) return;
+        setActiveDialogOpen(false);
+        setProductToToggleActive(null);
+    };
+
+    const confirmToggleActiveProduct = async () => {
+        const id = productToToggleActive?.id;
+        if (!id) return;
+        const nextActive = productToToggleActive?.is_active === false;
+        setTogglingActive(true);
+        try {
+            const token = tokenCode();
+            const res = await apiRequestError(
+                "Post",
+                {},
+                { is_active: nextActive },
+                `/api/product/${id}/set-active`,
+                true,
+                true,
+                token,
+            );
+            if (res.hasError) {
+                let msg = "خطا در تغییر وضعیت کالا";
+                try {
+                    const parsed = JSON.parse(res.errorText);
+                    if (parsed.message) msg = parsed.message;
+                } catch {
+                    /* ignore */
+                }
+                toast.error(msg);
+                return;
+            }
+            toast.success(nextActive ? "کالا فعال شد" : "کالا غیرفعال شد");
+            invalidateProductListQueries();
+            try {
+                const cached = localStorage.getItem(PRODUCTS_CACHE_KEY);
+                if (cached) {
+                    const arr = JSON.parse(cached);
+                    if (Array.isArray(arr)) {
+                        if (nextActive) {
+                            // کش صندوق فقط فعال‌ها را نگه می‌دارد؛ رفرش بعدی پر می‌کند
+                        } else {
+                            localStorage.setItem(
+                                PRODUCTS_CACHE_KEY,
+                                JSON.stringify(
+                                    arr.filter(
+                                        (p: { id?: number; item_type?: string; produced_good_id?: number }) =>
+                                            catalogItemKey(p) !== catalogItemKey(productToToggleActive),
+                                    ),
+                                ),
+                            );
+                        }
+                    }
+                }
+            } catch {
+                /* ignore */
+            }
+            setActiveDialogOpen(false);
+            setProductToToggleActive(null);
+        } catch (error) {
+            console.error("Error toggling product active:", error);
+            toast.error("خطا در تغییر وضعیت کالا");
+        } finally {
+            setTogglingActive(false);
+        }
     };
 
     const handleCloseDeleteDialog = () => {
@@ -1113,7 +1190,12 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
             searchBoxList={searchBoxList}
             filterBoxList={dataFilter}
             CartComponent={(props: any) => (
-              <CardUser props={props} manufacturers={manufacturers} onDelete={handleDeleteProduct} />
+              <CardUser
+                props={props}
+                manufacturers={manufacturers}
+                onDelete={handleDeleteProduct}
+                onDeactivate={handleToggleActiveProduct}
+              />
             )}
             url={productListUrl}
             filterComponent={<></>}
@@ -1124,6 +1206,7 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
             onSizeColorItem={handleSizeColorProduct}
             onManufacturerItem={handleManufacturerProduct}
             onDeleteItem={handleDeleteProduct}
+            onDeactivateItem={handleToggleActiveProduct}
             onQuickAddImageItem={handleQuickAddImage}
             customActions={
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
@@ -1717,6 +1800,87 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
               }}
             >
               ذخیره
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        <Dialog
+          open={activeDialogOpen}
+          onClose={handleCloseActiveDialog}
+          PaperProps={{
+            sx: {
+              backgroundColor: "var(--admin-surface)",
+              borderRadius: "16px",
+              direction: "rtl",
+              minWidth: { xs: "280px", sm: "360px" },
+              border: "1px solid var(--admin-border)",
+            },
+          }}
+        >
+          <DialogTitle sx={{ color: "var(--admin-text)", textAlign: "center", fontSize: "18px", fontWeight: 700 }}>
+            {productToToggleActive?.is_active === false ? "فعال کردن کالا" : "غیرفعال کردن کالا"}
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText sx={{ color: "var(--admin-text-muted)", textAlign: "center" }}>
+              {productToToggleActive?.is_active === false
+                ? "این کالا دوباره در صندوق و منوی آنلاین نمایش داده می‌شود."
+                : "کالا از صندوق و منوی آنلاین پنهان می‌شود، ولی در همین لیست می‌ماند و بعداً می‌توانید فعالش کنید."}
+              {productToToggleActive && (
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    p: 1.25,
+                    backgroundColor: "var(--admin-surface-alt)",
+                    borderRadius: "8px",
+                    color: "var(--admin-text)",
+                  }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {productToToggleActive.name || productToToggleActive.barcode || `شناسه ${productToToggleActive.id}`}
+                  </Typography>
+                </Box>
+              )}
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions sx={{ justifyContent: "center", px: 2, pb: 2, gap: 1.5 }}>
+            <Button
+              onClick={handleCloseActiveDialog}
+              variant="outlined"
+              disabled={togglingActive}
+              sx={{
+                color: "var(--admin-text)",
+                borderColor: "#666",
+                minWidth: 100,
+                "&:hover": {
+                  borderColor: "#888",
+                  backgroundColor: "var(--admin-surface-alt)",
+                },
+              }}
+            >
+              انصراف
+            </Button>
+            <Button
+              onClick={() => void confirmToggleActiveProduct()}
+              variant="contained"
+              disabled={togglingActive}
+              startIcon={togglingActive ? <CircularProgress size={18} color="inherit" /> : undefined}
+              sx={{
+                backgroundColor:
+                  productToToggleActive?.is_active === false ? "var(--admin-online)" : "#6d4c41",
+                minWidth: 100,
+                "&:hover": {
+                  backgroundColor:
+                    productToToggleActive?.is_active === false
+                      ? "var(--admin-primary-blue)"
+                      : "#5d4037",
+                },
+              }}
+            >
+              {togglingActive
+                ? "در حال ذخیره..."
+                : productToToggleActive?.is_active === false
+                  ? "فعال کردن"
+                  : "غیرفعال کردن"}
             </Button>
           </DialogActions>
         </Dialog>

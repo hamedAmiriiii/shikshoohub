@@ -4,6 +4,8 @@ import { Box, Grid, IconButton, TextField, Typography, Button, Card, CardMedia, 
 import PrintIcon from '@mui/icons-material/Print';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import DeleteIcon from '@mui/icons-material/Delete';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import EditIcon from '@mui/icons-material/Edit';
 import PaletteIcon from '@mui/icons-material/Palette';
 import FactoryIcon from '@mui/icons-material/Factory';
@@ -33,6 +35,10 @@ export default function CardUser(props: any) {
   const isProduced = isProducedGoodItem(props.props.data);
   const onEdit = props.props.onEdit; // تابع ویرایش از parent component
   const onDelete = props.onDelete as ((product: { id?: number; name?: string; barcode?: string }) => void) | undefined;
+  const onDeactivate = (props.onDeactivate || props.props?.onDeactivate) as
+    | ((product: { id?: number; name?: string; barcode?: string; is_active?: boolean }) => void)
+    | undefined;
+  const isInactive = props.props.data?.is_active === false;
   const manufacturersFromParent = props.manufacturers || []; // لیست تولیدکنندگان از parent
   
   // State for editable values
@@ -510,6 +516,7 @@ export default function CardUser(props: any) {
         border: "1px solid var(--admin-border)",
         margin: 0.5,
         padding: 1,
+        opacity: isInactive ? 0.55 : 1,
         transition: 'all 0.3s ease',
         '&.highlight-card': {
           border: '2px solid var(--admin-accent)',
@@ -524,6 +531,9 @@ export default function CardUser(props: any) {
             <Typography sx={{ color: "var(--admin-text)", fontSize: "11px", minWidth: "36px" }}>کالا:</Typography>
             {isProduced ? (
               <Chip label="تولیدی" size="small" sx={{ height: 18, fontSize: "9px", backgroundColor: "rgba(120, 181, 104, 0.18)", color: "var(--admin-accent)" }} />
+            ) : null}
+            {isInactive ? (
+              <Chip label="غیرفعال" size="small" sx={{ height: 18, fontSize: "9px", backgroundColor: "rgba(109, 76, 65, 0.18)", color: "#6d4c41" }} />
             ) : null}
             <TextField
               value={name}
@@ -866,6 +876,25 @@ export default function CardUser(props: any) {
               <FactoryIcon />
             </IconButton>
           </Tooltip>
+          ) : null}
+          {onDeactivate && !isProduced ? (
+            <Tooltip title={isInactive ? "فعال کردن" : "غیرفعال کردن"} arrow placement="top">
+              <IconButton
+                size="small"
+                onClick={() => onDeactivate(props.props.data)}
+                sx={{
+                  backgroundColor: isInactive ? "var(--admin-online)" : "#6d4c41",
+                  color: "var(--admin-on-accent)",
+                  "&:hover": {
+                    backgroundColor: isInactive ? "var(--admin-primary-blue)" : "#5d4037",
+                    color: "var(--admin-on-accent)",
+                  },
+                  ...compactActionBtnSx,
+                }}
+              >
+                {isInactive ? <CheckCircleOutlineIcon /> : <BlockIcon />}
+              </IconButton>
+            </Tooltip>
           ) : null}
           {onDelete && (
             <Tooltip title="حذف محصول" arrow placement="top">

@@ -60,10 +60,21 @@ import UndoIcon from "@mui/icons-material/Undo";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import DatePicker from "react-multi-date-picker";
+import DateObject from "react-date-object";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
+import "react-multi-date-picker/styles/layouts/mobile.css";
 import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
+import { todayJalaliDateObject } from "@/app/lib/cheques";
+import { gregorianApiDateFromDateObject } from "@/app/lib/shopAccess";
+import {
+  CHEQUE_DATE_PICKER_Z,
+  chequeDatePickerBoxSx,
+} from "@/app/admin/cheques/ChequeFormSheet";
 import {
   asProducedGood,
   asProductionRecord,
@@ -267,13 +278,10 @@ type SalesCoverRow = {
   shortages?: Array<{ name?: string | null }>;
 };
 
-function isoDateDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+function defaultSalesCoverRange(): DateObject[] {
+  const to = todayJalaliDateObject();
+  const from = todayJalaliDateObject().subtract(7, "days");
+  return [from, to];
 }
 
 type WasteTarget =
@@ -424,8 +432,8 @@ export default function ProductionCostingPage() {
   const [wasteKindFilter, setWasteKindFilter] = useState<"all" | InventoryWasteKind>("all");
   const [wasteFromDate, setWasteFromDate] = useState("");
   const [wasteToDate, setWasteToDate] = useState("");
-  const [salesCoverFrom, setSalesCoverFrom] = useState(() => isoDateDaysAgo(7));
-  const [salesCoverTo, setSalesCoverTo] = useState(() => isoDateDaysAgo(0));
+  const [salesCoverRange, setSalesCoverRange] = useState<DateObject[]>(() => defaultSalesCoverRange());
+  const [salesCoverSearch, setSalesCoverSearch] = useState("");
   const [salesCoverRows, setSalesCoverRows] = useState<SalesCoverRow[]>([]);
   const [salesCoverLoading, setSalesCoverLoading] = useState(false);
   const [salesCoverQty, setSalesCoverQty] = useState<Record<number, string>>({});
@@ -553,16 +561,22 @@ export default function ProductionCostingPage() {
   const loadSalesCover = useCallback(async () => {
     const token = tokenCode();
     if (!token) return;
-    if (!salesCoverFrom || !salesCoverTo) {
+    if (!Array.isArray(salesCoverRange) || salesCoverRange.length < 2) {
+      toast.info("بازه تاریخ را مشخص کنید");
+      return;
+    }
+    const from = gregorianApiDateFromDateObject(salesCoverRange[0]);
+    const to = gregorianApiDateFromDateObject(salesCoverRange[1]);
+    if (!from || !to) {
       toast.info("بازه تاریخ را مشخص کنید");
       return;
     }
     setSalesCoverLoading(true);
     try {
       const params = new URLSearchParams();
-      params.set("from", salesCoverFrom);
-      params.set("to", salesCoverTo);
-      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      params.set("from", from);
+      params.set("to", to);
+      if (salesCoverSearch.trim()) params.set("search", salesCoverSearch.trim());
       const res = await FetchWithJwtClient(
         "GET",
         `/api/produced-goods/sales-cover?${params.toString()}`,
@@ -583,7 +597,7 @@ export default function ProductionCostingPage() {
     } finally {
       setSalesCoverLoading(false);
     }
-  }, [salesCoverFrom, salesCoverTo, searchQuery]);
+  }, [salesCoverRange, salesCoverSearch]);
 
   const produceSalesCoverRow = async (row: SalesCoverRow) => {
     const raw = salesCoverQty[row.produced_good_id] ?? String(row.suggested_qty || 0);
@@ -818,11 +832,9 @@ export default function ProductionCostingPage() {
       ? "جستجوی ماده اولیه"
       : tab === "goods"
         ? "جستجوی کالای تولیدی"
-        : tab === "post_sale"
-          ? "جستجوی کالای فروش‌رفته"
-          : tab === "waste"
-            ? "جستجوی ضایعات (نام یا توضیح)"
-            : "جستجوی کالا";
+        : tab === "waste"
+          ? "جستجوی ضایعات (نام یا توضیح)"
+          : "جستجوی کالا";
 
   useEffect(() => {
     if (!produceGood) {
@@ -1686,20 +1698,22 @@ export default function ProductionCostingPage() {
         ) : null}
       </Tabs>
 
-      <TextField
-        fullWidth
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        placeholder={searchPlaceholder}
-        sx={{ ...fieldSx, mb: 1.25 }}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon sx={{ color: "var(--admin-text-muted)" }} />
-            </InputAdornment>
-          ),
-        }}
-      />
+      {tab !== "post_sale" ? (
+        <TextField
+          fullWidth
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={searchPlaceholder}
+          sx={{ ...fieldSx, mb: 1.25 }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon sx={{ color: "var(--admin-text-muted)" }} />
+              </InputAdornment>
+            ),
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -2209,35 +2223,52 @@ export default function ProductionCostingPage() {
         </Box>
       ) : tab === "post_sale" ? (
         <Box sx={{ display: "grid", gap: 1.25 }}>
-          <Typography sx={{ fontSize: 12.5, color: "var(--admin-text-muted)" }}>
-            فروش کالای تولیدی در بازه را ببینید و تولید ثبت کنید تا مواد از انبار کم شود. صندوق می‌تواند بدون موجودی بفروشد؛
-            اینجا پوشش می‌دهید. مقدار پیشنهادی = فروش بازه (بدون سقف).
-          </Typography>
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr auto" },
+              gridTemplateColumns: {
+                xs: "1fr",
+                sm: "minmax(180px, 1.1fr) minmax(160px, 1fr) auto",
+              },
               gap: 1,
               alignItems: "center",
             }}
           >
+            <Box sx={chequeDatePickerBoxSx}>
+              <DatePicker
+                range
+                value={salesCoverRange}
+                onChange={(dates: DateObject | DateObject[] | null) => {
+                  if (Array.isArray(dates)) setSalesCoverRange(dates);
+                  else if (!dates) setSalesCoverRange([]);
+                }}
+                calendar={persian}
+                locale={persian_fa}
+                calendarPosition="bottom-center"
+                zIndex={CHEQUE_DATE_PICKER_Z}
+                portal
+                placeholder="از تاریخ — تا تاریخ"
+                className="rmdp-mobile"
+                containerStyle={{ width: "100%" }}
+                style={{ width: "100%", height: 36, borderRadius: 8 }}
+              />
+            </Box>
             <TextField
               size="small"
-              type="date"
-              label="از تاریخ"
-              value={salesCoverFrom}
-              onChange={(e) => setSalesCoverFrom(e.target.value)}
-              InputLabelProps={{ shrink: true }}
+              value={salesCoverSearch}
+              onChange={(e) => setSalesCoverSearch(e.target.value)}
+              placeholder="جستجوی کالا"
               sx={fieldSx}
-            />
-            <TextField
-              size="small"
-              type="date"
-              label="تا تاریخ"
-              value={salesCoverTo}
-              onChange={(e) => setSalesCoverTo(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={fieldSx}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ color: "var(--admin-text-muted)" }} />
+                  </InputAdornment>
+                ),
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void loadSalesCover();
+              }}
             />
             <Button
               size="small"

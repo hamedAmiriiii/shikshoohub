@@ -11,6 +11,8 @@ import PaletteIcon from '@mui/icons-material/Palette';
 import FactoryIcon from '@mui/icons-material/Factory';
 import PaymentIcon from '@mui/icons-material/Payment';
 import DeleteIcon from '@mui/icons-material/Delete';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import { FetchWithJwtClient } from "../fetchWithJwtClient";
 import CustomizedInputBase from "../CustomizedInputBase";
@@ -29,10 +31,11 @@ const DesktopActionsCell: React.FC<{
   onManufacturer?: (item: any) => void;
   onPayInstallment?: (item: any) => void;
   onDelete?: (item: any) => void;
+  onDeactivate?: (item: any) => void;
   onQuickAddImage?: (item: any, files: FileList) => void | Promise<void>;
   hidePrint?: boolean;
   compact?: boolean;
-}> = ({ item, CartComponent, onCheck, refetch, onEdit, onSizeColor, onManufacturer, onPayInstallment, onDelete, onQuickAddImage, hidePrint, compact }) => {
+}> = ({ item, CartComponent, onCheck, refetch, onEdit, onSizeColor, onManufacturer, onPayInstallment, onDelete, onDeactivate, onQuickAddImage, hidePrint, compact }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -178,6 +181,24 @@ const DesktopActionsCell: React.FC<{
           </IconButton>
         </Tooltip>
       )}
+      {onDeactivate && !isProducedGoodItem(item) && (
+        <Tooltip title={item?.is_active === false ? "فعال کردن" : "غیرفعال کردن"} arrow placement="top">
+          <IconButton
+            size="small"
+            onClick={() => onDeactivate(item)}
+            sx={{
+              backgroundColor: item?.is_active === false ? "var(--admin-online, #2e7d32)" : "#6d4c41",
+              color: "#fff",
+              "&:hover": {
+                backgroundColor: item?.is_active === false ? "var(--admin-primary-blue, #1b5e20)" : "#5d4037",
+              },
+              ...actionBtnSx,
+            }}
+          >
+            {item?.is_active === false ? <CheckCircleOutlineIcon /> : <BlockIcon />}
+          </IconButton>
+        </Tooltip>
+      )}
       {onDelete && (
         <Tooltip title="حذف" arrow placement="top">
           <IconButton
@@ -256,6 +277,7 @@ interface Props {
   enablePagination?: boolean; // برای فعال کردن pagination بدون desktopColumns
   customActions?: ReactNode; // برای نمایش دکمه‌های اضافی کنار جستجو
   onEditItem?: (item: any) => void; // برای ویرایش آیتم در حالت دسکتاپ
+  onDeactivateItem?: (item: any) => void;
   onSizeColorItem?: (item: any) => void; // برای افزودن سایز و رنگ در حالت دسکتاپ
   onManufacturerItem?: (item: any) => void; // برای تنظیم تولیدکننده در حالت دسکتاپ
   onPayInstallmentItem?: (item: any) => void; // برای پرداخت قسط در حالت دسکتاپ
@@ -390,6 +412,7 @@ const List: React.FC<Props> = ({
   onManufacturerItem,
   onPayInstallmentItem,
   onDeleteItem,
+  onDeactivateItem,
   onQuickAddImageItem,
   renderRowActions,
   onRowClick,
@@ -397,7 +420,15 @@ const List: React.FC<Props> = ({
 }) => {
   const compactActionWidth =
     actionsColumnWidth ||
-    (compactDesktop ? (onQuickAddImageItem ? "176px" : "148px") : "280px");
+    (compactDesktop
+      ? onQuickAddImageItem
+        ? onDeactivateItem
+          ? "202px"
+          : "176px"
+        : onDeactivateItem
+          ? "174px"
+          : "148px"
+      : "280px");
   const compactCellPad = compactDesktop ? "3px 6px" : "16px 24px";
   const compactFont = compactDesktop ? "11px" : "16px";
 
@@ -844,6 +875,7 @@ const List: React.FC<Props> = ({
                               sx={{ 
                                 backgroundColor: "var(--admin-surface)",
                                 cursor: onRowClick ? "pointer" : "default",
+                                opacity: item?.is_active === false ? 0.55 : 1,
                                 '&:nth-of-type(even)': {
                                   backgroundColor: "var(--admin-surface-alt)",
                                 },
@@ -891,6 +923,7 @@ const List: React.FC<Props> = ({
                                       onManufacturer={onManufacturerItem}
                                       onPayInstallment={onPayInstallmentItem}
                                       onDelete={onDeleteItem}
+                                      onDeactivate={onDeactivateItem}
                                       onQuickAddImage={onQuickAddImageItem}
                                       hidePrint={hidePrintAction}
                                       compact={compactDesktop}
@@ -935,6 +968,7 @@ const List: React.FC<Props> = ({
                           rowNumber={rowNumberFor(desktopPage, index)}
                           refreshGrid={() => refetch()}
                           onEdit={onEditItem}
+                          onDeactivate={onDeactivateItem}
                         />
                       </Grid>
                     ))}
@@ -974,6 +1008,7 @@ const List: React.FC<Props> = ({
                               rowNumber={rowNumberFor(pageIndex + 1, index)}
                               refreshGrid={() => refetch()}
                               onEdit={onEditItem}
+                              onDeactivate={onDeactivateItem}
                             />
                             {isLastItem && hasNextPage && (
                               <Box ref={ref} sx={{ width: "100%", height: "20px" }} />
