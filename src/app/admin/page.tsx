@@ -1516,8 +1516,12 @@ export default function ShoppingPage() {
 
   const addProductToCart = useCallback((item: any, quantityOverride?: number, priceOverride?: number) => {
     const bonus = editStockBonus[catalogItemKey(item)] || 0;
-    const available = Number(item.quantity) + bonus;
-    if (!Number.isFinite(available) || available <= 0) {
+    // کالای تولیدی: فروش بدون موجودی مجاز است (پوشش بعداً با تولید پس از فروش)
+    const unlimitedProduced = isProducedGoodItem(item);
+    const available = unlimitedProduced
+      ? Number.POSITIVE_INFINITY
+      : Number(item.quantity) + bonus;
+    if (!unlimitedProduced && (!Number.isFinite(available) || available <= 0)) {
       toast.warning("این کالا ناموجود است و به سبد اضافه نمی‌شود");
       return;
     }
@@ -1528,7 +1532,9 @@ export default function ShoppingPage() {
         ? getDefaultCartQuantity(item)
         : 1;
       const addQty = quantityOverride != null
-        ? Math.min(quantityOverride, Math.max(0, available - (Number(existing?.quantity) || 0)))
+        ? (unlimitedProduced
+            ? quantityOverride
+            : Math.min(quantityOverride, Math.max(0, available - (Number(existing?.quantity) || 0))))
         : defaultQty;
       if (addQty <= 0) return prevCart;
 
@@ -1580,14 +1586,21 @@ export default function ShoppingPage() {
 
   const getAddableQuantity = useCallback((item: any) => {
     const key = catalogItemKey(item);
-    const available = Number(item.quantity) + (editStockBonus[key] || 0);
+    const unlimitedProduced = isProducedGoodItem(item);
+    const available = unlimitedProduced
+      ? Number.POSITIVE_INFINITY
+      : Number(item.quantity) + (editStockBonus[key] || 0);
     const inCart = cart
       .filter((cartItem: any) => catalogItemKey(cartItem) === key)
       .reduce((sum: number, cartItem: any) => sum + (Number(cartItem.quantity) || 0), 0);
     const unitItem = kgSalesEnabled ? item : { unit_type: "piece" };
     return {
       inCart,
-      max: Number.isFinite(available) ? normalizeQuantityValue(Math.max(0, available - inCart), unitItem) : 0,
+      max: unlimitedProduced
+        ? 999999
+        : Number.isFinite(available)
+          ? normalizeQuantityValue(Math.max(0, available - inCart), unitItem)
+          : 0,
     };
   }, [cart, editStockBonus, kgSalesEnabled]);
 

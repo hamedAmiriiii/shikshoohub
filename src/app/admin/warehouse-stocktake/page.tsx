@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
   Checkbox,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   FormGroup,
   Paper,
@@ -25,6 +29,9 @@ import { tableCellClasses } from "@mui/material/TableCell";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import PrintIcon from "@mui/icons-material/Print";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
+import SaveIcon from "@mui/icons-material/Save";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import tokenCode from "@/app/coponent/tokenCode";
@@ -39,6 +46,11 @@ import {
   type RawMaterial,
 } from "@/app/lib/productionCosting";
 import { readShopFeatures, SHOP_FEATURES_CHANGED_EVENT } from "@/app/lib/shopFeatures";
+import {
+  downloadStocktakeExcel,
+  parseStocktakeExcel,
+  type StocktakeApplyItem,
+} from "@/app/lib/warehouseStocktakeExcel";
 
 type WarehouseKey = "raw" | "produced_final" | "produced_semi" | "consumable";
 
@@ -94,6 +106,20 @@ function escapeHtml(value: unknown): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function parseActualQty(value: string): number | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  const normalized = raw
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/,/g, "")
+    .replace(/٫/g, ".")
+    .replace(/[^\d.-]/g, "");
+  if (!normalized || normalized === "-" || normalized === ".") return null;
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
 }
 
 function printStocktake(input: {
@@ -203,6 +229,14 @@ export default function WarehouseStocktakePage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewItems, setPreviewItems] = useState<StocktakeApplyItem[]>([]);
+  const [previewNote, setPreviewNote] = useState("انبارگردانی از اکسل");
+  const [actualByKey, setActualByKey] = useState<Record<string, string>>({});
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [producedGoods, setProducedGoods] = useState<ProducedGood[]>([]);
   const [consumables, setConsumables] = useState<ConsumableRow[]>([]);
@@ -278,6 +312,7 @@ export default function WarehouseStocktakePage() {
         setConsumables([]);
       }
 
+      setActualByKey({});
       setLoaded(true);
     } finally {
       setLoading(false);
@@ -408,6 +443,193 @@ export default function WarehouseStocktakePage() {
     }
   };
 
+  const handleDownloadExcel = async () => {
+    if (rows.length === 0) {
+      toast.info("موردی برای خروجی اکسل نیست");
+      return;
+    }
+    setExporting(true);
+    try {
+      await downloadStocktakeExcel({
+        hideStock,
+        rows: rows.map((row) => ({
+          warehouse: row.warehouse,
+          id: row.id,
+          name: row.name,
+          warehouseLabel: WAREHOUSE_LABEL[row.warehouse],
+          unitLabel: row.unitLabel,
+          qty: row.qty,
+        })),
+      });
+      toast.success("فایل اکسل دانلود شد");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "خطا در ساخت اکسل");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handlePickExcel = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleExcelSelected = async (event: { target: HTMLInputElement }) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const items = await parseStocktakeExcel(file);
+      const enriched = items.map((item) => {
+        const live = rows.find((row) => row.warehouse === item.warehouse && row.id === item.id);
+        const systemQty = live?.qty ?? item.systemQty;
+        return {
+          ...item,
+          name: item.name || live?.name,
+          systemQty,
+          delta: systemQty != null ? item.actual_qty - systemQty : item.delta,
+        };
+      });
+      setPreviewNote("انبارگردانی از اکسل");
+      setPreviewItems(enriched);
+      setPreviewOpen(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "خطا در خواندن اکسل");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const listDraftItems = useMemo(() => {
+    const items: StocktakeApplyItem[] = [];
+    for (const row of rows) {
+      const raw = actualByKey[row.key];
+      if (raw == null || String(raw).trim() === "") continue;
+      const actual = parseActualQty(String(raw));
+      if (actual == null || actual < 0) continue;
+      items.push({
+        warehouse: row.warehouse,
+        id: row.id,
+        actual_qty: actual,
+        name: row.name,
+        systemQty: row.qty,
+        delta: actual - row.qty,
+      });
+    }
+    return items;
+  }, [actualByKey, rows]);
+
+  const listChangedCount = useMemo(
+    () => listDraftItems.filter((item) => Math.abs(item.delta ?? 0) >= 0.001).length,
+    [listDraftItems],
+  );
+
+  const previewSummary = useMemo(() => {
+    let increases = 0;
+    let decreases = 0;
+    let unchanged = 0;
+    for (const item of previewItems) {
+      const delta = item.delta ?? 0;
+      if (Math.abs(delta) < 0.001) unchanged += 1;
+      else if (delta > 0) increases += 1;
+      else decreases += 1;
+    }
+    return { increases, decreases, unchanged, total: previewItems.length };
+  }, [previewItems]);
+
+  const openListPreview = () => {
+    if (listDraftItems.length === 0) {
+      toast.info("حداقل برای یک ردیف موجودی واقعی وارد کنید");
+      return;
+    }
+    const invalid = rows.find((row) => {
+      const raw = actualByKey[row.key];
+      if (raw == null || String(raw).trim() === "") return false;
+      const actual = parseActualQty(String(raw));
+      return actual == null || actual < 0;
+    });
+    if (invalid) {
+      toast.error(`مقدار نامعتبر برای «${invalid.name}»`);
+      return;
+    }
+    if (listChangedCount === 0) {
+      toast.info("موجودی واقعی با سیستم یکی است؛ تغییری لازم نیست");
+      return;
+    }
+    setPreviewNote("انبارگردانی از لیست");
+    setPreviewItems(listDraftItems);
+    setPreviewOpen(true);
+  };
+
+  const handleApplyStocktake = async () => {
+    const token = tokenCode();
+    if (!token) {
+      toast.error("لطفاً وارد شوید");
+      return;
+    }
+    const payloadRows = previewItems
+      .filter((item) => item.delta == null || Math.abs(item.delta) >= 0.001)
+      .map((item) => ({
+        warehouse: item.warehouse,
+        id: item.id,
+        actual_qty: item.actual_qty,
+      }));
+
+    if (payloadRows.length === 0) {
+      toast.info("اختلافی برای اعمال نیست");
+      setPreviewOpen(false);
+      return;
+    }
+
+    setApplying(true);
+    try {
+      const res = await FetchWithJwtClient(
+        "POST",
+        "/api/warehouse-stocktake/apply",
+        token,
+        {},
+        {
+          body: JSON.stringify({
+            note: previewNote,
+            rows: payloadRows,
+          }),
+        },
+      );
+      if (res && typeof res === "object" && (res as { hasError?: boolean }).hasError) {
+        toast.error(getApiErrorMessage(res, "خطا در اعمال انبارگردانی"));
+        return;
+      }
+
+      const data = res as {
+        message?: string;
+        applied?: number;
+        error_count?: number;
+        errors?: Array<{ message?: string; line?: number }>;
+      };
+      const errorCount = Number(data.error_count || 0);
+      if (errorCount > 0) {
+        const first = data.errors?.[0]?.message;
+        toast.error(
+          first
+            ? `${data.message || "بخشی از ردیف‌ها خطا داشت"} — ${first}`
+            : data.message || "بخشی از ردیف‌ها خطا داشت",
+        );
+      } else {
+        toast.success(
+          data.message ||
+            `انبارگردانی اعمال شد (${new Intl.NumberFormat("fa-IR").format(Number(data.applied || 0))} ردیف)`,
+        );
+      }
+      setPreviewOpen(false);
+      setPreviewItems([]);
+      setActualByKey({});
+      await load();
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const warehouseOptions: Array<{ key: WarehouseKey; disabled?: boolean }> = [
     { key: "raw", disabled: !producedEnabled },
     { key: "produced_final", disabled: !producedEnabled },
@@ -445,16 +667,23 @@ export default function WarehouseStocktakePage() {
               انبارداری
             </Typography>
           </Box>
-          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12.5, mt: 0.5, maxWidth: 620 }}>
-            گزارش موجودی انبارها برای شمارش فیزیکی. ستون «موجودی واقعی» در چاپ خالی است تا بعد از پرینت پر شود.
+          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12.5, mt: 0.5, maxWidth: 720 }}>
+            موجودی واقعی را همین‌جا در جدول پر کن و اعمال کن، یا از اکسل استفاده کن. فقط موجودی انبار عوض می‌شود.
           </Typography>
         </Box>
 
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+            hidden
+            onChange={(e) => void handleExcelSelected(e)}
+          />
           <Button
             variant="outlined"
             startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <RefreshIcon />}
-            disabled={loading}
+            disabled={loading || applying}
             onClick={() => void load()}
             sx={{
               color: "var(--admin-text)",
@@ -465,17 +694,59 @@ export default function WarehouseStocktakePage() {
             بروزرسانی
           </Button>
           <Button
-            variant="contained"
+            variant="outlined"
+            startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
+            disabled={exporting || loading || rows.length === 0}
+            onClick={() => void handleDownloadExcel()}
+            sx={{
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontWeight: 700,
+            }}
+          >
+            دانلود اکسل
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={importing ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />}
+            disabled={importing || applying || loading}
+            onClick={handlePickExcel}
+            sx={{
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontWeight: 700,
+            }}
+          >
+            آپلود اکسل
+          </Button>
+          <Button
+            variant="outlined"
             startIcon={printing ? <CircularProgress size={16} color="inherit" /> : <PrintIcon />}
             disabled={printing || loading || rows.length === 0}
             onClick={handlePrint}
+            sx={{
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontWeight: 700,
+            }}
+          >
+            چاپ گزارش
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={applying ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
+            disabled={applying || loading || listChangedCount === 0}
+            onClick={openListPreview}
             sx={{
               background: "var(--admin-accent)",
               "&:hover": { background: "var(--admin-accent-hover)" },
               fontWeight: 700,
             }}
           >
-            چاپ گزارش
+            اعمال موجودی واقعی
+            {listChangedCount > 0
+              ? ` (${new Intl.NumberFormat("fa-IR").format(listChangedCount)})`
+              : ""}
           </Button>
         </Box>
       </Box>
@@ -572,6 +843,12 @@ export default function WarehouseStocktakePage() {
           label={`جمع ردیف‌ها: ${new Intl.NumberFormat("fa-IR").format(rows.length)}`}
           sx={{ fontWeight: 700, background: "var(--admin-surface)", border: "1px solid var(--admin-border)" }}
         />
+        {listChangedCount > 0 ? (
+          <Chip
+            label={`آماده اعمال: ${new Intl.NumberFormat("fa-IR").format(listChangedCount)}`}
+            sx={{ fontWeight: 700, background: "rgba(46, 125, 50, 0.12)", color: "#2e7d32" }}
+          />
+        ) : null}
         {hideStock ? (
           <Chip
             label="موجودی سیستم مخفی است"
@@ -621,38 +898,155 @@ export default function WarehouseStocktakePage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row, index) => (
-                <StyledTableRow key={row.key}>
-                  <StyledTableCell align="center">
-                    {new Intl.NumberFormat("fa-IR").format(index + 1)}
-                  </StyledTableCell>
-                  <StyledTableCell align="center">{row.id}</StyledTableCell>
-                  <StyledTableCell align="center">
-                    <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{row.name}</Typography>
-                  </StyledTableCell>
-                  <StyledTableCell align="center">{WAREHOUSE_LABEL[row.warehouse]}</StyledTableCell>
-                  <StyledTableCell align="center">{row.unitLabel}</StyledTableCell>
-                  {!hideStock ? (
+              {rows.map((row, index) => {
+                const actualRaw = actualByKey[row.key] ?? "";
+                const actualNum = parseActualQty(actualRaw);
+                const hasActual = actualRaw.trim() !== "";
+                const delta =
+                  hasActual && actualNum != null ? actualNum - row.qty : null;
+                const changed = delta != null && Math.abs(delta) >= 0.001;
+                return (
+                  <StyledTableRow key={row.key}>
                     <StyledTableCell align="center">
-                      {formatKg(row.qty)} {row.unitLabel}
+                      {new Intl.NumberFormat("fa-IR").format(index + 1)}
                     </StyledTableCell>
-                  ) : null}
-                  <StyledTableCell
-                    align="center"
-                    sx={{
-                      minWidth: 96,
-                      borderBottom: "1px dashed var(--admin-border)",
-                      background: "rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    {" "}
-                  </StyledTableCell>
-                </StyledTableRow>
-              ))}
+                    <StyledTableCell align="center">{row.id}</StyledTableCell>
+                    <StyledTableCell align="center">
+                      <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{row.name}</Typography>
+                    </StyledTableCell>
+                    <StyledTableCell align="center">{WAREHOUSE_LABEL[row.warehouse]}</StyledTableCell>
+                    <StyledTableCell align="center">{row.unitLabel}</StyledTableCell>
+                    {!hideStock ? (
+                      <StyledTableCell align="center">
+                        {formatKg(row.qty)} {row.unitLabel}
+                      </StyledTableCell>
+                    ) : null}
+                    <StyledTableCell
+                      align="center"
+                      sx={{
+                        minWidth: 130,
+                        background: changed
+                          ? delta! > 0
+                            ? "rgba(46, 125, 50, 0.08)"
+                            : "rgba(198, 40, 40, 0.08)"
+                          : "rgba(0,0,0,0.02)",
+                      }}
+                    >
+                      <TextField
+                        size="small"
+                        value={actualRaw}
+                        onChange={(e) =>
+                          setActualByKey((prev) => ({
+                            ...prev,
+                            [row.key]: e.target.value,
+                          }))
+                        }
+                        placeholder="—"
+                        inputProps={{
+                          inputMode: "decimal",
+                          style: { textAlign: "center", fontSize: 13, padding: "6px 8px" },
+                        }}
+                        sx={{
+                          width: 110,
+                          "& .MuiOutlinedInput-root": {
+                            background: "var(--admin-surface)",
+                            color: "var(--admin-text)",
+                            "& fieldset": { borderColor: "var(--admin-border)" },
+                          },
+                        }}
+                      />
+                      {changed ? (
+                        <Typography
+                          sx={{
+                            fontSize: 11,
+                            mt: 0.4,
+                            fontWeight: 700,
+                            color: delta! > 0 ? "#2e7d32" : "#c62828",
+                          }}
+                        >
+                          {delta! > 0 ? "+" : ""}
+                          {formatKg(delta!)}
+                        </Typography>
+                      ) : null}
+                    </StyledTableCell>
+                  </StyledTableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>
       )}
+
+      <Dialog
+        open={previewOpen}
+        onClose={() => (!applying ? setPreviewOpen(false) : undefined)}
+        fullWidth
+        maxWidth="md"
+        dir="rtl"
+      >
+        <DialogTitle sx={{ fontWeight: 800 }}>پیش‌نمایش انبارگردانی</DialogTitle>
+        <DialogContent dividers>
+          <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 1.5 }}>
+            {`جمع ${new Intl.NumberFormat("fa-IR").format(previewSummary.total)} ردیف — افزایش ${new Intl.NumberFormat("fa-IR").format(previewSummary.increases)}، کاهش ${new Intl.NumberFormat("fa-IR").format(previewSummary.decreases)}، بدون تغییر ${new Intl.NumberFormat("fa-IR").format(previewSummary.unchanged)}`}
+          </Typography>
+          <Typography sx={{ fontSize: 12.5, color: "text.secondary", mb: 1.5 }}>
+            فقط موجودی انبار هم‌تراز می‌شود؛ سند حسابداری، ضایعات یا هزینه ثبت نمی‌شود.
+          </Typography>
+          <TableContainer sx={{ maxHeight: 420 }}>
+            <Table size="small" stickyHeader>
+              <TableHead>
+                <TableRow>
+                  <TableCell align="center">شناسه</TableCell>
+                  <TableCell align="center">نام</TableCell>
+                  <TableCell align="center">انبار</TableCell>
+                  <TableCell align="center">سیستم</TableCell>
+                  <TableCell align="center">واقعی</TableCell>
+                  <TableCell align="center">اختلاف</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {previewItems.map((item) => {
+                  const delta = item.delta ?? 0;
+                  const deltaColor =
+                    Math.abs(delta) < 0.001 ? "inherit" : delta > 0 ? "#2e7d32" : "#c62828";
+                  return (
+                    <TableRow key={`${item.warehouse}-${item.id}`}>
+                      <TableCell align="center">{item.id}</TableCell>
+                      <TableCell align="center">{item.name || "—"}</TableCell>
+                      <TableCell align="center">{WAREHOUSE_LABEL[item.warehouse]}</TableCell>
+                      <TableCell align="center">
+                        {item.systemQty != null ? formatKg(item.systemQty) : "—"}
+                      </TableCell>
+                      <TableCell align="center">{formatKg(item.actual_qty)}</TableCell>
+                      <TableCell align="center" sx={{ color: deltaColor, fontWeight: 700 }}>
+                        {formatKg(delta)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
+        <DialogActions sx={{ px: 2, py: 1.5, gap: 1 }}>
+          <Button disabled={applying} onClick={() => setPreviewOpen(false)}>
+            انصراف
+          </Button>
+          <Button
+            variant="contained"
+            disabled={applying || previewSummary.increases + previewSummary.decreases === 0}
+            onClick={() => void handleApplyStocktake()}
+            startIcon={applying ? <CircularProgress size={16} color="inherit" /> : undefined}
+            sx={{
+              background: "var(--admin-accent)",
+              "&:hover": { background: "var(--admin-accent-hover)" },
+              fontWeight: 700,
+            }}
+          >
+            اعمال موجودی واقعی
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

@@ -57,6 +57,7 @@ import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import UndoIcon from "@mui/icons-material/Undo";
+import EventNoteIcon from "@mui/icons-material/EventNote";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import tokenCode from "@/app/coponent/tokenCode";
@@ -252,7 +253,28 @@ const actionBtnSx = {
   p: 0.4,
 } as const;
 
-type TabKey = "stock" | "materials" | "goods" | "waste";
+type TabKey = "stock" | "materials" | "goods" | "post_sale" | "waste";
+
+type SalesCoverRow = {
+  produced_good_id: number;
+  name: string;
+  unit_type?: string | null;
+  sold_qty: number;
+  suggested_qty: number;
+  uncovered_qty: number;
+  stock_kg: number;
+  stock_sufficient?: boolean;
+  shortages?: Array<{ name?: string | null }>;
+};
+
+function isoDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 type WasteTarget =
   | { kind: "raw_material"; item: RawMaterial }
@@ -402,6 +424,12 @@ export default function ProductionCostingPage() {
   const [wasteKindFilter, setWasteKindFilter] = useState<"all" | InventoryWasteKind>("all");
   const [wasteFromDate, setWasteFromDate] = useState("");
   const [wasteToDate, setWasteToDate] = useState("");
+  const [salesCoverFrom, setSalesCoverFrom] = useState(() => isoDateDaysAgo(7));
+  const [salesCoverTo, setSalesCoverTo] = useState(() => isoDateDaysAgo(0));
+  const [salesCoverRows, setSalesCoverRows] = useState<SalesCoverRow[]>([]);
+  const [salesCoverLoading, setSalesCoverLoading] = useState(false);
+  const [salesCoverQty, setSalesCoverQty] = useState<Record<number, string>>({});
+  const [salesCoverProducingId, setSalesCoverProducingId] = useState<number | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<
     | { kind: "material"; item: RawMaterial }
@@ -522,6 +550,84 @@ export default function ProductionCostingPage() {
     }
   }, []);
 
+  const loadSalesCover = useCallback(async () => {
+    const token = tokenCode();
+    if (!token) return;
+    if (!salesCoverFrom || !salesCoverTo) {
+      toast.info("بازه تاریخ را مشخص کنید");
+      return;
+    }
+    setSalesCoverLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set("from", salesCoverFrom);
+      params.set("to", salesCoverTo);
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      const res = await FetchWithJwtClient(
+        "GET",
+        `/api/produced-goods/sales-cover?${params.toString()}`,
+        token,
+      );
+      if (res?.hasError) {
+        toast.error(getApiErrorMessage(res, "خطا در دریافت فروش تولیدی"));
+        setSalesCoverRows([]);
+        return;
+      }
+      const list = extractList<SalesCoverRow>(res);
+      setSalesCoverRows(list);
+      const nextQty: Record<number, string> = {};
+      for (const row of list) {
+        nextQty[row.produced_good_id] = String(row.suggested_qty ?? row.sold_qty ?? 0);
+      }
+      setSalesCoverQty(nextQty);
+    } finally {
+      setSalesCoverLoading(false);
+    }
+  }, [salesCoverFrom, salesCoverTo, searchQuery]);
+
+  const produceSalesCoverRow = async (row: SalesCoverRow) => {
+    const raw = salesCoverQty[row.produced_good_id] ?? String(row.suggested_qty || 0);
+    const kg = parseAmount(raw);
+    if (kg <= 0) {
+      toast.error("مقدار تولید را وارد کنید");
+      return;
+    }
+    if (isPieceMaterial({ unit_type: row.unit_type }) && !Number.isInteger(kg)) {
+      toast.error("تعداد تولید باید عدد صحیح باشد");
+      return;
+    }
+    const token = tokenCode();
+    if (!token) return;
+    setSalesCoverProducingId(row.produced_good_id);
+    try {
+      const res = await FetchWithJwtClient(
+        "POST",
+        `/api/produced-goods/${row.produced_good_id}/produce`,
+        token,
+        {},
+        {
+          body: JSON.stringify({
+            quantity_kg: kg,
+            note: "تولید پس از فروش",
+          }),
+        },
+      );
+      if (res?.hasError) {
+        toast.error(getApiErrorMessage(res, "تولید ثبت نشد"));
+        return;
+      }
+      const covered = Number((res as { covered_uncovered_sales_kg?: number })?.covered_uncovered_sales_kg || 0);
+      toast.success(
+        covered > 0
+          ? `تولید ثبت شد و ${formatKg(covered)} از فروش‌های بدون پوشش تخصیص یافت`
+          : "تولید ثبت شد",
+      );
+      await Promise.all([loadSalesCover(), loadAll()]);
+    } finally {
+      setSalesCoverProducingId(null);
+    }
+  };
+
   const loadWastes = useCallback(async () => {
     const token = tokenCode();
     if (!token) return;
@@ -556,6 +662,10 @@ export default function ProductionCostingPage() {
   }, [tab, loadWastes]);
 
   useEffect(() => {
+    if (tab === "post_sale") void loadSalesCover();
+  }, [tab, loadSalesCover]);
+
+  useEffect(() => {
     const token = tokenCode();
     if (!token) return;
     let cancelled = false;
@@ -570,7 +680,9 @@ export default function ProductionCostingPage() {
 
   useEffect(() => {
     if (tab === "materials" && !canMaterials && canGoods) setTab("stock");
-    if ((tab === "stock" || tab === "goods") && !canGoods && canMaterials) setTab("materials");
+    if ((tab === "stock" || tab === "goods" || tab === "post_sale") && !canGoods && canMaterials) {
+      setTab("materials");
+    }
     if (tab === "waste" && !canMaterials && !canGoods) setTab(canGoods ? "stock" : "materials");
   }, [tab, canMaterials, canGoods]);
 
@@ -706,9 +818,11 @@ export default function ProductionCostingPage() {
       ? "جستجوی ماده اولیه"
       : tab === "goods"
         ? "جستجوی کالای تولیدی"
-        : tab === "waste"
-          ? "جستجوی ضایعات (نام یا توضیح)"
-          : "جستجوی کالا";
+        : tab === "post_sale"
+          ? "جستجوی کالای فروش‌رفته"
+          : tab === "waste"
+            ? "جستجوی ضایعات (نام یا توضیح)"
+            : "جستجوی کالا";
 
   useEffect(() => {
     if (!produceGood) {
@@ -1527,7 +1641,7 @@ export default function ProductionCostingPage() {
             فاکتور جمعی
           </Button>
         ) : null}
-        {tab !== "stock" && tab !== "waste" && (
+        {tab !== "stock" && tab !== "waste" && tab !== "post_sale" && (
           <Button
             size="small"
             variant="contained"
@@ -1564,6 +1678,9 @@ export default function ProductionCostingPage() {
         {canGoods ? <Tab value="stock" icon={<WarehouseIcon />} iconPosition="start" label="موجودی" /> : null}
         {canMaterials ? <Tab value="materials" icon={<Inventory2Icon />} iconPosition="start" label="انبار مواد اولیه" /> : null}
         {canGoods ? <Tab value="goods" icon={<KitchenIcon />} iconPosition="start" label="کالای تولیدی" /> : null}
+        {canGoods ? (
+          <Tab value="post_sale" icon={<EventNoteIcon />} iconPosition="start" label="تولید پس از فروش" />
+        ) : null}
         {canMaterials || canGoods ? (
           <Tab value="waste" icon={<AssessmentIcon />} iconPosition="start" label="ضایعات" />
         ) : null}
@@ -2085,6 +2202,141 @@ export default function ProductionCostingPage() {
                       </StyledTableCell>
                     </StyledTableRow>
                   ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Box>
+      ) : tab === "post_sale" ? (
+        <Box sx={{ display: "grid", gap: 1.25 }}>
+          <Typography sx={{ fontSize: 12.5, color: "var(--admin-text-muted)" }}>
+            فروش کالای تولیدی در بازه را ببینید و تولید ثبت کنید تا مواد از انبار کم شود. صندوق می‌تواند بدون موجودی بفروشد؛
+            اینجا پوشش می‌دهید. مقدار پیشنهادی = فروش بازه (بدون سقف).
+          </Typography>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr auto" },
+              gap: 1,
+              alignItems: "center",
+            }}
+          >
+            <TextField
+              size="small"
+              type="date"
+              label="از تاریخ"
+              value={salesCoverFrom}
+              onChange={(e) => setSalesCoverFrom(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              sx={fieldSx}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="تا تاریخ"
+              value={salesCoverTo}
+              onChange={(e) => setSalesCoverTo(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              sx={fieldSx}
+            />
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => void loadSalesCover()}
+              disabled={salesCoverLoading}
+              sx={{ ...adminButtonStartIconSx, borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
+            >
+              اعمال فیلتر
+            </Button>
+          </Box>
+
+          {salesCoverLoading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress size={28} />
+            </Box>
+          ) : salesCoverRows.length === 0 ? (
+            <EmptyHint
+              title="فروشی در این بازه نیست"
+              text="بازه یا جستجو را عوض کنید. فقط کالاهای تولیدی فروش‌رفته اینجا می‌آیند."
+            />
+          ) : (
+            <TableContainer component={Paper} sx={tableWrapSx}>
+              <Table size="small" aria-label="تولید پس از فروش">
+                <TableHead>
+                  <TableRow>
+                    <StyledTableCell align="center">نام</StyledTableCell>
+                    <StyledTableCell align="center">فروش بازه</StyledTableCell>
+                    <StyledTableCell align="center">موجودی فعلی</StyledTableCell>
+                    <StyledTableCell align="center">بدون پوشش</StyledTableCell>
+                    <StyledTableCell align="center">مقدار تولید</StyledTableCell>
+                    <StyledTableCell align="center">عملیات</StyledTableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {salesCoverRows.map((row) => {
+                    const unit = materialUnitLabel({ unit_type: row.unit_type });
+                    const producing = salesCoverProducingId === row.produced_good_id;
+                    return (
+                      <StyledTableRow key={row.produced_good_id}>
+                        <StyledTableCell align="center">
+                          <Typography sx={{ fontWeight: 700 }}>{row.name}</Typography>
+                          {row.stock_sufficient === false ? (
+                            <Typography sx={{ fontSize: 11, color: "#ef5350", mt: 0.25 }}>
+                              کمبود مواد برای تولید
+                            </Typography>
+                          ) : null}
+                        </StyledTableCell>
+                        <StyledTableCell align="center">
+                          {formatKg(row.sold_qty)} {unit}
+                        </StyledTableCell>
+                        <StyledTableCell align="center">
+                          {formatKg(row.stock_kg)} {unit}
+                        </StyledTableCell>
+                        <StyledTableCell
+                          align="center"
+                          sx={{
+                            color: row.uncovered_qty > 0 ? "#ef6c00" : "var(--admin-text)",
+                            fontWeight: row.uncovered_qty > 0 ? 700 : 400,
+                          }}
+                        >
+                          {formatKg(row.uncovered_qty)} {unit}
+                        </StyledTableCell>
+                        <StyledTableCell align="center" sx={{ minWidth: 120 }}>
+                          <TextField
+                            size="small"
+                            value={salesCoverQty[row.produced_good_id] ?? ""}
+                            onChange={(e) =>
+                              setSalesCoverQty((prev) => ({
+                                ...prev,
+                                [row.produced_good_id]: e.target.value,
+                              }))
+                            }
+                            sx={{ ...fieldSx, maxWidth: 110 }}
+                            inputProps={{ inputMode: "decimal" }}
+                          />
+                        </StyledTableCell>
+                        <StyledTableCell align="center">
+                          <Button
+                            size="small"
+                            variant="contained"
+                            disabled={producing || salesCoverProducingId != null}
+                            onClick={() => void produceSalesCoverRow(row)}
+                            startIcon={
+                              producing ? <CircularProgress size={14} color="inherit" /> : <PrecisionManufacturingIcon />
+                            }
+                            sx={{
+                              ...adminButtonStartIconSx,
+                              background: "var(--admin-accent)",
+                              "&:hover": { background: "var(--admin-accent-hover)" },
+                              fontWeight: 700,
+                            }}
+                          >
+                            ثبت تولید
+                          </Button>
+                        </StyledTableCell>
+                      </StyledTableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </TableContainer>

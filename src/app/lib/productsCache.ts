@@ -1,3 +1,5 @@
+import { isProducedGoodItem } from "@/app/lib/catalogItems";
+
 export { catalogItemKey, isProducedGoodItem } from "@/app/lib/catalogItems";
 
 export const PRODUCTS_CACHE_KEY = "products_cache";
@@ -36,7 +38,11 @@ function parseProductsCache(raw: string | null): CachedProduct[] {
   }
 }
 
-export function isCatalogItemOutOfStock(product: Pick<CachedProduct, "quantity">): boolean {
+export function isCatalogItemOutOfStock(
+  product: Pick<CachedProduct, "quantity" | "item_type" | "produced_good_id">,
+): boolean {
+  // کالای تولیدی: فروش بدون موجودی مجاز است (پوشش با تولید پس از فروش)
+  if (isProducedGoodItem(product)) return false;
   const qty = Number(product.quantity);
   return !Number.isFinite(qty) || qty <= 0;
 }
