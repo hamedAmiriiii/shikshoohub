@@ -275,7 +275,12 @@ type SalesCoverRow = {
   uncovered_qty: number;
   stock_kg: number;
   stock_sufficient?: boolean;
-  shortages?: Array<{ name?: string | null }>;
+  shortages?: Array<{
+    name?: string | null;
+    needed_kg?: number;
+    shortage_kg?: number;
+    unit_type?: string | null;
+  }>;
 };
 
 function defaultSalesCoverRange(): DateObject[] {
@@ -331,11 +336,36 @@ function layerImageSrc(url?: string | null): string | null {
 
 /** نام مواد / نیمه‌ساخته‌های کمبودی برای ستون مواد گرید */
 function shortageNamesLabel(good: ProducedGood): string {
-  const names = (good.shortages || [])
-    .map((row) => String(row.name || "").trim())
+  return formatShortageLines(good.shortages || [], good.unit_type);
+}
+
+function formatShortageLines(
+  shortages: Array<{
+    name?: string | null;
+    needed_kg?: number;
+    shortage_kg?: number;
+    unit_type?: string | null;
+  }> | null | undefined,
+  fallbackUnit?: string | null,
+): string {
+  const lines = (shortages || [])
+    .map((row) => {
+      const name = String(row.name || "").trim();
+      if (!name) return "";
+      const unit = materialUnitLabel({ unit_type: row.unit_type || fallbackUnit });
+      const short = Number(row.shortage_kg) || 0;
+      const need = Number(row.needed_kg) || 0;
+      if (short > 0 && need > 0) {
+        return `${name} (نیاز ${formatKg(need)} / کمبود ${formatKg(short)} ${unit})`;
+      }
+      if (short > 0) {
+        return `${name} (کمبود ${formatKg(short)} ${unit})`;
+      }
+      return name;
+    })
     .filter(Boolean);
-  const unique = Array.from(new Set(names));
-  return unique.length ? unique.join("، ") : "کمبود مواد";
+  const unique = Array.from(new Set(lines));
+  return unique.length ? unique.join(" · ") : "کمبود مواد";
 }
 
 /** عکس نمایشی کالا: کلی، وگرنه اولین لایهٔ ماده */
@@ -608,6 +638,12 @@ export default function ProductionCostingPage() {
     }
     if (isPieceMaterial({ unit_type: row.unit_type }) && !Number.isInteger(kg)) {
       toast.error("تعداد تولید باید عدد صحیح باشد");
+      return;
+    }
+    if (row.stock_sufficient === false) {
+      toast.error(
+        `موجودی مواد کافی نیست — ${formatShortageLines(row.shortages, row.unit_type)}. فروش صندوق همچنان مجاز است؛ اول انبار را شارژ کنید.`,
+      );
       return;
     }
     const token = tokenCode();
@@ -1868,7 +1904,13 @@ export default function ProductionCostingPage() {
                                         <LocalOfferIcon sx={{ fontSize: 18 }} />
                                       </IconButton>
                                     </Tooltip>
-                                    <Tooltip title="ثبت تولید">
+                                    <Tooltip
+                                      title={
+                                        good.stock_sufficient === false
+                                          ? `کمبود مواد — ${shortageNamesLabel(good)} (باز کردن پیش‌نمایش)`
+                                          : "ثبت تولید"
+                                      }
+                                    >
                                       <IconButton
                                         size="small"
                                         onClick={() => {
@@ -1876,7 +1918,10 @@ export default function ProductionCostingPage() {
                                           setProduceKg("1");
                                           setProducePreview(null);
                                         }}
-                                        sx={{ ...actionBtnSx, color: "var(--admin-accent)" }}
+                                        sx={{
+                                          ...actionBtnSx,
+                                          color: good.stock_sufficient === false ? "#ef5350" : "var(--admin-accent)",
+                                        }}
                                       >
                                         <PrecisionManufacturingIcon sx={{ fontSize: 18 }} />
                                       </IconButton>
@@ -2347,9 +2392,17 @@ export default function ProductionCostingPage() {
                         <StyledTableCell align="center">
                           <Typography sx={{ fontWeight: 700 }}>{row.name}</Typography>
                           {row.stock_sufficient === false ? (
-                            <Typography sx={{ fontSize: 11, color: "#ef5350", mt: 0.25 }}>
-                              کمبود مواد برای تولید
-                            </Typography>
+                            <Box sx={{ mt: 0.35, textAlign: "center" }}>
+                              <Typography sx={{ fontSize: 11, color: "#ef5350", fontWeight: 800 }}>
+                                کمبود مواد — تولید مجاز نیست
+                              </Typography>
+                              <Typography sx={{ fontSize: 10.5, color: "#ef5350", mt: 0.15, lineHeight: 1.45 }}>
+                                {formatShortageLines(row.shortages, row.unit_type)}
+                              </Typography>
+                              <Typography sx={{ fontSize: 10, color: "var(--admin-text-muted)", mt: 0.2 }}>
+                                فروش صندوق قطع نمی‌شود؛ اول انبار را شارژ کنید
+                              </Typography>
+                            </Box>
                           ) : null}
                         </StyledTableCell>
                         <StyledTableCell align="center">
@@ -2377,6 +2430,7 @@ export default function ProductionCostingPage() {
                                 [row.produced_good_id]: e.target.value,
                               }))
                             }
+                            disabled={row.stock_sufficient === false}
                             sx={{ ...fieldSx, maxWidth: 110 }}
                             inputProps={{ inputMode: "decimal" }}
                           />
@@ -2385,19 +2439,29 @@ export default function ProductionCostingPage() {
                           <Button
                             size="small"
                             variant="contained"
-                            disabled={producing || salesCoverProducingId != null}
+                            disabled={
+                              producing ||
+                              salesCoverProducingId != null ||
+                              row.stock_sufficient === false
+                            }
                             onClick={() => void produceSalesCoverRow(row)}
                             startIcon={
                               producing ? <CircularProgress size={14} color="inherit" /> : <PrecisionManufacturingIcon />
                             }
                             sx={{
                               ...adminButtonStartIconSx,
-                              background: "var(--admin-accent)",
-                              "&:hover": { background: "var(--admin-accent-hover)" },
+                              background:
+                                row.stock_sufficient === false ? "var(--admin-text-muted)" : "var(--admin-accent)",
+                              "&:hover": {
+                                background:
+                                  row.stock_sufficient === false
+                                    ? "var(--admin-text-muted)"
+                                    : "var(--admin-accent-hover)",
+                              },
                               fontWeight: 700,
                             }}
                           >
-                            ثبت تولید
+                            {row.stock_sufficient === false ? "کمبود مواد" : "ثبت تولید"}
                           </Button>
                         </StyledTableCell>
                       </StyledTableRow>
@@ -2500,7 +2564,13 @@ export default function ProductionCostingPage() {
                               </StyledTableCell>
                               <StyledTableCell align="center">
                                 <Box sx={{ display: "flex", gap: 0.25, justifyContent: "center" }}>
-                                  <Tooltip title="ثبت تولید">
+                                  <Tooltip
+                                    title={
+                                      good.stock_sufficient === false
+                                        ? `کمبود مواد — ${shortageNamesLabel(good)} (باز کردن پیش‌نمایش)`
+                                        : "ثبت تولید"
+                                    }
+                                  >
                                     <IconButton
                                       size="small"
                                       onClick={() => {
@@ -2508,7 +2578,10 @@ export default function ProductionCostingPage() {
                                         setProduceKg("1");
                                         setProducePreview(null);
                                       }}
-                                      sx={{ ...actionBtnSx, color: "var(--admin-accent)" }}
+                                      sx={{
+                                        ...actionBtnSx,
+                                        color: good.stock_sufficient === false ? "#ef5350" : "var(--admin-accent)",
+                                      }}
                                     >
                                       <PrecisionManufacturingIcon sx={{ fontSize: 18 }} />
                                     </IconButton>
@@ -3740,9 +3813,14 @@ export default function ProductionCostingPage() {
             disabled={saving || producePreview?.stock_sufficient === false}
             onClick={() => void saveProduction()}
             variant="contained"
-            sx={{ backgroundColor: "var(--admin-accent)" }}
+            sx={{
+              backgroundColor:
+                producePreview?.stock_sufficient === false
+                  ? "var(--admin-text-muted)"
+                  : "var(--admin-accent)",
+            }}
           >
-            ثبت تولید
+            {producePreview?.stock_sufficient === false ? "کمبود مواد — ثبت نمی‌شود" : "ثبت تولید"}
           </Button>
         </DialogActions>
       </Dialog>

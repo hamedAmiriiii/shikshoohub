@@ -126,7 +126,9 @@ export type IngredientCost = {
 export type MaterialShortage = {
   raw_material_id?: number | null;
   ingredient_produced_good_id?: number | null;
+  consumable_material_id?: number | null;
   name?: string | null;
+  unit_type?: RawMaterialUnit | string | null;
   needed_kg: number;
   shortage_kg: number;
 };
