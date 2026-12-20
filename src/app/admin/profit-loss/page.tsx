@@ -611,7 +611,7 @@ export default function ProfitLossPage() {
                   label="مانده پرداخت‌نشده"
                   amount={data.totals.invoice_unpaid ?? 0}
                   color={(data.totals.invoice_unpaid ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
-                  hint="فاکتور ثبت‌شده منهای پرداخت‌ها (نقد، ظهرنویسی، پیش‌پرداخت)"
+                  hint="نسیهٔ باز واقعی فاکتور (تسویه‌نشده)؛ تبدیل به سرمایه و پرداخت غیرنقد اینجا نیستند"
                   strong
                 />
               </DetailBlock>
