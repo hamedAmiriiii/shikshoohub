@@ -511,6 +511,7 @@ export default function CardUser(props: any) {
     <Box 
       data-product-id={productId}
       sx={{
+        position: "relative",
         backgroundColor: "var(--admin-surface)",
         borderRadius: "10px",
         border: "1px solid var(--admin-border)",
@@ -518,10 +519,26 @@ export default function CardUser(props: any) {
         padding: 1,
         opacity: isInactive ? 0.55 : 1,
         transition: 'all 0.3s ease',
+        overflow: "hidden",
         '&.highlight-card': {
           border: '2px solid var(--admin-accent)',
           boxShadow: '0 0 20px rgba(120, 181, 104, 0.5)',
-        }
+        },
+        ...(isProduced
+          ? {
+              "&::before": {
+                content: '""',
+                position: "absolute",
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 3,
+                bgcolor: "#0d9488",
+                zIndex: 2,
+                pointerEvents: "none",
+              },
+            }
+          : null),
       }}
     >
       <Grid container spacing={0.5}>

@@ -273,10 +273,27 @@ export default function SaleProductListPanel({
               </IconButton>
             }
             sx={{
+              position: "relative",
               alignItems: "flex-start",
               py: 1,
               opacity: outOfStock ? 0.62 : 1,
               filter: outOfStock ? "grayscale(0.7)" : "none",
+              overflow: "hidden",
+              ...(isProducedGoodItem(product)
+                ? {
+                    pl: 0.75,
+                    "&::before": {
+                      content: '""',
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 3,
+                      bgcolor: "#0d9488",
+                      pointerEvents: "none",
+                    },
+                  }
+                : null),
             }}
           >
             <ListItemText

@@ -24,7 +24,7 @@ import {
   isCatalogItemOutOfStock,
   type CachedProduct,
 } from "@/app/lib/productsCache";
-import { catalogItemKey } from "@/app/lib/catalogItems";
+import { catalogItemKey, isProducedGoodItem } from "@/app/lib/catalogItems";
 import { useProductQuickActions } from "@/app/admin/ProductQuickActions";
 import CategoryStockNotifyDialog from "@/app/admin/CategoryStockNotifyDialog";
 import {
@@ -298,6 +298,7 @@ export default function AdminMenuModeView({
             const { salePrice, originalPrice, hasDiscount } = getCachedProductDiscount(product);
             const inCart = (cartQtyById.get(catalogItemKey(product)) || 0) > 0;
             const outOfStock = isCatalogItemOutOfStock(product);
+            const isProduced = isProducedGoodItem(product);
 
             return (
               <Grid item xs={4} sm={3} md={2} lg={2} key={catalogItemKey(product)}>
@@ -322,6 +323,21 @@ export default function AdminMenuModeView({
                     filter: outOfStock ? "grayscale(0.85)" : "none",
                     transition: "background-color 120ms ease, border-color 120ms ease",
                     "&:hover": { borderColor: outOfStock ? "var(--admin-border)" : "var(--admin-accent)" },
+                    ...(isProduced
+                      ? {
+                          "&::before": {
+                            content: '""',
+                            position: "absolute",
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: 3,
+                            bgcolor: "#0d9488",
+                            zIndex: 2,
+                            pointerEvents: "none",
+                          },
+                        }
+                      : null),
                   }}
                 >
                   {showProductStock && !outOfStock ? (

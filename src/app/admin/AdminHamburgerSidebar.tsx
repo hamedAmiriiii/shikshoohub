@@ -86,8 +86,6 @@ type NavLeaf = {
   icon: ReactNode;
   permission?: ShopPermissionKey | ShopPermissionKey[];
   ownerOnly?: boolean;
-  /** نوار رنگی باریک گوشهٔ چپ آیتم منو */
-  accentBar?: string;
 };
 
 type NavGroup = {
@@ -517,7 +515,6 @@ export default function AdminHamburgerSidebar({
           href: "/admin/production",
           icon: <KitchenIcon />,
           permission: ["produced_goods", "raw_materials"],
-          accentBar: "#0d9488",
         });
       }
       return items;
@@ -942,25 +939,7 @@ export default function AdminHamburgerSidebar({
     <ListItemButton
       key={leaf.id}
       onClick={() => onNavigate(leaf.href)}
-      sx={{
-        ...(nested ? childItemSx(active) : itemSx(active)),
-        ...("accentBar" in leaf && leaf.accentBar
-          ? {
-              position: "relative",
-              overflow: "hidden",
-              "&::before": {
-                content: '""',
-                position: "absolute",
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 3,
-                bgcolor: active ? "rgba(255,255,255,0.92)" : leaf.accentBar,
-                borderRadius: "8px 0 0 8px",
-              },
-            }
-          : null),
-      }}
+      sx={nested ? childItemSx(active) : itemSx(active)}
     >
       <Box className="nav-label-cluster">
         <ListItemText primary={leaf.label} />
