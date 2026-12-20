@@ -201,6 +201,48 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
         });
     };
 
+    /** به‌روز کردن فوری is_active در کش لیست (بدون منتظر رفرش) */
+    const patchProductActiveInListCache = (productId: number, isActive: boolean) => {
+        const matchId = (item: any) =>
+            Number(item?.id) === Number(productId) && !isProducedGoodItem(item);
+
+        queryClient.setQueriesData(
+            {
+                predicate: (query) => {
+                    const key = query.queryKey;
+                    if (key[0] !== "datas-infinite" && key[0] !== "datas-desktop") return false;
+                    const url = key[2];
+                    return typeof url === "string" && url.includes("/api/product");
+                },
+            },
+            (oldData: any) => {
+                if (!oldData) return oldData;
+                if (Array.isArray(oldData.pages)) {
+                    return {
+                        ...oldData,
+                        pages: oldData.pages.map((page: any) => ({
+                            ...page,
+                            data: Array.isArray(page?.data)
+                                ? page.data.map((item: any) =>
+                                      matchId(item) ? { ...item, is_active: isActive } : item,
+                                  )
+                                : page?.data,
+                        })),
+                    };
+                }
+                if (Array.isArray(oldData.data)) {
+                    return {
+                        ...oldData,
+                        data: oldData.data.map((item: any) =>
+                            matchId(item) ? { ...item, is_active: isActive } : item,
+                        ),
+                    };
+                }
+                return oldData;
+            },
+        );
+    };
+
     const handleProductSortChange = (value: string) => {
         setProductSort(value);
         router.push("/admin/product");
@@ -253,6 +295,7 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
                 return;
             }
             toast.success(nextActive ? "کالا فعال شد" : "کالا غیرفعال شد");
+            patchProductActiveInListCache(Number(id), nextActive);
             invalidateProductListQueries();
             try {
                 const cached = localStorage.getItem(PRODUCTS_CACHE_KEY);
