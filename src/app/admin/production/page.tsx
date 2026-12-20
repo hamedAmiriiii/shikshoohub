@@ -1474,9 +1474,40 @@ export default function ProductionCostingPage() {
         toast.error(getApiErrorMessage(res, "ذخیره قیمت فروش ناموفق بود"));
         return;
       }
+      const updated = asProducedGood(res);
+      const saleId = saleGood.id;
+      setGoods((prev) =>
+        prev.map((g) => {
+          if (g.id !== saleId) return g;
+          if (updated) {
+            return {
+              ...g,
+              ...updated,
+              // موجودی و کمبودهای همین صفحه را نگه دار؛ فقط قیمت/سود عوض شود
+              stock_kg: g.stock_kg,
+              stock_sufficient: g.stock_sufficient,
+              shortages: g.shortages,
+              ingredient_costs: updated.ingredient_costs ?? g.ingredient_costs,
+            };
+          }
+          const nextSale =
+            salePriceMode === "percent"
+              ? parseAmount(salePrice)
+              : parseAmount(salePrice);
+          const cost = Number(g.cost_per_kg) || 0;
+          const sale = Number(nextSale) || 0;
+          return {
+            ...g,
+            sale_price: sale,
+            markup_percent: salePriceMode === "percent" ? parseAmount(salePercent) : null,
+            round_sale_price: roundSalePrice,
+            profit_per_kg: sale - cost,
+            profit_percent: cost > 0 ? ((sale - cost) / cost) * 100 : g.profit_percent,
+          };
+        }),
+      );
       toast.success(salePriceMode === "percent" ? "درصد سود ذخیره شد" : "قیمت فروش به‌روز شد");
       setSaleGood(null);
-      await loadAll();
     } finally {
       setSaving(false);
     }
