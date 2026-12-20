@@ -28,6 +28,7 @@ import FilterListIcon from "@mui/icons-material/FilterList";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
 import { adminButtonStartIconSx, adminFieldSx, adminPageSx } from "@/app/admin/theme/adminTheme";
 
 interface MonthlyReport {
@@ -102,6 +103,94 @@ const formatJalali = (value?: string | null) => {
 };
 
 const isYearScope = (scope: string) => /^\d{4}$/.test(scope);
+
+type MonthlyColumnKey = keyof MonthlyReport | "label" | "payments_out";
+
+type MonthlyColumn = {
+  key: MonthlyColumnKey;
+  label: string;
+  color?: (row: MonthlyReport) => string;
+};
+
+function paymentsOut(row: MonthlyReport): number {
+  return Number(row.invoice_cash_out ?? 0) + Number(row.expense_cash_out ?? 0);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function printMonthlyReport(input: {
+  periodLabel: string;
+  rows: MonthlyReport[];
+  columns: MonthlyColumn[];
+}) {
+  const head = input.columns.map((col) => `<th>${escapeHtml(col.label)}</th>`).join("");
+  const body = input.rows
+    .map((row) => {
+      const cells = input.columns
+        .map((col) => {
+          const raw =
+            col.key === "label"
+              ? `${row.month_name} ${formatYear(row.year)}`
+              : col.key === "payments_out"
+                ? formatNumber(paymentsOut(row))
+                : formatNumber(Number(row[col.key] ?? 0));
+          return `<td>${escapeHtml(raw)}</td>`;
+        })
+        .join("");
+      return `<tr>${cells}</tr>`;
+    })
+    .join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>گزارش ماهانه سود و ضرر</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    body { font-family: Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
+    h1 { font-size: 15px; margin: 0 0 4px; }
+    .meta { font-size: 11px; color: #555; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
+    th, td { border: 1px solid #bbb; padding: 4px 3px; text-align: center; word-wrap: break-word; }
+    th { background: #f0f2f5; font-weight: 700; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <h1>گزارش ماهانه سود و ضرر</h1>
+  <div class="meta">بازه: ${escapeHtml(input.periodLabel)} · مبالغ به تومان · چاپ A4 افقی</div>
+  <table>
+    <thead><tr>${head}</tr></thead>
+    <tbody>${body || `<tr><td colspan="${input.columns.length}">داده‌ای نیست</td></tr>`}</tbody>
+  </table>
+</body>
+</html>`;
+
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;left:0;top:0;width:0;height:0;border:0;opacity:0;pointer-events:none;z-index:-1";
+  const cleanup = () => window.setTimeout(() => iframe.remove(), 400);
+  iframe.onload = () => {
+    const frameWindow = iframe.contentWindow;
+    if (!frameWindow) {
+      iframe.remove();
+      return;
+    }
+    frameWindow.addEventListener("afterprint", cleanup, { once: true });
+    frameWindow.focus();
+    frameWindow.print();
+  };
+  document.body.appendChild(iframe);
+  iframe.srcdoc = html;
+}
 
 const panelSx = {
   bgcolor: "var(--admin-surface)",
@@ -292,16 +381,20 @@ const monthNames = [
   "اسفند",
 ];
 
-const MONTHLY_COLUMNS: { key: keyof MonthlyReport | "label"; label: string; color?: (row: MonthlyReport) => string }[] = [
+const MONTHLY_COLUMNS: MonthlyColumn[] = [
   { key: "label", label: "ماه" },
   { key: "total_sales", label: "فروش" },
   { key: "total_manual_sales", label: "سند فروش", color: () => "var(--admin-accent)" },
-  { key: "total_purchases", label: "خرید" },
+  { key: "total_purchases", label: "بهای تمام‌شده" },
   { key: "total_manual_purchases", label: "سند خرید", color: () => "var(--admin-warning)" },
-  { key: "total_profit", label: "ناخالص", color: () => "var(--admin-accent)" },
-  { key: "total_expenses", label: "هزینه", color: () => "var(--admin-warning)" },
-  { key: "total_invoices", label: "فاکتور" },
-  { key: "invoice_cash_out", label: "پرداخت" },
+  { key: "total_profit", label: "سود ناخالص", color: () => "var(--admin-accent)" },
+  { key: "total_expenses", label: "هزینه‌ها", color: () => "var(--admin-warning)" },
+  { key: "total_invoices", label: "فاکتورها" },
+  {
+    key: "payments_out",
+    label: "پرداخت هزینه و فاکتور",
+    color: () => "var(--admin-warning)",
+  },
   {
     key: "uncollected_debts",
     label: "نسیه",
@@ -309,7 +402,7 @@ const MONTHLY_COLUMNS: { key: keyof MonthlyReport | "label"; label: string; colo
   },
   {
     key: "net_profit",
-    label: "خالص",
+    label: "سود خالص",
     color: (row) => moneyColor(row.net_profit),
   },
   {
@@ -420,8 +513,9 @@ export default function ProfitLossPage() {
     return "دوره جاری";
   })();
 
-  const monthValue = (row: MonthlyReport, key: (typeof MONTHLY_COLUMNS)[number]["key"]) => {
+  const monthValue = (row: MonthlyReport, key: MonthlyColumnKey) => {
     if (key === "label") return `${row.month_name} ${formatYear(row.year)}`;
+    if (key === "payments_out") return formatNumber(paymentsOut(row));
     return formatNumber(Number(row[key] ?? 0));
   };
 
@@ -505,9 +599,43 @@ export default function ProfitLossPage() {
           ) : null}
 
           <Box sx={{ ...panelSx, mb: 1.25, overflow: "hidden" }}>
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", px: 1.35, pt: 1.1, pb: 0.6 }}>
-              <Typography sx={{ fontSize: 14, fontWeight: 800, color: "var(--admin-text)" }}>گزارش ماهانه</Typography>
-              <Typography sx={{ fontSize: 11, color: "var(--admin-text)", opacity: 0.65 }}>مبالغ به تومان</Typography>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 1,
+                flexWrap: "wrap",
+                px: 1.35,
+                pt: 1.1,
+                pb: 0.6,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 800, color: "var(--admin-text)" }}>گزارش ماهانه</Typography>
+                <Typography sx={{ fontSize: 11, color: "var(--admin-text)", opacity: 0.65 }}>مبالغ به تومان</Typography>
+              </Box>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<PrintOutlinedIcon />}
+                onClick={() =>
+                  printMonthlyReport({
+                    periodLabel,
+                    rows: data.data,
+                    columns: MONTHLY_COLUMNS,
+                  })
+                }
+                sx={{
+                  ...adminButtonStartIconSx,
+                  py: 0.35,
+                  fontSize: 12,
+                  color: "var(--admin-text)",
+                  borderColor: "var(--admin-border)",
+                }}
+              >
+                پرینت A4 افقی
+              </Button>
             </Box>
             <TableContainer sx={{ overflowX: "auto" }}>
               <Table
@@ -515,7 +643,7 @@ export default function ProfitLossPage() {
                 sx={{
                   tableLayout: "fixed",
                   width: "100%",
-                  minWidth: 720,
+                  minWidth: 860,
                   "& .MuiTableCell-root": { boxSizing: "border-box" },
                 }}
               >
@@ -543,7 +671,10 @@ export default function ProfitLossPage() {
                           align="right"
                           sx={{
                             ...cellSx,
-                            fontWeight: col.key === "net_profit" || col.key === "account_balance" ? 700 : 500,
+                            fontWeight:
+                              col.key === "net_profit" || col.key === "account_balance" || col.key === "total_profit"
+                                ? 700
+                                : 500,
                             color: col.color ? col.color(report) : "var(--admin-text)",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
