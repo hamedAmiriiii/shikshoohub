@@ -411,7 +411,9 @@ export default function InvoicesPage() {
       const searchFilter = {
         title: searchQuery,
         description: searchQuery,
-        user_name: searchQuery
+        user_name: searchQuery,
+        number: searchQuery,
+        item_title: searchQuery,
       };
       params.push(`searchFilterModel=${encodeURIComponent(JSON.stringify(searchFilter))}`);
     }
@@ -901,7 +903,7 @@ export default function InvoicesPage() {
           fullWidth
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="جستجو (عنوان، توضیح، کاربر)"
+          placeholder="جستجو (عنوان، توضیح، کاربر، شماره فاکتور، اقلام)"
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
