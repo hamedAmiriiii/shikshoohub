@@ -1242,6 +1242,10 @@ export default function ProductionCostingPage() {
     setCoverRemoved(false);
     setGoodCategoryIds(categoryIdsFromGood(good));
     setGoodDialogOpen(true);
+    // برای قفل واحد: اگر بچ‌ها هنوز لود نشده‌اند، بگیر
+    if (goodProductions[good.id] === undefined) {
+      void loadGoodProductions(good.id);
+    }
   };
 
   const saveGood = async () => {
@@ -1334,8 +1338,8 @@ export default function ProductionCostingPage() {
             };
           }),
         layer_compose: layerCompose,
+        unit_type: goodUnit,
       };
-      if (!editingGood) payload.unit_type = goodUnit;
       if (editingGood && isPercentSaleMode(editingGood)) {
         const markup = storedMarkupPercent(editingGood);
         if (markup != null) payload.markup_percent = markup;
@@ -2638,7 +2642,20 @@ export default function ProductionCostingPage() {
               label="واحد"
               value={goodUnit}
               onChange={(e) => setGoodUnit(parseRawMaterialUnit(e.target.value))}
-              disabled={!!editingGood}
+              disabled={
+                !!editingGood &&
+                Array.isArray(goodProductions[editingGood.id]) &&
+                (goodProductions[editingGood.id]?.length ?? 0) > 0
+              }
+              helperText={
+                editingGood &&
+                Array.isArray(goodProductions[editingGood.id]) &&
+                (goodProductions[editingGood.id]?.length ?? 0) > 0
+                  ? "بعد از ثبت بچ تولید قابل تغییر نیست"
+                  : editingGood
+                    ? "بدون بچ تولید می‌توانید به تعدادی تغییر دهید"
+                    : undefined
+              }
               sx={fieldSx}
             >
               <MenuItem value="kg">کیلویی</MenuItem>
