@@ -58,6 +58,7 @@ import AssessmentIcon from "@mui/icons-material/Assessment";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import UndoIcon from "@mui/icons-material/Undo";
 import EventNoteIcon from "@mui/icons-material/EventNote";
+import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import DatePicker from "react-multi-date-picker";
@@ -120,6 +121,7 @@ import {
   type ProducedGood,
   type ProductionRecord,
   type RawMaterial,
+  type RawMaterialLot,
   type RecipeLine,
   type SalePriceMode,
   type InventoryWaste,
@@ -334,6 +336,97 @@ function layerImageSrc(url?: string | null): string | null {
   return url.startsWith("/storage/") ? `https://api.webinoo-plus.ir${url}` : url;
 }
 
+function escapePrintHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+type ProductionPrintRow = {
+  name: string;
+  stock: string;
+  cost: string;
+  sale: string;
+  profit: string;
+  percent: string;
+};
+
+function printProductionInventory(input: {
+  title: string;
+  subtitle?: string;
+  rows: ProductionPrintRow[];
+}) {
+  const body = input.rows
+    .map(
+      (row, index) => `<tr>
+        <td>${escapePrintHtml(new Intl.NumberFormat("fa-IR").format(index + 1))}</td>
+        <td style="text-align:right">${escapePrintHtml(row.name)}</td>
+        <td>${escapePrintHtml(row.stock)}</td>
+        <td>${escapePrintHtml(row.cost)}</td>
+        <td>${escapePrintHtml(row.sale)}</td>
+        <td>${escapePrintHtml(row.profit)}</td>
+        <td>${escapePrintHtml(row.percent)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapePrintHtml(input.title)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    body { font-family: Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
+    h1 { font-size: 15px; margin: 0 0 4px; }
+    .meta { font-size: 11px; color: #555; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { border: 1px solid #bbb; padding: 5px 6px; text-align: center; }
+    th { background: #f0f2f5; font-weight: 700; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <h1>${escapePrintHtml(input.title)}</h1>
+  <div class="meta">${escapePrintHtml(input.subtitle || "مبالغ به تومان")} · چاپ A4 افقی · ${escapePrintHtml(new Intl.NumberFormat("fa-IR").format(input.rows.length))} ردیف</div>
+  <table>
+    <thead>
+      <tr>
+        <th>ردیف</th>
+        <th>کالا</th>
+        <th>موجودی</th>
+        <th>قیمت تمام‌شده</th>
+        <th>قیمت فروش</th>
+        <th>سود</th>
+        <th>درصد سود</th>
+      </tr>
+    </thead>
+    <tbody>${body || `<tr><td colspan="7">موردی نیست</td></tr>`}</tbody>
+  </table>
+</body>
+</html>`;
+
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;left:0;top:0;width:0;height:0;border:0;opacity:0;pointer-events:none;z-index:-1";
+  const cleanup = () => window.setTimeout(() => iframe.remove(), 400);
+  iframe.onload = () => {
+    const frameWindow = iframe.contentWindow;
+    if (!frameWindow) {
+      iframe.remove();
+      return;
+    }
+    frameWindow.addEventListener("afterprint", cleanup, { once: true });
+    frameWindow.focus();
+    frameWindow.print();
+  };
+  document.body.appendChild(iframe);
+  iframe.srcdoc = html;
+}
+
 /** نام مواد / نیمه‌ساخته‌های کمبودی برای ستون مواد گرید */
 function shortageNamesLabel(good: ProducedGood): string {
   return formatShortageLines(good.shortages || [], good.unit_type);
@@ -423,6 +516,8 @@ export default function ProductionCostingPage() {
   const [invoiceLink, setInvoiceLink] = useState<InvoiceLinkState>(emptyInvoiceLinkState);
 
   const [lotDialogMaterial, setLotDialogMaterial] = useState<RawMaterial | null>(null);
+  const [editLotTarget, setEditLotTarget] = useState<{ material: RawMaterial; lot: RawMaterialLot } | null>(null);
+  const [editLotPrice, setEditLotPrice] = useState("");
 
   const [goodDialogOpen, setGoodDialogOpen] = useState(false);
   const [editingGood, setEditingGood] = useState<ProducedGood | null>(null);
@@ -1027,6 +1122,41 @@ export default function ProductionCostingPage() {
       }
     }
     return true;
+  };
+
+  const saveEditLotPrice = async () => {
+    if (!editLotTarget) return;
+    const price = parseAmount(editLotPrice);
+    if (price < 0) {
+      toast.error(materialPriceLabel(editLotTarget.material) + " نامعتبر است");
+      return;
+    }
+    const token = tokenCode();
+    if (!token) return;
+    setSaving(true);
+    try {
+      const res = await FetchWithJwtClient(
+        "PUT",
+        `/api/raw-materials/${editLotTarget.material.id}/lots/${editLotTarget.lot.id}`,
+        token,
+        {},
+        { body: JSON.stringify({ price_per_kg: price }) },
+      );
+      if (res?.hasError) {
+        toast.error(getApiErrorMessage(res, "ویرایش قیمت لات ناموفق بود"));
+        return;
+      }
+      const updated = asRawMaterial(res);
+      if (updated) {
+        setMaterials((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      } else {
+        await loadAll({ quiet: true });
+      }
+      toast.success("قیمت لات به‌روز شد؛ هزینهٔ تولیدهای مرتبط هم اصلاح شد");
+      setEditLotTarget(null);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const saveLot = async () => {
@@ -1706,6 +1836,91 @@ export default function ProductionCostingPage() {
       <ToastContainer position="top-center" rtl />
 
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1, flexWrap: "wrap", mb: 1.25 }}>
+        {tab === "stock" && canGoods && goodsKindRows.length > 0 ? (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintOutlinedIcon sx={{ fontSize: 16 }} />}
+            onClick={() => {
+              const kindLabel = goodsKindTab === "final" ? "آماده" : "نیمه‌آماده";
+              printProductionInventory({
+                title: `موجودی کالای تولیدی (${kindLabel})`,
+                rows: goodsKindRows.map((good) => {
+                  const cost = Number(good.cost_per_kg) || 0;
+                  const sale = Number(good.sale_price) || 0;
+                  const profit = good.profit_per_kg != null ? Number(good.profit_per_kg) : sale - cost;
+                  const percentMode = isPercentSaleMode(good);
+                  const percent = percentMode
+                    ? storedMarkupPercent(good) ?? profitPercentFromSale(cost, sale)
+                    : good.profit_percent != null
+                      ? Number(good.profit_percent)
+                      : profitPercentFromSale(cost, sale);
+                  return {
+                    name: good.name || "—",
+                    stock: `${formatKg(good.stock_kg || 0)} ${materialUnitLabel(good)}`,
+                    cost: formatToman(cost),
+                    sale: sale > 0 ? formatToman(sale) : "—",
+                    profit: sale > 0 || cost > 0 ? formatToman(profit) : "—",
+                    percent:
+                      percentMode || percent
+                        ? `${new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(percent || 0)}٪`
+                        : "—",
+                  };
+                }),
+              });
+            }}
+            sx={{
+              ...adminButtonStartIconSx,
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontSize: 12,
+              minHeight: 28,
+              py: 0.25,
+            }}
+          >
+            پرینت
+          </Button>
+        ) : null}
+        {tab === "materials" && canMaterials && filteredMaterials.length > 0 ? (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintOutlinedIcon sx={{ fontSize: 16 }} />}
+            onClick={() => {
+              printProductionInventory({
+                title: "انبار مواد اولیه",
+                subtitle: "قیمت تمام‌شده = قیمت لات بعدی · مبالغ به تومان",
+                rows: filteredMaterials.map((material) => {
+                  const cost = Number(material.next_price_per_kg) || 0;
+                  const sale = Number(material.sale_price) || 0;
+                  const profit = sale > 0 && cost > 0 ? sale - cost : 0;
+                  const percent = profitPercentFromSale(cost, sale);
+                  return {
+                    name: material.name || "—",
+                    stock: `${formatKg(material.stock_kg || 0)} ${materialUnitLabel(material)}`,
+                    cost: cost > 0 ? formatToman(cost) : "—",
+                    sale: sale > 0 ? formatToman(sale) : "—",
+                    profit: sale > 0 && cost > 0 ? formatToman(profit) : "—",
+                    percent:
+                      sale > 0 && cost > 0
+                        ? `${new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(percent || 0)}٪`
+                        : "—",
+                  };
+                }),
+              });
+            }}
+            sx={{
+              ...adminButtonStartIconSx,
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontSize: 12,
+              minHeight: 28,
+              py: 0.25,
+            }}
+          >
+            پرینت
+          </Button>
+        ) : null}
         {tab === "materials" && canMaterials && materials.length > 0 ? (
           <Button
             size="small"
@@ -2132,13 +2347,29 @@ export default function ProductionCostingPage() {
                                         })()}
                                       </StyledTableCell>
                                       <StyledTableCell align="center">
-                                        <IconButton
-                                          size="small"
-                                          onClick={() => setDeleteTarget({ kind: "lot", material, lotId: lot.id })}
-                                          sx={{ ...actionBtnSx, color: "#ef5350" }}
-                                        >
-                                          <DeleteOutlineIcon sx={{ fontSize: 18 }} />
-                                        </IconButton>
+                                        <Box sx={{ display: "flex", gap: 0.25, justifyContent: "center" }}>
+                                          <Tooltip title="ویرایش قیمت">
+                                            <IconButton
+                                              size="small"
+                                              onClick={() => {
+                                                setEditLotTarget({ material, lot });
+                                                setEditLotPrice(formatAmountInput(String(Math.round(Number(lot.price_per_kg) || 0))));
+                                              }}
+                                              sx={{ ...actionBtnSx, color: "var(--admin-accent)" }}
+                                            >
+                                              <EditIcon sx={{ fontSize: 18 }} />
+                                            </IconButton>
+                                          </Tooltip>
+                                          <Tooltip title="حذف لات">
+                                            <IconButton
+                                              size="small"
+                                              onClick={() => setDeleteTarget({ kind: "lot", material, lotId: lot.id })}
+                                              sx={{ ...actionBtnSx, color: "#ef5350" }}
+                                            >
+                                              <DeleteOutlineIcon sx={{ fontSize: 18 }} />
+                                            </IconButton>
+                                          </Tooltip>
+                                        </Box>
                                       </StyledTableCell>
                                     </StyledTableRow>
                                   ))}
@@ -2648,6 +2879,48 @@ export default function ProductionCostingPage() {
         onClose={closeMaterialDialog}
         onSaved={handleMaterialSaved}
       />
+
+      <Dialog
+        open={!!editLotTarget}
+        onClose={() => !saving && setEditLotTarget(null)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle sx={{ fontSize: 15, fontWeight: 700, py: 1, direction: "rtl" }}>
+          ویرایش قیمت لات — {editLotTarget?.material.name || ""}
+        </DialogTitle>
+        <DialogContent sx={{ display: "grid", gap: 1.25, pt: "12px !important", direction: "rtl" }}>
+          <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
+            مقدار خرید {formatKg(editLotTarget?.lot.quantity_kg || 0)} · باقیمانده{" "}
+            {formatKg(editLotTarget?.lot.remaining_kg || 0)} {materialUnitLabel(editLotTarget?.material)}
+            {Number(editLotTarget?.lot.remaining_kg) < Number(editLotTarget?.lot.quantity_kg)
+              ? " — بخشی مصرف شده؛ هزینهٔ تولیدهای مرتبط هم به‌روز می‌شود"
+              : ""}
+          </Typography>
+          <TextField
+            size="small"
+            label={materialPriceLabel(editLotTarget?.material)}
+            value={editLotPrice}
+            onChange={(e) => setEditLotPrice(formatAmountInput(e.target.value))}
+            inputMode="numeric"
+            sx={fieldSx}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 1.5, py: 1 }}>
+          <Button size="small" disabled={saving} onClick={() => setEditLotTarget(null)}>
+            انصراف
+          </Button>
+          <Button
+            disabled={saving}
+            onClick={() => void saveEditLotPrice()}
+            variant="contained"
+            size="small"
+            sx={{ backgroundColor: "var(--admin-accent)" }}
+          >
+            ذخیره قیمت
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={!!lotDialogMaterial} onClose={() => setLotDialogMaterial(null)} fullWidth maxWidth="sm">
         <DialogTitle sx={{ fontSize: 15, fontWeight: 700, py: 1, direction: "rtl" }}>
