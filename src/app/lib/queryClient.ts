@@ -6,8 +6,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      // رفرش سراسری با فوکوس تب نه؛ صفحات حساس (مثل لیست فروش) خودشان روی mount می‌گیرند
       refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
+      refetchOnReconnect: true,
       retry: 1,
     },
   },

@@ -2,6 +2,7 @@
 import List from "@/app/coponent/grid/Grid";
 import React, { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import tokenCode from "@/app/coponent/tokenCode";
@@ -69,6 +70,7 @@ const formatDate = (dateString: string | null | undefined) => {
 };
 
 export default function ListPurches() {
+    const queryClient = useQueryClient();
     const [dataFilter, setDataFilter] = useState([]);
     const [dateRange, setDateRange] = useState<any>([]);
     const [filterMode, setFilterMode] = useState<'today' | 'week' | 'month' | 'range' | null>(null);
@@ -85,6 +87,19 @@ export default function ListPurches() {
       window.addEventListener(ADMIN_POS_SETTINGS_CHANGED_EVENT, sync);
       return () => window.removeEventListener(ADMIN_POS_SETTINGS_CHANGED_EVENT, sync);
     }, []);
+
+    // با ورود به صفحهٔ لیست فروش فوراً کش را باطل کن تا API همان لحظه زده شود
+    // (نه بعد از staleTime سی‌ثانیه‌ای؛ و نه بعد از ثبت خرید در صندوق)
+    useEffect(() => {
+      void queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          if (key[0] !== "datas-infinite" && key[0] !== "datas-desktop") return false;
+          const url = key[2];
+          return typeof url === "string" && url.includes("/api/purchased-products");
+        },
+      });
+    }, [queryClient]);
 
     const router = useRouter();
     const returnToRef = useRef<string | null>(null);

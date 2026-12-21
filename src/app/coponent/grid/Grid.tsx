@@ -548,6 +548,10 @@ const List: React.FC<Props> = ({
 
   const searchFilterBoxListStr = useMemo(() => JSON.stringify(searchFilterBoxList), [searchFilterBoxList]);
 
+  // لیست فروش: با هر ورود به صفحه باید تازه شود (کش ۳۰ثانیه‌ای مانع API فوری می‌شد)
+  const forceFreshOnMount =
+    typeof url === "string" && url.includes("/api/purchased-products");
+
   // Mobile: Infinite query
   const {
     data: datas,
@@ -564,6 +568,8 @@ const List: React.FC<Props> = ({
       getdatas({ pageParam }, searchFilterBoxList, url, rows),
     enabled: isMobile && !isDesktop && !enablePagination, // Only enable for mobile if pagination is not enabled
     initialPageParam: 1,
+    staleTime: forceFreshOnMount ? 0 : undefined,
+    refetchOnMount: forceFreshOnMount ? "always" : undefined,
     getNextPageParam: (lastPage, allPages) => {
       // Check if there's a next page using next_page_url or by comparing current_page with last_page
       if (lastPage.next_page_url) {
@@ -588,6 +594,8 @@ const List: React.FC<Props> = ({
     queryKey: ["datas-desktop", queryState, url, desktopPage, searchFilterBoxListStr],
     queryFn: () => getdatasDesktop(desktopPage, searchFilterBoxList, url, rows),
     enabled: isDesktop || enablePagination, // Enable for desktop or if pagination is explicitly enabled
+    staleTime: forceFreshOnMount ? 0 : undefined,
+    refetchOnMount: forceFreshOnMount ? "always" : undefined,
   });
 
   const error = usePagination ? desktopError : infiniteError;
