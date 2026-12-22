@@ -15,21 +15,19 @@ export default function SenfBackBar({ isAdmin }: { isAdmin: boolean }) {
   const fallback = isAdmin ? SENF_APP_HOME : SENF_STAFF_HOME;
 
   return (
-    <div className="senf-backbar">
-      <button
-        type="button"
-        className="senf-back-btn"
-        onClick={() => {
-          if (typeof window !== "undefined" && window.history.length > 1) {
-            router.back();
-            return;
-          }
-          router.push(fallback);
-        }}
-      >
-        <ArrowForwardIcon fontSize="small" />
-        بازگشت
-      </button>
-    </div>
+    <button
+      type="button"
+      className="senf-back-btn"
+      aria-label="بازگشت"
+      onClick={() => {
+        if (typeof window !== "undefined" && window.history.length > 1) {
+          router.back();
+          return;
+        }
+        router.push(fallback);
+      }}
+    >
+      <ArrowForwardIcon fontSize="small" />
+    </button>
   );
 }

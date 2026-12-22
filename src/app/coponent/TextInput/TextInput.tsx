@@ -14,11 +14,12 @@ interface TextInput {
   onBlur?: () => void;
   /** جداکننده هزارگان هنگام تایپ هم نمایش داده شود (فقط برای type="number") */
   liveSeparator?: boolean;
+  width?: string;
 }
 
 const NUMERIC_CHAR = /[\d۰-۹٠-٩.٫]/;
 
-const TextInput: React.FC<TextInput> = ({ name, defaultValue, onChange, label, value, type, onKeyPress, onBlur, liveSeparator }) => {
+const TextInput: React.FC<TextInput> = ({ name, defaultValue, onChange, label, value, type, onKeyPress, onBlur, liveSeparator, width = "90%" }) => {
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingCaretChars = useRef<number | null>(null);
@@ -90,7 +91,7 @@ const TextInput: React.FC<TextInput> = ({ name, defaultValue, onChange, label, v
     <Box sx={{ marginTop: "10px" }}>
       <Typography textAlign="right">{label} :</Typography>
       <Box sx={{ display: "flex" }}>
-        <Box sx={{ width: "90%" }}>
+        <Box sx={{ width }}>
           <StyledTextField
           
             placeholder={defaultValue}

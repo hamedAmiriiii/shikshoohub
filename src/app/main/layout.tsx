@@ -6,9 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import Header from "./header";
 import { createContext, useContext } from "react";
 import SimpleBottomNavigationAtelier from "../SimpleBottomNavigationAtelier";
-import { isSenfGuildRole, SENF_LOGIN } from "@/app/lib/senfAkasi";
+import { isSenfAdminPath, isSenfAdminUser, isSenfGuildRole, SENF_APP_HOME, SENF_LOGIN, SENF_STAFF_HOME } from "@/app/lib/senfAkasi";
 import SenfThemeProvider from "./SenfThemeProvider";
-import SenfBackBar from "./SenfBackBar";
 import "./senf-ui.css";
 
 const MyContext = createContext<{ myProp: any }>({ myProp: {} });
@@ -53,6 +52,9 @@ export default function SenfLayout({
         router.push(SENF_LOGIN);
         return;
       }
+      if (isSenfAdminUser(user)) {
+        setAdmin("true");
+      }
       (user?.roles || []).forEach((e: any) => {
         if (e.name == "ادمین") {
           setAdmin("true");
@@ -69,14 +71,25 @@ export default function SenfLayout({
     }
   }, [publicPage, router]);
 
+  useEffect(() => {
+    if (publicPage || !rolesReady) return;
+    const adminUser = admin === "true";
+    if (!adminUser && isSenfAdminPath(pathname)) {
+      router.replace(SENF_STAFF_HOME);
+      return;
+    }
+    if (adminUser && pathname?.startsWith("/main/karmandan")) {
+      router.replace(SENF_APP_HOME);
+    }
+  }, [admin, pathname, publicPage, rolesReady, router]);
+
   return (
     <SenfThemeProvider>
       <div className="senf-app" dir="rtl">
         <LanguageProvider>
           <MyContext.Provider value={{ myProp: { admin, cameraman, atelier, helishot, akas } }}>
             <div className={publicPage ? "senf-shell senf-shell-public" : "senf-shell"}>
-              {!publicPage && <Header />}
-              {!publicPage && rolesReady && <SenfBackBar isAdmin={admin === "true"} />}
+              {!publicPage && <Header isAdmin={admin === "true"} />}
               {children}
             </div>
             {!publicPage && rolesReady && (admin === "true" ? <SimpleBottomNavigation /> : <SimpleBottomNavigationAtelier />)}

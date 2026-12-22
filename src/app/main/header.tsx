@@ -4,26 +4,41 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMyContext } from "./layout";
-import { SENF_HOME, SENF_LOGIN } from "@/app/lib/senfAkasi";
+import { isSenfSuperAdminUser, SENF_HOME, SENF_LOGIN } from "@/app/lib/senfAkasi";
 import SenfThemeToggle from "./SenfThemeToggle";
+import SenfBackBar from "./SenfBackBar";
 
-export default function Header() {
+function hasUserPhoto(value: unknown): boolean {
+  const src = String(value || "").trim();
+  if (!src) return false;
+  if (src === "/storage" || src === "/storage/" || src.endsWith("/storage") || src.endsWith("/storage/")) {
+    return false;
+  }
+  return true;
+}
+
+export default function Header({ isAdmin }: { isAdmin: boolean }) {
   const router = useRouter();
   const { myProp } = useMyContext();
   const [load, setLoad] = useState(false);
   const [user, setUser] = useState<any>("");
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
     const stored = JSON.parse(localStorage.getItem("user") || "null");
     if (!stored?.id) router.push(SENF_LOGIN);
     setUser(stored);
+    setPhotoFailed(false);
     setLoad(true);
   }, [router]);
 
+  const cityName = user?.city?.name ? ` · ${user.city.name}` : "";
   const roleLabel =
-    myProp.admin == "true"
-      ? "ادمین"
+    isSenfSuperAdminUser(user)
+      ? "سوپرادمین"
+      : myProp.admin == "true"
+      ? `ادمین${cityName}`
       : myProp.atelier == "wait"
         ? "در انتظار بررسی"
         : myProp.atelier == "true"
@@ -40,28 +55,17 @@ export default function Header() {
 
   if (!load) return null;
 
-  const initials = `${user?.name || ""}`.trim().slice(0, 1) || "ک";
+  const initials = `${user?.name || user?.last_name || ""}`.trim().slice(0, 1) || "ک";
+  const photoSrc = hasUserPhoto(user?.personality_image) && !photoFailed
+    ? (String(user.personality_image).startsWith("http")
+      ? String(user.personality_image)
+      : `https://api.webinoo-plus.ir${user.personality_image}`)
+    : "";
 
   return (
     <header className="senf-header">
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <IconButton
-          size="small"
-          aria-label="account of current user"
-          onClick={(event) => setAnchorEl(event.currentTarget)}
-        >
-          {user?.personality_image ? (
-            <Image
-              src={`https://api.webinoo-plus.ir${user.personality_image}`}
-              width={42}
-              height={42}
-              alt=""
-              className="senf-avatar"
-            />
-          ) : (
-            <span className="senf-avatar">{initials}</span>
-          )}
-        </IconButton>
+      <div className="senf-header-identity">
+        <SenfBackBar isAdmin={isAdmin} />
         <div>
           <div className="senf-brand">مدیریت صنف عکاسی</div>
           <div className="senf-user-name">
@@ -72,6 +76,24 @@ export default function Header() {
       </div>
       <div className="senf-header-actions">
         <SenfThemeToggle />
+        <IconButton
+          size="small"
+          aria-label="account of current user"
+          onClick={(event) => setAnchorEl(event.currentTarget)}
+        >
+          {photoSrc ? (
+            <Image
+              src={photoSrc}
+              width={42}
+              height={42}
+              alt=""
+              className="senf-avatar"
+              onError={() => setPhotoFailed(true)}
+            />
+          ) : (
+            <span className="senf-avatar">{initials}</span>
+          )}
+        </IconButton>
         <Menu
           anchorEl={anchorEl}
           open={Boolean(anchorEl)}

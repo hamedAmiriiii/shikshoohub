@@ -5,10 +5,13 @@ import CardUser from "./cardUser";
 import AddIcon from "@mui/icons-material/Add";
 import { useRouter } from "next/navigation";
 import SenfDashCard from "../SenfDashCard";
+import SenfCityFilter from "../SenfCityFilter";
+import { senfCityQuery } from "@/app/lib/senfAkasi";
 
 export default function Page() {
   const router = useRouter();
   const [dataFilter, setDataFilter] = useState([]);
+  const [cityId, setCityId] = useState("");
 
   let searchBoxList: any = [
     { fieldName: "user.username", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
@@ -27,12 +30,13 @@ export default function Page() {
         onClick={() => router.push("/main/bagh/create")}
       />
       <div style={{ width: "100%", direction: "rtl" }}>
+        <SenfCityFilter value={cityId} onChange={setCityId} />
         <List
           disableFilter={true}
           searchBoxList={searchBoxList}
           filterBoxList={dataFilter}
           CartComponent={(props: any) => <CardUser props={props} />}
-          url={"/api/admin/garden"}
+          url={senfCityQuery("/api/admin/garden", cityId)}
           filterComponent={null}
         />
       </div>

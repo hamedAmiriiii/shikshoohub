@@ -11,6 +11,8 @@ import { Box, Button, Typography } from "@mui/material";
 import PhoneNumberInput from "@/app/coponent/PhoneNumberInput/PhoneNumberInput";
 import TextInput from "@/app/coponent/TextInput/TextInput";
 import { useRouter } from "next/navigation";
+import SenfCitySelect from "../../SenfCitySelect";
+import { isSenfSuperAdminUser } from "@/app/lib/senfAkasi";
 import 'react-toastify/dist/ReactToastify.css';
 
 
@@ -19,6 +21,16 @@ export default function Page() {
   const [phon, setPhon] = useState("");
   const [full_name, setfull_name] = useState("");
   const [loading, setloading] = useState(false);
+  const [cityId, setCityId] = useState("");
+  const [superAdmin, setSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSuperAdmin(isSenfSuperAdminUser(JSON.parse(localStorage.getItem("user") || "null")));
+    } catch {
+      setSuperAdmin(false);
+    }
+  }, []);
 
 
   const onChangePhone = (e) => {
@@ -27,13 +39,14 @@ export default function Page() {
 
   const confirm = () => {
     if (loading) return;
-    if (!(phon && full_name)) {
+    if (!(phon && full_name) || (superAdmin && !cityId)) {
       toast.error("تمامی موارد را تکمیل کنید")
       return
     }
 
     setloading(true)
-    let data = { name: full_name, phone: phon }
+    let data: any = { name: full_name, phone: phon }
+    if (cityId) data.city_id = cityId
     let token = tokenCode()
     apiRequestError("Post", {}, data, "/api/admin/garden", true, true, token).then((res) => {
       setloading(false)
@@ -79,6 +92,7 @@ export default function Page() {
                 name="phoneNumber" />
             </Box>
             <TextInput value={full_name} label="نام باغ" onChange={(e) => setfull_name(e)} name="fulname" />
+            <SenfCitySelect value={cityId} onChange={setCityId} />
 
 
 

@@ -1,8 +1,8 @@
 "use client"
 import { Box, Button, Checkbox, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material'
 import React, { useEffect, useState } from 'react'
-import { MuiOtpInput } from 'mui-one-time-password-input';
 import styled from '@emotion/styled';
+import SenfOtpInput from "@/app/main/SenfOtpInput";
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import FileResizer from 'react-image-file-resizer'
@@ -317,7 +317,7 @@ export default function Akasan() {
             </Box>
 
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "80%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "600" }}
                     variant="contained" >
                     دریافت کد دوعاملی
                 </Button>
@@ -341,10 +341,10 @@ export default function Akasan() {
                 </Box>
             </Box>
 
-            <MuiOtpInput className="my-class-name" mt={10} TextFieldsProps={{ className: "my-class-name", size: "medium" }} value={otp} onChange={handleChange} length={5} onComplete={handleComplete} autoFocus />
+            <SenfOtpInput value={otp} onChange={handleChange} onComplete={handleComplete} />
 
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "90%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "600" }}
                     variant="contained" >
                     تایید
                 </Button>
@@ -436,6 +436,7 @@ export default function Akasan() {
                                 onChange={(value) => setState1(value)}
                                 label="استان"
                                 options={listState}
+                                width="100%"
                             />
                         </Box>
                         <Box component="form" noValidate autoComplete="off">
@@ -445,6 +446,7 @@ export default function Akasan() {
                                 onChange={(value) => setCity(value)}
                                 label="شهر"
                                 options={listCity}
+                                width="100%"
                             />
                         </Box>
 
@@ -453,6 +455,7 @@ export default function Akasan() {
   label="نام"
   onChange={(e) => setName(e)}
   name="name"
+  width="100%"
 />
 
 <TextInput
@@ -460,6 +463,7 @@ export default function Akasan() {
   label="نام خانوادگی"
   onChange={(e) => setLastName(e)}
   name="last_name"
+  width="100%"
 />
 
 <TextInput
@@ -467,6 +471,7 @@ export default function Akasan() {
   label="کد ملی"
   onChange={(e) => setNationalCode(e)}
   name="national_code"
+  width="100%"
 /><Box mb={2}>
                             <Typography sx={{ color: "var(--senf-text)" }}>جنسیت:</Typography>
                             <RadioGroup style={{ display: "flex", justifyContent: "space-between" }} name="gender" onChange={(e) => handleChangetext({ name: "gender", value: e.target.value })}>
@@ -497,6 +502,7 @@ export default function Akasan() {
                                 onChange={(value) => setAtelie(value)}
                                 label="نام آتلیه"
                                 options={listAt}
+                                width="100%"
                             />
                         }
 
@@ -505,6 +511,7 @@ export default function Akasan() {
   label="کلمه عبور"
   onChange={(e) => setPassword(e)}
   name="password"
+  width="100%"
 />
 
 <TextInput
@@ -512,12 +519,13 @@ export default function Akasan() {
   label="تکرار کلمه عبور"
   onChange={(e) => setPassword2(e)}
   name="password2"
+  width="100%"
 />
                     </Box>
 
                     <Box mb={2}>
 
-                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "60px", fontWeight: "600" }}
+                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "600" }}
                             variant="contained" >
                             ثبت اطلاعات
                         </Button>

@@ -23,7 +23,7 @@ export default function Page() {
           searchBoxList={searchBoxList}
           filterBoxList={dataFilter}
           CartComponent={(props: any) => <CardUser props={props} />}
-          url={"/api/admin/ceremony"}
+          url={"/api/cameraman/ceremony"}
           filterComponent={<FilterComponent />}
         />
       </div>

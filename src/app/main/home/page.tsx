@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import { isSenfSuperAdminUser } from "@/app/lib/senfAkasi";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import InsertInvitationIcon from "@mui/icons-material/InsertInvitation";
 import SmsIcon from "@mui/icons-material/Sms";
@@ -11,6 +14,15 @@ import SenfDashCard from "../SenfDashCard";
 
 export default function AdminHomePage() {
   const router = useRouter();
+  const [superAdmin, setSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSuperAdmin(isSenfSuperAdminUser(JSON.parse(localStorage.getItem("user") || "null")));
+    } catch {
+      setSuperAdmin(false);
+    }
+  }, []);
 
   return (
     <div>
@@ -53,6 +65,14 @@ export default function AdminHomePage() {
         icon={<AssignmentIcon fontSize="small" />}
         onClick={() => router.push("/main/talar")}
       />
+      {superAdmin && (
+        <SenfDashCard
+          title="ادمین‌های شهری"
+          hint="اعطای دسترسی ادمین برای هر شهر"
+          icon={<AdminPanelSettingsOutlinedIcon fontSize="small" />}
+          onClick={() => router.push("/main/admins")}
+        />
+      )}
     </div>
   );
 }

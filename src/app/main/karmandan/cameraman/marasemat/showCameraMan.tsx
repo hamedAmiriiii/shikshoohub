@@ -40,7 +40,7 @@ const UserTable = ({ id }) => {
     
     useEffect(() => {
        let token =  tokenCode()
-        apiRequestError("Get", {}, {},`/api/admin/ceremony/${id}`, true, true, token).then((res) => {
+        apiRequestError("Get", {}, {},`/api/cameraman/ceremony/${id}`, true, true, token).then((res) => {
             if (res.hasError) {
                 const parsedResponse = JSON.parse(res.errorText);
                 const readableMessage = parsedResponse.message;

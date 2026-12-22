@@ -2,8 +2,8 @@
 import { Box, Button, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material'
 import React, { useEffect, useState } from 'react'
 import PhoneNumberInput from './PhoneNumberInput/PhoneNumberInput'
-import { MuiOtpInput } from 'mui-one-time-password-input';
 import styled from '@emotion/styled';
+import SenfOtpInput from "@/app/main/SenfOtpInput";
 import tokenCode from './tokenCode';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -280,7 +280,7 @@ console.log("gggggggggggggggggggg" , e);
             </Box>
             
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "80%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "600" }}
                     variant="contained" >
                     دریافت کد دوعاملی
                 </Button>
@@ -304,10 +304,10 @@ console.log("gggggggggggggggggggg" , e);
             </Box>
             </Box>
 
-            <MuiOtpInput className="my-class-name" mt={10} TextFieldsProps={{ className: "my-class-name", size: "medium" }} value={otp} onChange={handleChange} length={5} onComplete={handleComplete} autoFocus />
+            <SenfOtpInput value={otp} onChange={handleChange} onComplete={handleComplete} />
 
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "90%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "600" }}
                     variant="contained" >
                     تایید
                 </Button>
@@ -356,6 +356,7 @@ console.log("gggggggggggggggggggg" , e);
                                 onChange={(value) => setState1(value)}
                                 label="استان"
                                 options={listState}
+                                width="100%"
                             />
                         </Box>
                         <Box component="form" noValidate autoComplete="off">
@@ -365,6 +366,7 @@ console.log("gggggggggggggggggggg" , e);
                                 onChange={(value) => setCity(value)}
                                 label="شهر"
                                 options={listCity}
+                                width="100%"
                             />
                         </Box>
 
@@ -375,6 +377,7 @@ console.log("gggggggggggggggggggg" , e);
   label="نام"
   onChange={(e) => setName(e)}
   name="name"
+  width="100%"
 />
 
 <TextInput
@@ -382,6 +385,7 @@ console.log("gggggggggggggggggggg" , e);
   label="نام خانوادگی"
   onChange={(e) => setLastName(e)}
   name="last_name"
+  width="100%"
 />
 
 <TextInput
@@ -389,6 +393,7 @@ console.log("gggggggggggggggggggg" , e);
   label="کد ملی"
   onChange={(e) => setNationalCode(e)}
   name="national_code"
+  width="100%"
 />
                     <Box mb={2}>
 <Box mb={2}>
@@ -403,6 +408,7 @@ console.log("gggggggggggggggggggg" , e);
   label="نام واحد صنفی"
   onChange={(e) => setAtelierName(e)}
   name="atelier_name"
+  width="100%"
 />
 
 <TextInput
@@ -410,6 +416,7 @@ console.log("gggggggggggggggggggg" , e);
   label="کد واحد صنفی"
   onChange={(e) => setAtelierId(e)}
   name="atelier_id"
+  width="100%"
 />
 
 <TextInput
@@ -417,6 +424,7 @@ console.log("gggggggggggggggggggg" , e);
   label="کلمه عبور"
   onChange={(e) => setPassword(e)}
   name="password"
+  width="100%"
 />
 
 <TextInput
@@ -424,12 +432,13 @@ console.log("gggggggggggggggggggg" , e);
   label="تکرار کلمه عبور"
   onChange={(e) => setPassword2(e)}
   name="password2"
+  width="100%"
 />
                     </Box>
 
                         <Box mb={2}>
                       
-                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "60px", fontWeight: "600" }}
+                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "600" }}
                     variant="contained" >
                    ثبت اطلاعات
                 </Button>

@@ -6,7 +6,7 @@ import { apiRequestError } from '../lib/apiRequestError';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/navigation';
-import { isShopOnlyAccount, SENF_APP_HOME, SENF_STAFF_HOME } from '@/app/lib/senfAkasi';
+import { isSenfAdminUser, isShopOnlyAccount, SENF_APP_HOME, SENF_STAFF_HOME } from '@/app/lib/senfAkasi';
 
 export default function LoginPagee() {
     const router = useRouter();
@@ -70,7 +70,7 @@ export default function LoginPagee() {
                           localStorage.setItem('token', res.token);
                         localStorage.setItem('user', JSON.stringify(res.user));
                         
-          let admin = res?.user.roles.some((e) => e.name === "ادمین");
+          let admin = (res?.user.roles || []).some((e) => e.name === "ادمین") || isSenfAdminUser(res?.user);
 
           if (admin) {
             router.push(SENF_APP_HOME);
@@ -95,10 +95,11 @@ export default function LoginPagee() {
                         </Box>
 
                         <Box mb={2} sx={{ width: "100%", marginTop: "16px" }}>
+                            <Typography sx={{ mb: 1, fontSize: 13, color: "var(--senf-muted, #5b6b80)" }}>کلمه عبور</Typography>
                             <TextField
                                 fullWidth
                                 name="password"
-                                label="کلمه عبور"
+                                placeholder="کلمه عبور"
                                 variant="outlined"
                                 type="password"
                                 onChange={handleChangetext}
@@ -109,7 +110,7 @@ export default function LoginPagee() {
                     </Box>
 
                     <Box mt={2}>
-                        <Button onClick={() => send()} sx={{ borderRadius: "14px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "50px", fontWeight: "700" }}
+                        <Button onClick={() => send()} sx={{ borderRadius: "14px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "56px", fontWeight: "700" }}
                             variant="contained" >
                             ورود
                         </Button>

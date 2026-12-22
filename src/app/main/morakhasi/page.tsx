@@ -4,9 +4,12 @@ import React, { useState, Suspense } from "react";
 import CardUser from "./cardUser";
 import { Box, Grid } from "@mui/material";
 import AddIcon from '@mui/icons-material/Add';
+import SenfCityFilter from "../SenfCityFilter";
+import { senfCityQuery } from "@/app/lib/senfAkasi";
 
 export default function Page() {
   const [dataFilter, setDataFilter] = useState([]);
+  const [cityId, setCityId] = useState("");
 
   let searchBoxList: any = [
     { fieldName: "user.username", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
@@ -30,12 +33,13 @@ export default function Page() {
 
 
       <div style={{ width: "100%", direction: "rtl" }} className="flex-col items-center justify-center">
+        <SenfCityFilter value={cityId} onChange={setCityId} />
         <List
           disableFilter={true}
           searchBoxList={searchBoxList}
           filterBoxList={dataFilter}
           CartComponent={(props: any) => <CardUser props={props} />}
-          url={"/api/admin/leave"}
+          url={senfCityQuery("/api/admin/leave", cityId)}
           filterComponent={<FilterComponent />}
           desktopColumns={desktopColumns}
           hidePrintAction={true}

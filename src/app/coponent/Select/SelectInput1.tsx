@@ -10,15 +10,16 @@ interface SelectInputProps {
   onChange: (value: string) => void;
   label: string;
   options: { value: string | number; label: string }[];
+  width?: string;
 }
 
-const SelectInput: React.FC<SelectInputProps> = ({ name, value, onChange, label, options }) => {
+const SelectInput: React.FC<SelectInputProps> = ({ name, value, onChange, label, options, width = "90%" }) => {
   const handleChange = (event: React.ChangeEvent<{ value: unknown }>) => {
     onChange(event.target.value as string);
   };
 
   return (
-    <Box sx={{ marginTop: '10px',width:"90%" }}>
+    <Box sx={{ marginTop: '10px', width }}>
       <Typography textAlign="right">{label} :</Typography>
       <StyledFormControl fullWidth variant="filled" sx={{border:"1px solid var(--senf-line, #d9e2ee)" , borderRadius:"15px", background: "var(--senf-surface, #fff)"}}>
         <Select

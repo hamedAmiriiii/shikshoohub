@@ -198,6 +198,7 @@ body:has(.senf-app) .MuiSelect-select {
   cursor: pointer;
 }
 
+.senf-header-identity,
 .senf-header-actions,
 .senf-auth-top,
 .senf-landing-tools {
@@ -206,23 +207,17 @@ body:has(.senf-app) .MuiSelect-select {
   gap: 8px;
 }
 
-.senf-backbar {
-  display: flex;
-  justify-content: flex-start;
-  margin: 4px 0 8px;
-}
-
 .senf-back-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border-radius: 12px;
   border: 1px solid var(--senf-line);
   background: var(--senf-surface);
   color: var(--senf-text);
-  font-weight: 700;
   cursor: pointer;
 }
 
@@ -455,9 +450,67 @@ body:has(.senf-app) .MuiSelect-select {
 
 .senf-secondary-btn {
   margin-top: 10px;
+  min-height: 56px;
   background: transparent;
   color: var(--senf-text);
   border: 1px solid var(--senf-line);
+}
+
+.senf-type-pick {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 16px;
+}
+
+.senf-type-pick button {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--senf-line);
+  background: var(--senf-surface);
+  color: var(--senf-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senf-auth .MuiOutlinedInput-root {
+  min-height: 56px;
+}
+
+.senf-otp {
+  direction: ltr;
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.senf-otp .MuiOtpInput-Box {
+  direction: ltr;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+}
+
+.senf-otp .MuiOtpInput-TextField {
+  width: 52px;
+}
+
+.senf-otp .MuiOutlinedInput-root {
+  min-height: 56px;
+  border-radius: 14px;
+}
+
+.senf-otp .MuiInputBase-input {
+  direction: ltr;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  padding: 12px 0;
+}
+
+.senf-auth .MuiButton-contained {
+  width: 100% !important;
+  height: 56px !important;
 }
 
 .senf-note {

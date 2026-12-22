@@ -5,6 +5,8 @@ import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 
 import { isSenfSmsText } from "@/app/lib/senfSms";
 import CardUser from "./cardUser";
+import SenfCityFilter from "../SenfCityFilter";
+import { senfCityQuery } from "@/app/lib/senfAkasi";
 
 type SmsLog = {
   id: number;
@@ -17,6 +19,7 @@ export default function Page() {
   const [items, setItems] = useState<SmsLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cityId, setCityId] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -28,7 +31,7 @@ export default function Page() {
         const collected: SmsLog[] = [];
         const first: any = await FetchWithJwtClient(
           "GET",
-          "/api/admin/log-sms?project_type=senf&page=1&per_page=100",
+          senfCityQuery("/api/admin/log-sms?project_type=senf&page=1&per_page=100", cityId),
           null,
           {},
         );
@@ -41,7 +44,7 @@ export default function Page() {
         while (page <= lastPage) {
           const res: any = await FetchWithJwtClient(
             "GET",
-            `/api/admin/log-sms?project_type=senf&page=${page}&per_page=100`,
+            senfCityQuery(`/api/admin/log-sms?project_type=senf&page=${page}&per_page=100`, cityId),
             null,
             {},
           );
@@ -62,11 +65,12 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [cityId]);
 
   return (
     <div style={{ width: "100%", direction: "rtl" }}>
       <h1 className="senf-page-title">پیامک‌های صنف عکاسی</h1>
+      <SenfCityFilter value={cityId} onChange={setCityId} />
       {loading && <p className="senf-page-sub">در حال بارگذاری...</p>}
       {error && <p className="senf-page-sub">{error}</p>}
       {!loading && !error && items.length === 0 && (
