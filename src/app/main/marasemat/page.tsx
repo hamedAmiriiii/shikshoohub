@@ -34,9 +34,10 @@ export default function Page() {
           searchBoxList={searchBoxList}
           filterBoxList={dataFilter}
           CartComponent={(props: any) => <CardUser props={props} />}
-          url={"/api/cameraman/ceremony"}
+          url={"/api/admin/ceremony"}
           filterComponent={<FilterComponent />}
           desktopColumns={desktopColumns}
+          hidePrintAction={true}
         />
       </div>
     </Suspense>

@@ -38,6 +38,7 @@ export default function Page() {
           url={"/api/admin/leave"}
           filterComponent={<FilterComponent />}
           desktopColumns={desktopColumns}
+          hidePrintAction={true}
         />
       </div>
     </Suspense>

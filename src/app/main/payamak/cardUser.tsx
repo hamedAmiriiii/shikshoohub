@@ -26,10 +26,10 @@ export default function CardUser(props: any) {
   
   
   useEffect(() => {
-    const datetime = props.props.data?.created_at;
+    const datetime = String(props.props.data?.created_at || "");
     const [date, time] = datetime.split(" ");
-    setDate(date)
-    setTime(time)
+    setDate(date || "-")
+    setTime(time || "")
 
    
   }, [])

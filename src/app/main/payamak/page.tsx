@@ -1,39 +1,80 @@
 "use client";
-import List from "@/app/coponent/grid/Grid";
-import React, { useState, Suspense } from "react";
+
+import React, { useEffect, useState } from "react";
+import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
+
+import { isSenfSmsText } from "@/app/lib/senfSms";
 import CardUser from "./cardUser";
 
+type SmsLog = {
+  id: number;
+  text?: string;
+  receivers?: string;
+  created_at?: string;
+};
+
 export default function Page() {
-  const [dataFilter, setDataFilter] = useState([]);
+  const [items, setItems] = useState<SmsLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  let searchBoxList: any = [
-    { fieldName: "user.username", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
-    { fieldName: "user.fullName", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
-    { fieldName: "user.fullName", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
-  ];
+  useEffect(() => {
+    let cancelled = false;
 
-  const FilterComponent = () => null;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const collected: SmsLog[] = [];
+        const first: any = await FetchWithJwtClient(
+          "GET",
+          "/api/admin/log-sms?project_type=senf&page=1&per_page=100",
+          null,
+          {},
+        );
+        const firstRows: SmsLog[] = Array.isArray(first?.data) ? first.data : [];
+        const apiAlreadyFiltered = firstRows.length > 0 && firstRows.every((row) => isSenfSmsText(row?.text));
+        collected.push(...firstRows.filter((row) => isSenfSmsText(row?.text)));
 
-  const desktopColumns = [
-    { label: "ارسال به", field: "receivers" },
-    { label: "متن پیام", field: "text", width: "300px" },
-    { label: "تاریخ", field: (item: any) => item?.created_at ? item.created_at.split(" ")[0] : '-' },
-    { label: "زمان", field: (item: any) => item?.created_at ? item.created_at.split(" ")[1] : '-' },
-  ];
+        let page = 2;
+        const lastPage = Math.min(Number(first?.last_page || 1), apiAlreadyFiltered ? Number(first?.last_page || 1) : 20);
+        while (page <= lastPage) {
+          const res: any = await FetchWithJwtClient(
+            "GET",
+            `/api/admin/log-sms?project_type=senf&page=${page}&per_page=100`,
+            null,
+            {},
+          );
+          const rows: SmsLog[] = Array.isArray(res?.data) ? res.data : [];
+          collected.push(...rows.filter((row) => isSenfSmsText(row?.text)));
+          page += 1;
+        }
+
+        if (!cancelled) setItems(collected);
+      } catch {
+        if (!cancelled) setError("خطا در دریافت پیامک‌ها");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
-    <Suspense fallback={<div>در حال بارگذاری...</div>}>
-      <div style={{ width: "100%", direction: "rtl" }} className="flex-col items-center justify-center">
-        <List
-          disableFilter={true}
-          searchBoxList={searchBoxList}
-          filterBoxList={dataFilter}
-          CartComponent={(props: any) => <CardUser props={props} />}
-          url={"/api/admin/log-sms"}
-          filterComponent={<FilterComponent />}
-          desktopColumns={desktopColumns}
-        />
-      </div>
-    </Suspense>
+    <div style={{ width: "100%", direction: "rtl" }}>
+      <h1 className="senf-page-title">پیامک‌های صنف عکاسی</h1>
+      {loading && <p className="senf-page-sub">در حال بارگذاری...</p>}
+      {error && <p className="senf-page-sub">{error}</p>}
+      {!loading && !error && items.length === 0 && (
+        <p className="senf-page-sub">پیامک مرتبط با صنف عکاسی پیدا نشد.</p>
+      )}
+      {items.map((item) => (
+        <CardUser key={item.id} props={{ data: item }} />
+      ))}
+    </div>
   );
 }

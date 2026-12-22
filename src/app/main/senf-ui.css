@@ -206,6 +206,26 @@ body:has(.senf-app) .MuiSelect-select {
   gap: 8px;
 }
 
+.senf-backbar {
+  display: flex;
+  justify-content: flex-start;
+  margin: 4px 0 8px;
+}
+
+.senf-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--senf-line);
+  background: var(--senf-surface);
+  color: var(--senf-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .senf-auth-top {
   justify-content: space-between;
   width: 100%;

@@ -8,6 +8,7 @@ import { createContext, useContext } from "react";
 import SimpleBottomNavigationAtelier from "../SimpleBottomNavigationAtelier";
 import { isSenfGuildRole, SENF_LOGIN } from "@/app/lib/senfAkasi";
 import SenfThemeProvider from "./SenfThemeProvider";
+import SenfBackBar from "./SenfBackBar";
 import "./senf-ui.css";
 
 const MyContext = createContext<{ myProp: any }>({ myProp: {} });
@@ -75,6 +76,7 @@ export default function SenfLayout({
           <MyContext.Provider value={{ myProp: { admin, cameraman, atelier, helishot, akas } }}>
             <div className={publicPage ? "senf-shell senf-shell-public" : "senf-shell"}>
               {!publicPage && <Header />}
+              {!publicPage && rolesReady && <SenfBackBar isAdmin={admin === "true"} />}
               {children}
             </div>
             {!publicPage && rolesReady && (admin === "true" ? <SimpleBottomNavigation /> : <SimpleBottomNavigationAtelier />)}

@@ -20,6 +20,14 @@ import BottomSheetModal from "../BottomSheetModal";
 import { appendProductLabelPrintParams } from "@/app/lib/productLabelPrint";
 import { isProducedGoodItem } from "@/app/lib/catalogItems";
 
+function gridServerErrorMessage(res: any): string {
+  const message = typeof res?.message === "string" ? res.message.trim() : "";
+  if (message) return message;
+  const error = typeof res?.error === "string" ? res.error.trim() : "";
+  if (error) return error;
+  return "خطا در ارتباط با سرور";
+}
+
 // Component to render actions in desktop table
 const DesktopActionsCell: React.FC<{
   item: any;
@@ -326,7 +334,7 @@ async function getdatas(
   const res = await FetchWithJwtClient("GET", fullUrl, null, {});
 
   if (!res?.data) {
-    throw new Error(" خطا در ارتباط با سرور ");
+    throw new Error(gridServerErrorMessage(res));
   }
 
   totalData = res.total;
@@ -374,7 +382,7 @@ async function getdatasDesktop(
   const res = await FetchWithJwtClient("GET", fullUrl, null, {});
 
   if (!res?.data) {
-    throw new Error(" خطا در ارتباط با سرور ");
+    throw new Error(gridServerErrorMessage(res));
   }
 
   return {
@@ -489,6 +497,17 @@ const List: React.FC<Props> = ({
   const isMobile = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
   const isDesktop = !isMobile && desktopColumns && desktopColumns.length > 0;
   const usePagination = enablePagination || isDesktop;
+  const showDesktopActions = Boolean(
+    renderRowActions ||
+    onEditItem ||
+    onSizeColorItem ||
+    onManufacturerItem ||
+    onPayInstallmentItem ||
+    onDeleteItem ||
+    onDeactivateItem ||
+    onQuickAddImageItem ||
+    (!hidePrintAction && CartComponent)
+  );
   
   // Track initial mount to prevent unnecessary resets
   const isInitialMount = useRef(true);
@@ -868,7 +887,7 @@ const List: React.FC<Props> = ({
                                 {column.label}
                               </TableCell>
                             ))}
-                            {(CartComponent || renderRowActions) && (
+                            {showDesktopActions && (
                               <TableCell align="center" sx={actionsHeaderCellSx}>
                                 عملیات
                               </TableCell>
@@ -912,7 +931,7 @@ const List: React.FC<Props> = ({
                                   })}
                                 </TableCell>
                               ))}
-                              {(CartComponent || renderRowActions) && (
+                              {showDesktopActions && (
                                 <TableCell
                                   align="center"
                                   sx={actionsBodyCellSx}

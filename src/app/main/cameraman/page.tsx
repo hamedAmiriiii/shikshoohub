@@ -47,6 +47,7 @@ export default function Page() {
           url={"/api/admin/cameraman"}
           filterComponent={<FilterComponent />}
           desktopColumns={desktopColumns}
+          hidePrintAction={true}
         />
       </div>
     </Suspense>

@@ -26,34 +26,37 @@ export default function Page() {
   }
 
   const confirm = () => {
-    if (!loading){
-      setloading(true)
-    if (phon && full_name) {
-     let data =  {name: full_name, phone: phon}
+    if (loading) return;
+    if (!(phon && full_name)) {
+      toast.error("تمامی موارد را تکمیل کنید")
+      return
+    }
+
+    setloading(true)
+    let data = { name: full_name, phone: phon }
     let token = tokenCode()
     apiRequestError("Post", {}, data, "/api/admin/garden", true, true, token).then((res) => {
       setloading(false)
       if (res.hasError) {
-        
-        const parsedResponse = JSON.parse(res.errorText);
-        const readableMessage = parsedResponse.message;
+        let readableMessage = res?.message || "خطا در ارتباط با سرور"
+        try {
+          const parsedResponse = typeof res.errorText === "string" ? JSON.parse(res.errorText) : null
+          if (parsedResponse?.message) readableMessage = parsedResponse.message
+        } catch {
+          // پاسخ خطا JSON نبود
+        }
         toast.error(readableMessage)
         return
       }
 
       toast.success("باغ با موفقیت ثبت شد")
-    setTimeout(() => {
-      router.push("/main/bagh")
-    }, 1200);  
-     
+      setTimeout(() => {
+        router.push("/main/bagh")
+      }, 1200);
+    }).catch(() => {
+      setloading(false)
+      toast.error("خطا در ارتباط با سرور")
     })
-      
-      
-
-    } else {
-      toast.error("تمامی موارد را تکمیل کنید")
-    }
-  }
   }
 
 
@@ -71,8 +74,10 @@ export default function Page() {
         
           <Box mt={1} sx={{ width: "100%", color: "var(--senf-text)", marginTop: "20px", marginRight: "20px" }}>
             <Typography textAlign="right">تلفن مالک باغ :</Typography>
-            <PhoneNumberInput defaultValue={phon} onChange={onChangePhone}
-              name="phoneNumber" />
+            <Box sx={{ width: "90%" }}>
+              <PhoneNumberInput defaultValue={phon} onChange={onChangePhone}
+                name="phoneNumber" />
+            </Box>
             <TextInput value={full_name} label="نام باغ" onChange={(e) => setfull_name(e)} name="fulname" />
 
 

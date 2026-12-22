@@ -57,6 +57,7 @@ export default function Page() {
           url={"/api/admin/atelier"}
           filterComponent={<FilterComponent />}
           desktopColumns={desktopColumns}
+          hidePrintAction={true}
         />
       </div>
     </Suspense>
