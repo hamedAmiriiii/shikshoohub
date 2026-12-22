@@ -20,6 +20,7 @@ import {
 } from "@/app/lib/shopPermissions";
 import { mergeUserWithShopFeatures, SHOP_FEATURES_CHANGED_EVENT } from "@/app/lib/shopFeatures";
 import { isOilProjectLoginMessage } from "@/app/lib/oilProjectLogin";
+import { isSenfLoginMessage } from "@/app/lib/senfAkasi";
 import { tryClaimMarketerRef } from "@/app/lib/marketing";
 
 type View = "login" | "forgot-phone" | "forgot-reset";
@@ -306,6 +307,20 @@ export default function ShikshooLoginPage() {
                   style={{ color: "var(--admin-on-accent)", fontWeight: 800, textDecoration: "underline" }}
                 >
                   ورود تعویض روغن
+                </a>
+              </span>,
+            );
+            return;
+          }
+          if (isSenfLoginMessage(msg)) {
+            toast.error(
+              <span>
+                {msg}{" "}
+                <a
+                  href="/main/login"
+                  style={{ color: "var(--admin-on-accent)", fontWeight: 800, textDecoration: "underline" }}
+                >
+                  ورود صنف عکاسی
                 </a>
               </span>,
             );

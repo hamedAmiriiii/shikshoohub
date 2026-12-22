@@ -20,7 +20,7 @@ const Navbar = () => {
           
           {/* منوی دسکتاپ */}
           <div className=" py-4 hidden md:flex items-center space-x-8 space-x-reverse">
-            <Link href="https://kermanat.liara.run/main/login" className="text-gray-700 hover:text-indigo-600 text-lg">
+            <Link href="/main/login" className="text-gray-700 hover:text-indigo-600 text-lg">
               
             </Link>
             
@@ -32,7 +32,7 @@ const Navbar = () => {
               تعرفه‌ها
             </Link>
             <Link 
-              href="https://kermanat.liara.run/main/login" 
+              href="/main/login" 
               className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition duration-300 text-lg"
             >
               ورود کاربران
@@ -61,7 +61,7 @@ const Navbar = () => {
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
            
             <Link 
-              href="https://kermanat.liara.run/main/login"
+              href="/main/login"
               className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-indigo-600 hover:bg-gray-50"
               onClick={() => setIsOpen(false)}
             >

@@ -13,7 +13,7 @@ export default function Page() {
     { fieldName: "user.fullName", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
   ];
 
-  const FilterComponent = () => <h1>ggggggggg</h1>;
+  const FilterComponent = () => null;
 
   return (
     <Suspense fallback={<div>در حال بارگذاری...</div>}>

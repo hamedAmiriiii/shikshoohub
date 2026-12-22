@@ -72,7 +72,7 @@ export default function Page() {
         
         <Box sx={{ textAlign: "center", }}>
         
-          <Box mt={1} sx={{ width: "100%", color: "#fff", marginTop: "20px", marginRight: "20px" }}>
+          <Box mt={1} sx={{ width: "100%", color: "var(--senf-text)", marginTop: "20px", marginRight: "20px" }}>
             <Typography textAlign="right">تلفن مالک تالار :</Typography>
             <PhoneNumberInput defaultValue={phon} onChange={onChangePhone}
               name="phoneNumber" />
@@ -84,12 +84,12 @@ export default function Page() {
           </Box>
           <Box sx={{ marginTop: "20px", height: "20vh" }}>
 
-            <Button onClick={() => confirm()} sx={{ marginLeft: "5px", marginTop: "15px", borderRadius: "25px", bgcolor: "#78b568", color: "#fff", width: "60%", height: "60px", fontWeight: "600" }}
-              variant="filled" >
+            <Button onClick={() => confirm()} sx={{ marginLeft: "5px", marginTop: "15px", borderRadius: "14px", bgcolor: "var(--senf-btn)", color: "var(--senf-btn-text)", width: "60%", height: "50px", fontWeight: "700" }}
+              variant="contained" >
               ثبت
             </Button>
-            <Button onClick={() => router.push("/main/talar")} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "30%", height: "60px", fontWeight: "600" }}
-              variant="filled" >
+            <Button onClick={() => router.push("/main/talar")} sx={{ marginTop: "15px", borderRadius: "14px", bgcolor: "var(--senf-surface)", color: "var(--senf-text)", width: "30%", height: "50px", fontWeight: "700", border: "1px solid var(--senf-line)" }}
+              variant="outlined" >
               انصراف
             </Button>
           </Box>

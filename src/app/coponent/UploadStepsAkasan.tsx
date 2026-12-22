@@ -72,7 +72,7 @@ const UploadStepsAkasan = ({ onFinish }) => {
     const progress = (step / steps.length) * 100;
 
     return (
-        <div style={{ textAlign: "center", padding: "20px", background: "#313131", color: "#fff", height: "100%" }}>
+        <div style={{ textAlign: "center", padding: "20px", background: "var(--senf-surface)", color: "var(--senf-text)", height: "100%" }}>
             {/* Progress Bar */}
             <div style={{ position: "relative", marginBottom: "20px" }}>
                 <button
@@ -83,7 +83,7 @@ const UploadStepsAkasan = ({ onFinish }) => {
                         left: 0,
                         background: "none",
                         border: "none",
-                        color: "#fff",
+                        color: "var(--senf-text)",
                         fontSize: "30px",
                         cursor: "pointer",
                     }}
@@ -104,7 +104,7 @@ const UploadStepsAkasan = ({ onFinish }) => {
                             },
                         }}
                     />
-                    <Typography variant="body2" color="#fff">
+                    <Typography variant="body2" color="var(--senf-text)">
                         {Math.round(progress)}%
                     </Typography>
                 </div>
@@ -121,7 +121,7 @@ const UploadStepsAkasan = ({ onFinish }) => {
                     margin: "20px auto",
                     width: "80%",
                     maxWidth: "400px",
-                    background: "#222",
+                    background: "var(--senf-surface)",
                     minHeight: "200px",
                     maxHeight: "300px",
                     display: "flex",
@@ -143,7 +143,7 @@ const UploadStepsAkasan = ({ onFinish }) => {
                                 position: "absolute",
                                 top: "10px",
                                 right: "10px",
-                                color: "#fff",
+                                color: "var(--senf-text)",
                                 border: "none",
                                 borderRadius: "50%",
                                 width: "30px",
@@ -178,13 +178,14 @@ const UploadStepsAkasan = ({ onFinish }) => {
                     fontSize: "18px",
                     marginTop: "30px",
                     borderRadius: "15px",
-                    bgcolor: "#1976d2",
-                    color: "#fff",
+                    bgcolor: "var(--senf-btn)",
+                    color: "var(--senf-btn-text)",
                     width: "90%",
                     height: "60px",
                     fontWeight: "600",
                 }}
                 disabled={!images[currentStep.id]}
+                variant="contained"
             >
                 {step === steps.length ? "تایید عکس ها و ادامه روند ثبت نام" : "ادامه"}
             </Button>

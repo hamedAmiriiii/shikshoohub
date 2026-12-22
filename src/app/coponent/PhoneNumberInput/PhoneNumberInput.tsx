@@ -192,7 +192,7 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
                       sx={{
                         height: "24px",
                         width: "2px",
-                        backgroundColor: "#ff9100",
+                        backgroundColor: "var(--admin-accent, #ff9100)",
                       }}
                     />
                     <Box
@@ -200,7 +200,7 @@ const PhoneNumberInput: React.FC<PhoneNumberInputProps> = ({
                       sx={{
                         direction: "ltr",
                         px: "12px",
-                        color: "#ff9100",
+                        color: "var(--admin-accent, #ff9100)",
                       }}
                     >
                       +98

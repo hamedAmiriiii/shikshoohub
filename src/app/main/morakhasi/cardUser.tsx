@@ -63,7 +63,7 @@ export default function CardUser(props: any) {
  }
 
   return load ? (
-    <Box style={{ backgroundColor: "#2b3143", borderRadius: "15px", border: "1px solid #505669" }} m={1} p={2}
+    <Box className="senf-card" style={{ backgroundColor: "var(--senf-surface)", borderRadius: "18px", border: "1px solid var(--senf-line)" }} m={1} p={2}
     >
       <Box sx={{ display: "flex", justifyContent: "space-between" }} mb={2} >
         <span>{time}</span>
@@ -113,7 +113,7 @@ export default function CardUser(props: any) {
           
                       variant="contained"
                       fullWidth
-                      style={{ color: "#111e2a", height: "50px", borderRadius: '10px', backgroundColor: "#00B7A0", fontWeight: "600", fontSize: "18px" }}
+                      style={{ color: "var(--senf-btn-text)", height: "50px", borderRadius: '10px', backgroundColor: "var(--senf-btn)", fontWeight: "600", fontSize: "18px" }}
                     >
                       تایید
                     </Button>
@@ -125,7 +125,7 @@ export default function CardUser(props: any) {
                       variant="contained"
                       color="error"
                       fullWidth
-                      style={{ color: "#111e2a", height: "50px", borderRadius: '10px', backgroundColor: "#FA4D56", fontWeight: "bold", fontSize: "18px" }}
+                      style={{ color: "#b91c1c", height: "50px", borderRadius: '10px', backgroundColor: "var(--senf-surface)", border: "1px solid #fecaca", fontWeight: "bold", fontSize: "18px" }}
                     >
                       رد
                     </Button>
@@ -158,7 +158,7 @@ export default function CardUser(props: any) {
               onClick={() => chengeStatusF()}
               variant="contained"
               fullWidth
-              style={{ height: "50px", borderRadius: '10px', backgroundColor: "#1758BA" }}
+              style={{ height: "50px", borderRadius: '10px', backgroundColor: "var(--senf-btn)" }}
             >
               تایید
             </Button>

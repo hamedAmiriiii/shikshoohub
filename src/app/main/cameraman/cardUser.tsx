@@ -90,7 +90,7 @@ export default function CardUser(props: any) {
   console.log("dataRoles",dataRoles);
 
   return load ? (
-    <Box style={{ backgroundColor: "#2b3143", borderRadius: "15px", border: "1px solid #505669" }} m={1} p={2}
+    <Box className="senf-card" style={{ backgroundColor: "var(--senf-surface)", borderRadius: "18px", border: "1px solid var(--senf-line)" }} m={1} p={2}
     >
       <Box sx={{ display: "flex", justifyContent: "space-between" }} mb={2} >
         <span>{time}</span>
@@ -129,10 +129,10 @@ export default function CardUser(props: any) {
 
       <Box> {dataRoles?.map((item) => {
         return (
-          <Grid m={1} p={1} sx={{ display: "flex", justifyContent: "space-between", height: "65px", backgroundColor: "#51515d", borderRadius: "10px" }}>
+          <Grid m={1} p={1} sx={{ display: "flex", justifyContent: "space-between", height: "65px", backgroundColor: "var(--senf-accent-soft)", borderRadius: "10px" }}>
             <Grid xs={8} sx={{ justifyContent: "space-between" }}>
-              <Typography sx={{ fontWeight: "600" }} color="#fff" >{`${item.name} `}  </Typography>
-              <Typography sx={{ fontWeight: "400" }} color={item.pivot.status == 'در انتظار بررسی' ? "#fff" : item.pivot.status == 'تایید شده' ? "#42BE65" : "#e37238"}  > وضعیت : {`${item.pivot.status} `}  </Typography>
+              <Typography sx={{ fontWeight: "600" }} color="var(--senf-text)" >{`${item.name} `}  </Typography>
+              <Typography sx={{ fontWeight: "400" }} color={item.pivot.status == 'در انتظار بررسی' ? "#9a3412" : item.pivot.status == 'تایید شده' ? "#42BE65" : "#e37238"}  > وضعیت : {`${item.pivot.status} `}  </Typography>
 
             </Grid>
 
@@ -140,8 +140,8 @@ export default function CardUser(props: any) {
             <Grid xs={4} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
 
             >
-              <IconButton onClick={() => ChengeItem(3, item.id)} > <ClearIcon sx={{ width: "30px", height: "30px", color: "#fff", backgroundColor: "#e37238", borderRadius: "100px" }} /> </IconButton>
-              <IconButton onClick={() => ChengeItem(2, item.id)}> <DoneIcon sx={{ width: "30px", height: "30px", color: "#fff", backgroundColor: "#42BE65", borderRadius: "100px" }} /></IconButton>
+              <IconButton onClick={() => ChengeItem(3, item.id)} > <ClearIcon sx={{ width: "30px", height: "30px", color: "#fff", backgroundColor: "#b91c1c", borderRadius: "100px" }} /> </IconButton>
+              <IconButton onClick={() => ChengeItem(2, item.id)}> <DoneIcon sx={{ width: "30px", height: "30px", color: "#fff", backgroundColor: "#166534", borderRadius: "100px" }} /></IconButton>
 
             </Grid>
           </Grid>
@@ -177,7 +177,7 @@ export default function CardUser(props: any) {
               onClick={() => ChengeItem1(deleteItem[0], deleteItem[1])}
               variant="contained"
               fullWidth
-              style={{ height: "50px", borderRadius: '10px', backgroundColor: "#1758BA" }}
+              style={{ height: "50px", borderRadius: '10px', backgroundColor: "var(--senf-btn)" }}
             >
               تایید
             </Button>

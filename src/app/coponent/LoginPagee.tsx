@@ -1,16 +1,12 @@
 "use client"
-import { Box, Button, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material'
+import { Box, Button, TextField, Typography } from '@mui/material'
 import React, { useState } from 'react'
 import PhoneNumberInput from './PhoneNumberInput/PhoneNumberInput'
-import { MuiOtpInput } from 'mui-one-time-password-input';
-import styled from '@emotion/styled';
 import { apiRequestError } from '../lib/apiRequestError';
-import tokenCode from './tokenCode';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import FileResizer from 'react-image-file-resizer';
-import UploadSteps from './UploadSteps';
 import { useRouter } from 'next/navigation';
+import { isShopOnlyAccount, SENF_APP_HOME, SENF_STAFF_HOME } from '@/app/lib/senfAkasi';
 
 export default function LoginPagee() {
     const router = useRouter();
@@ -31,7 +27,7 @@ export default function LoginPagee() {
                     username,
                     password,
                 }
-                apiRequestError("Post", {}, data, "/api/auth/login", false, false, "").then((res) => {
+                apiRequestError("Post", {}, { ...data, project_type: "senf" }, "/api/auth/login", false, false, "").then((res) => {
                     if (res.hasError) {
                         let readableMessage = "خطا در ورود";
                         try {
@@ -44,8 +40,19 @@ export default function LoginPagee() {
                           toast.error(
                             <span>
                               {readableMessage}{" "}
-                              <a href="/oil" style={{ color: "#fff", fontWeight: 800, textDecoration: "underline" }}>
+                              <a href="/oil" style={{ fontWeight: 800, textDecoration: "underline" }}>
                                 ورود تعویض روغن
+                              </a>
+                            </span>
+                          );
+                          return;
+                        }
+                        if (/\/admin|فروشگاه/.test(readableMessage)) {
+                          toast.error(
+                            <span>
+                              {readableMessage}{" "}
+                              <a href="/admin/login" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                                ورود فروشگاه
                               </a>
                             </span>
                           );
@@ -55,7 +62,10 @@ export default function LoginPagee() {
                         return
                     }
                     if (res.user.name) {
-        
+                        if (isShopOnlyAccount(res.user) && !(res?.user.roles || []).some((e: any) => e.name === "ادمین")) {
+                          toast.error("این حساب مربوط به فروشگاه است. از مسیر /admin وارد شوید.");
+                          return;
+                        }
 
                           localStorage.setItem('token', res.token);
                         localStorage.setItem('user', JSON.stringify(res.user));
@@ -63,9 +73,9 @@ export default function LoginPagee() {
           let admin = res?.user.roles.some((e) => e.name === "ادمین");
 
           if (admin) {
-            router.push('/main/home');
+            router.push(SENF_APP_HOME);
           } else {
-            router.push('/main/karmandan/home');
+            router.push(SENF_STAFF_HOME);
           }
 
                     }
@@ -75,24 +85,16 @@ export default function LoginPagee() {
         }
     }
 
-
-
-
             return (
                 <Box>
-
-                    <Box sx={{ direction: "rtl", marginTop: "40px", }}>
-                        <Typography mt={12} variant="h6" gutterBottom sx={{ fontWeight: "600", color: "#fff", display: "flex", justifyContent: "center" }}>
-                            سامانه یکپارچه ثبت مراسمات
-                        </Typography>
-
-                        <Box mt={16} sx={{ width: "100%", color: "fff", marginTop: "80px", marginRight: "20px" }}>
-
+                    <Box sx={{ direction: "rtl" }}>
+                        <Box sx={{ width: "100%" }}>
+                            <Typography sx={{ mb: 1, fontSize: 13, color: "var(--senf-muted, #5b6b80)" }}>شماره موبایل</Typography>
                             <PhoneNumberInput defaultValue={""} onChange={onChangePhone}
                                 name="phoneNumber" />
                         </Box>
 
-                        <Box mb={2} sx={{ width: "90%", color: "fff", marginTop: "80px", marginRight: "20px" }}>
+                        <Box mb={2} sx={{ width: "100%", marginTop: "16px" }}>
                             <TextField
                                 fullWidth
                                 name="password"
@@ -102,47 +104,18 @@ export default function LoginPagee() {
                                 onChange={handleChangetext}
                                 inputProps={{ maxLength: 15, minLength: 6 }}
                                 required
-                                sx={{
-
-                                    '& .MuiInputLabel-root': {
-                                        color: '#ff9100', // Label text color
-                                    },
-
-                                    '& .MuiInput-underline:after': {
-                                        borderBottomColor: '#B2BAC2',
-                                        color: '#fff',
-                                    },
-                                    '& .MuiOutlinedInput-root': {
-                                        color: "#ff9100",
-                                        '& fieldset': {
-                                            borderRadius: "15px",
-                                            borderColor: '#1976d2',
-                                            color: '#ff9100',
-                                        },
-
-                                        '&.Mui-focused fieldset': {
-                                            borderColor: '#1976d2',
-
-                                        },
-                                    },
-                                }}
                             />
                         </Box>
-
-
                     </Box>
 
-                    <Box display="flex" justifyContent="center" mt={2}>
-                        <Button onClick={() => send()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: phon ? "#1976d2" : "#8e9191", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
-                            variant={phon ? "contained" : "filled"} >
+                    <Box mt={2}>
+                        <Button onClick={() => send()} sx={{ borderRadius: "14px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "50px", fontWeight: "700" }}
+                            variant="contained" >
                             ورود
                         </Button>
                     </Box>
 
                     <ToastContainer autoClose={3000} style={{ marginBottom: '56px', borderRadius: "15px" }} position={"bottom-right"} />
                 </Box>
-
             )
-
-
         }

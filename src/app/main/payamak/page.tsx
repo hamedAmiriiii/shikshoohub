@@ -12,7 +12,7 @@ export default function Page() {
     { fieldName: "user.fullName", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
   ];
 
-  const FilterComponent = () => <h1>ggggggggg</h1>;
+  const FilterComponent = () => null;
 
   const desktopColumns = [
     { label: "ارسال به", field: "receivers" },

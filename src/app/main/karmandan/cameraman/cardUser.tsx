@@ -38,7 +38,7 @@ export default function CardUser(props: any) {
 
 
   return load ? (
-    <Box style={{ backgroundColor: "#2b3143", borderRadius: "15px"  , border:"1px solid #505669" }} m={1} p={2}
+    <Box className="senf-card" style={{ backgroundColor: "var(--senf-surface)", borderRadius: "18px", border: "1px solid var(--senf-line)" }} m={1} p={2}
     >
  <Box sx={{ display: "flex", justifyContent: "space-between" }} mb={2} >
         <span>{time}</span>

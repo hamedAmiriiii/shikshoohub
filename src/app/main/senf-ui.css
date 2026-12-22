@@ -1,0 +1,648 @@
+html[data-senf-theme="light"],
+html[data-senf-theme="light"] body,
+html[data-senf-theme="light"][data-admin-theme],
+html[data-senf-theme="light"][data-admin-theme] body,
+html:not([data-senf-theme]):has(.senf-app),
+html:not([data-senf-theme]):has(.senf-landing) {
+  --senf-bg: #f3f6fb;
+  --senf-surface: #ffffff;
+  --senf-text: #122033;
+  --senf-muted: #5b6b80;
+  --senf-line: #d9e2ee;
+  --senf-accent: #0f766e;
+  --senf-accent-soft: #d9f3ef;
+  --senf-btn: #0f766e;
+  --senf-btn-text: #ffffff;
+  --senf-ok: #047857;
+  --senf-danger: #b91c1c;
+  --senf-nav: rgba(255, 255, 255, 0.94);
+  --admin-bg-gradient: #f3f6fb !important;
+  --admin-surface: #ffffff !important;
+  --admin-surface-alt: #eef3f9 !important;
+  --admin-header-bg: #ffffff !important;
+  --admin-text: #122033 !important;
+  --admin-text-muted: #5b6b80 !important;
+  --admin-text-secondary: #3f5168 !important;
+  --admin-border: #d9e2ee !important;
+  --admin-accent: #0f766e !important;
+  --admin-accent-hover: #0d5f59 !important;
+  --admin-menu-hover: rgba(15, 118, 110, 0.1) !important;
+  --admin-icon-bg: rgba(18, 32, 51, 0.06) !important;
+  --admin-icon-bg-hover: rgba(18, 32, 51, 0.1) !important;
+  --admin-divider: #d9e2ee !important;
+  --admin-input-bg: #ffffff !important;
+  --admin-input-border: #c5d2e3 !important;
+  --admin-bottom-nav-bg: #ffffff !important;
+  --admin-surface-nested: #eef3f9 !important;
+  --admin-surface-deep: #f3f6fb !important;
+  --admin-error: #b91c1c !important;
+  --admin-success: #047857 !important;
+  --admin-warning: #0f766e !important;
+  --admin-warning-strong: #0f766e !important;
+  --admin-on-accent: #ffffff !important;
+  background: #f3f6fb !important;
+  color: #122033 !important;
+}
+
+html[data-senf-theme="dark"],
+html[data-senf-theme="dark"] body,
+html[data-senf-theme="dark"][data-admin-theme],
+html[data-senf-theme="dark"][data-admin-theme] body {
+  --senf-bg: #0c1422;
+  --senf-surface: #162033;
+  --senf-text: #eef3fb;
+  --senf-muted: #9aabc2;
+  --senf-line: #2a3a52;
+  --senf-accent: #2dd4bf;
+  --senf-accent-soft: rgba(45, 212, 191, 0.14);
+  --senf-btn: #14b8a6;
+  --senf-btn-text: #042f2e;
+  --senf-ok: #34d399;
+  --senf-danger: #fb7185;
+  --senf-nav: rgba(22, 32, 51, 0.94);
+  --admin-bg-gradient: #0c1422 !important;
+  --admin-surface: #162033 !important;
+  --admin-surface-alt: #10192a !important;
+  --admin-header-bg: #162033 !important;
+  --admin-text: #eef3fb !important;
+  --admin-text-muted: #9aabc2 !important;
+  --admin-text-secondary: #c5d2e3 !important;
+  --admin-border: #2a3a52 !important;
+  --admin-accent: #2dd4bf !important;
+  --admin-accent-hover: #5eead4 !important;
+  --admin-menu-hover: rgba(45, 212, 191, 0.12) !important;
+  --admin-icon-bg: rgba(238, 243, 251, 0.08) !important;
+  --admin-icon-bg-hover: rgba(238, 243, 251, 0.14) !important;
+  --admin-divider: #2a3a52 !important;
+  --admin-input-bg: #10192a !important;
+  --admin-input-border: #2a3a52 !important;
+  --admin-bottom-nav-bg: #162033 !important;
+  --admin-surface-nested: #10192a !important;
+  --admin-surface-deep: #0c1422 !important;
+  --admin-error: #fb7185 !important;
+  --admin-success: #34d399 !important;
+  --admin-warning: #2dd4bf !important;
+  --admin-warning-strong: #2dd4bf !important;
+  --admin-on-accent: #042f2e !important;
+  background: #0c1422 !important;
+  color: #eef3fb !important;
+}
+
+.senf-app,
+.senf-landing {
+  min-height: 100vh;
+  background: var(--senf-bg);
+  color: var(--senf-text);
+}
+
+.senf-app,
+.senf-app span,
+.senf-app p,
+.senf-app h1,
+.senf-app h2,
+.senf-app h5,
+.senf-app h6,
+.senf-app label,
+.senf-app .MuiTypography-root,
+.senf-app .MuiInputBase-root,
+.senf-app .MuiFormLabel-root,
+.senf-app .MuiBottomNavigationAction-label {
+  color: var(--senf-text);
+}
+
+.senf-app .MuiInputBase-input,
+.senf-app .MuiSelect-select,
+body:has(.senf-app) .MuiInputBase-input,
+body:has(.senf-app) .MuiSelect-select {
+  color: var(--senf-text) !important;
+  -webkit-text-fill-color: var(--senf-text) !important;
+}
+
+.senf-shell {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px 108px;
+}
+
+@media (min-width: 900px) {
+  .senf-shell {
+    max-width: 920px;
+  }
+
+  .senf-nav {
+    width: min(888px, calc(100% - 24px));
+  }
+}
+
+.senf-shell-public {
+  padding-bottom: 32px;
+}
+
+.senf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  background: var(--senf-surface);
+  border: 1px solid var(--senf-line);
+  border-radius: 18px;
+}
+
+.senf-brand {
+  font-size: 13px;
+  color: var(--senf-muted) !important;
+}
+
+.senf-user-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.senf-role {
+  display: inline-flex;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--senf-accent-soft);
+  color: var(--senf-accent) !important;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.senf-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--senf-accent-soft);
+  color: var(--senf-accent) !important;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+}
+
+.senf-theme-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--senf-line);
+  background: var(--senf-surface);
+  color: var(--senf-text);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.senf-header-actions,
+.senf-auth-top,
+.senf-landing-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.senf-auth-top {
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.senf-page-title {
+  margin: 18px 4px 12px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.senf-page-sub {
+  margin: -6px 4px 16px;
+  color: var(--senf-muted);
+  font-size: 13px;
+}
+
+.senf-dash-card,
+.senf-action-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: right;
+  padding: 16px;
+  margin-bottom: 10px;
+  background: var(--senf-surface);
+  border: 1px solid var(--senf-line);
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.senf-action-card {
+  background: var(--senf-btn);
+}
+
+.senf-action-card,
+.senf-action-card span,
+.senf-action-card strong {
+  color: var(--senf-btn-text) !important;
+}
+
+.senf-dash-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--senf-accent-soft);
+  color: var(--senf-accent);
+  flex-shrink: 0;
+}
+
+.senf-action-card .senf-dash-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--senf-btn-text) !important;
+}
+
+.senf-dash-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.senf-dash-copy strong {
+  display: block;
+  font-size: 15px;
+}
+
+.senf-dash-copy small {
+  display: block;
+  margin-top: 3px;
+  color: var(--senf-muted);
+  font-size: 12px;
+}
+
+.senf-action-card .senf-dash-copy small {
+  color: color-mix(in srgb, var(--senf-btn-text) 78%, transparent) !important;
+}
+
+.senf-dash-go {
+  color: var(--senf-muted);
+  font-size: 18px;
+}
+
+.senf-action-card .senf-dash-go {
+  color: var(--senf-btn-text);
+}
+
+.senf-card {
+  background: var(--senf-surface) !important;
+  border: 1px solid var(--senf-line) !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+  color: var(--senf-text);
+}
+
+.senf-app .senf-card span,
+.senf-app .MuiPaper-root {
+  color: inherit;
+}
+
+.senf-role-row {
+  background: var(--senf-accent-soft) !important;
+  border-radius: 14px !important;
+}
+
+.senf-btn,
+.senf-app .MuiButton-root {
+  border-radius: 12px !important;
+  min-height: 46px;
+  font-weight: 700 !important;
+  text-transform: none !important;
+}
+
+.senf-btn-primary,
+.senf-app .MuiButton-contained:not(.MuiButton-colorError) {
+  background: var(--senf-btn) !important;
+  color: var(--senf-btn-text) !important;
+}
+
+.senf-app .MuiButton-root:not(.MuiButton-contained):not(.MuiButton-colorError) {
+  background: var(--senf-surface) !important;
+  color: var(--senf-text) !important;
+  border: 1px solid var(--senf-line) !important;
+}
+
+.senf-app .MuiButton-contained.MuiButton-colorError,
+.senf-btn-danger {
+  background: var(--senf-surface) !important;
+  color: var(--senf-danger) !important;
+  border: 1px solid color-mix(in srgb, var(--senf-danger) 35%, var(--senf-line)) !important;
+}
+
+.senf-landing-login,
+.senf-landing-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--senf-btn);
+  color: var(--senf-btn-text) !important;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.senf-btn-ok {
+  background: var(--senf-ok) !important;
+  color: #fff !important;
+}
+
+.senf-btn-ghost {
+  background: transparent !important;
+  color: var(--senf-text) !important;
+  border: 1px solid var(--senf-line) !important;
+}
+
+.senf-nav {
+  position: fixed;
+  right: 50%;
+  bottom: 14px;
+  transform: translateX(50%);
+  width: min(448px, calc(100% - 24px));
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 8px;
+  background: var(--senf-nav);
+  border: 1px solid var(--senf-line);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  z-index: 20;
+}
+
+.senf-nav button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--senf-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.senf-nav button.active {
+  color: var(--senf-accent);
+  font-weight: 700;
+}
+
+.senf-auth {
+  padding: 20px 4px 12px;
+}
+
+.senf-auth h1 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.senf-auth p {
+  margin: 0 0 20px;
+  color: var(--senf-muted);
+  line-height: 1.8;
+}
+
+.senf-primary-btn,
+.senf-secondary-btn {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 14px;
+  border: 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senf-primary-btn {
+  background: var(--senf-btn);
+  color: var(--senf-btn-text);
+}
+
+.senf-secondary-btn {
+  margin-top: 10px;
+  background: transparent;
+  color: var(--senf-text);
+  border: 1px solid var(--senf-line);
+}
+
+.senf-note {
+  padding: 14px 16px;
+  margin: 12px 0 20px;
+  background: var(--senf-surface);
+  border: 1px solid var(--senf-line);
+  border-radius: 16px;
+  color: var(--senf-muted);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.senf-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.senf-tabs button {
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--senf-line);
+  background: var(--senf-surface);
+  color: var(--senf-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.senf-tabs button.active {
+  background: var(--senf-btn);
+  color: var(--senf-btn-text);
+  border-color: var(--senf-btn);
+}
+
+.senf-app .MuiOutlinedInput-root {
+  background: var(--senf-surface);
+  border-radius: 14px;
+}
+
+.senf-app .MuiInputAdornment-root span,
+.senf-app .MuiInputAdornment-root .MuiBox-root,
+body:has(.senf-app) .MuiInputAdornment-positionEnd .MuiBox-root {
+  color: var(--senf-accent) !important;
+}
+
+.senf-app .MuiOutlinedInput-notchedOutline {
+  border-color: var(--senf-line);
+}
+
+.senf-app .MuiPaper-root,
+.senf-app .MuiMenu-paper,
+body:has(.senf-app) .MuiMenu-paper,
+body:has(.senf-app) .MuiPopover-paper,
+body:has(.senf-app) .MuiDialog-paper {
+  background: var(--senf-surface) !important;
+  color: var(--senf-text) !important;
+  border: 1px solid var(--senf-line);
+  box-shadow: none !important;
+}
+
+.senf-app .MuiTableCell-root {
+  color: var(--senf-text) !important;
+  border-color: var(--senf-line) !important;
+}
+
+.senf-app .MuiRadio-root,
+.senf-app .MuiCheckbox-root {
+  color: var(--senf-accent) !important;
+}
+
+.senf-app .MuiCircularProgress-root {
+  color: var(--senf-accent) !important;
+}
+
+.senf-app .rmdp-wrapper,
+.senf-app .rmdp-calendar,
+.senf-app .rmdp-day-picker {
+  background: var(--senf-surface) !important;
+  color: var(--senf-text) !important;
+}
+
+html[data-senf-theme="dark"] .senf-app [style*="background-color: rgb(255, 255, 255)"],
+html[data-senf-theme="dark"] .senf-app [style*="background: rgb(255, 255, 255)"],
+html[data-senf-theme="dark"] .senf-app [style*="background-color:#fff"],
+html[data-senf-theme="dark"] .senf-app [style*="background:#fff"] {
+  background: var(--senf-surface) !important;
+  background-color: var(--senf-surface) !important;
+}
+
+html[data-senf-theme="dark"] .senf-app [style*="color: rgb(28, 25, 23)"],
+html[data-senf-theme="dark"] .senf-app [style*="color:#1c1917"] {
+  color: var(--senf-text) !important;
+}
+
+.senf-landing a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.senf-landing-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 22px 24px;
+}
+
+.senf-landing-brand {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.senf-landing-main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+}
+
+.senf-landing-kicker {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--senf-accent-soft);
+  color: var(--senf-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.senf-landing h1 {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+
+.senf-landing-lead {
+  margin-top: 16px;
+  max-width: 560px;
+  color: var(--senf-muted);
+  font-size: 17px;
+  line-height: 1.9;
+}
+
+.senf-landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.senf-landing-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font-weight: 700;
+}
+
+.senf-landing-actions .ghost {
+  border: 1px solid var(--senf-line);
+  background: var(--senf-surface);
+}
+
+.senf-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.senf-feature {
+  padding: 18px;
+  background: var(--senf-surface);
+  border: 1px solid var(--senf-line);
+  border-radius: 18px;
+}
+
+.senf-feature h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.senf-feature p {
+  margin: 0;
+  color: var(--senf-muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.senf-landing footer {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 24px 32px;
+  color: var(--senf-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .senf-feature-grid {
+    grid-template-columns: 1fr;
+  }
+}

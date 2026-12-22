@@ -133,8 +133,8 @@ export default function CardUser(props) {
 
     </Box>
     <Box display="flex" justifyContent="center" mt={2}>
-                        <Button onClick={handleConfirm} sx={{ marginTop: "250px", borderRadius: "25px", bgcolor: range ? "#1976d2" : "#8e9191", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
-                            variant={range ? "contained" : "filled"} >
+                        <Button onClick={handleConfirm} sx={{ marginTop: "250px", borderRadius: "25px", bgcolor: range ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "80%", height: "60px", fontWeight: "600" }}
+                            variant="contained" >
                             ثبت
                         </Button>
                     </Box>

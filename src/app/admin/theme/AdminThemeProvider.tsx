@@ -148,6 +148,7 @@ export default function AdminThemeProvider({
     typeof window !== "undefined" ? readStoredMode() : "dark"
   );
   useEffect(() => {
+    document.documentElement.removeAttribute("data-senf-theme");
     document.documentElement.setAttribute("data-admin-theme", mode);
     localStorage.setItem(ADMIN_THEME_STORAGE_KEY, mode);
   }, [mode]);

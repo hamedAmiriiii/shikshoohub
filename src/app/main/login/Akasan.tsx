@@ -51,7 +51,8 @@ export default function Akasan() {
 
 
         let loadData = {
-            phone: phon
+            phone: phon,
+            project_type: "senf"
         }
 
         apiRequestError("Post", {}, loadData, "/api/confirmation-code/create", false, false, "").then((res) => {
@@ -192,7 +193,9 @@ export default function Akasan() {
         atelie22.tech_certificate = state.imgCertificate
 
       
-    atelie22.type = type
+        atelie22.type = type
+        atelie22.city_id = city
+        atelie22.project_type = "senf"
         
 
         setTimeout(() => {
@@ -296,7 +299,7 @@ export default function Akasan() {
     if (step == 1) return (
         <Box>
 
-            <Box sx={{ margin: "10px", backgroundColor: "#4B4B4B", direction: "rtl", marginTop: "40px", padding: "8px", borderRadius: "15px" }}>
+            <Box sx={{ margin: "10px", backgroundColor: "var(--senf-surface)", direction: "rtl", marginTop: "40px", padding: "8px", borderRadius: "15px" }}>
 
                 <h6 style={{ fontWeight: "400" }}> *  ثبت نام تنها برای دارندگان کارت فیلم برداری و عکاسی مجاز می باشد.</h6>
                 <h6 style={{ fontWeight: "400" }}> *مدارک لازم برای ثبت نام شامل : تصویر کارت ملی ، صفحه اول شناسنامه _ عکس پرسنلی می باشد</h6>
@@ -314,13 +317,13 @@ export default function Akasan() {
             </Box>
 
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "#1976d2" : "#8e9191", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
-                    variant={phon ? "contained" : "filled"} >
+                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "80%", height: "60px", fontWeight: "600" }}
+                    variant="contained" >
                     دریافت کد دوعاملی
                 </Button>
             </Box>
             {/* <Box display="flex" justifyContent="center" >
-                <Button onClick={() => otpFanc()} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => otpFanc()} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "var(--senf-surface)", color: "var(--senf-text)", width: "80%", height: "60px", fontWeight: "600" }}
                     variant="filled" >
                     انصراف
                 </Button>
@@ -331,7 +334,7 @@ export default function Akasan() {
     )
 
     if (step == 2) return (
-        <Box color={"#ff9100"} m={2} mt={15}>
+        <Box color={"var(--senf-text)"} m={2} mt={15}>
             <Box sx={{ direction: "rtl", marginTop: "40px" }}>
                 <Box mt={8} sx={{ width: "100%", color: "fff", marginTop: "80px", marginRight: "20px" }}>
                     <Typography style={{ fontWeight: "400" }}>  {`کد دو عاملی به شماه ${phon} ارسال شد`} </Typography>
@@ -341,13 +344,13 @@ export default function Akasan() {
             <MuiOtpInput className="my-class-name" mt={10} TextFieldsProps={{ className: "my-class-name", size: "medium" }} value={otp} onChange={handleChange} length={5} onComplete={handleComplete} autoFocus />
 
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "#1976d2" : "#8e9191", color: "#fff", width: "90%", height: "60px", fontWeight: "600" }}
-                    variant={otpComplete ? "contained" : "filled"} >
+                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "90%", height: "60px", fontWeight: "600" }}
+                    variant="contained" >
                     تایید
                 </Button>
             </Box>
             {/* <Box display="flex" justifyContent="center" >
-                <Button onClick={() => setStep(1)} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => setStep(1)} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "var(--senf-surface)", color: "var(--senf-text)", width: "80%", height: "60px", fontWeight: "600" }}
                     variant="filled" >
                     بازگشت
                 </Button>
@@ -359,7 +362,7 @@ export default function Akasan() {
     )
 
     if (step == 3) return (
-        <Box color={"#ff9100"} >
+        <Box color={"var(--senf-text)"} >
             <UploadStepsAkasan onFinish={handleFinishUploadedImages} />
             <ToastContainer autoClose={3000} style={{ marginBottom: '56px', borderRadius: "15px" }} position={"bottom-right"} />
         </Box>
@@ -367,18 +370,18 @@ export default function Akasan() {
     )
 
     if (step == 4) return (
-        <Box sx={{ direction: "rtl", color: "#fff" }}>
+        <Box sx={{ direction: "rtl", color: "var(--senf-text)" }}>
             <Box
                 sx={{
                     maxWidth: 600,
                     margin: "auto",
                     padding: 3,
-                    backgroundColor: "#313131",
+                    backgroundColor: "var(--senf-surface)",
                     borderRadius: 2,
                     boxShadow: 2,
                 }}
             >
-                <Typography variant="h6" gutterBottom sx={{ fontWeight: "600", color: "#fff" }}>
+                <Typography variant="h6" gutterBottom sx={{ fontWeight: "600", color: "var(--senf-text)" }}>
                     ثبت اطلاعات فردی
                 </Typography>
 
@@ -389,7 +392,7 @@ export default function Akasan() {
                             <FormControlLabel 
                                 control={
                                     <Checkbox
-                                    style={{color:"#ff9100"}}
+                                    style={{color:"#9a3412"}}
                                         onChange={handleCameraMan}
                                         name="needsApproval"
                                         color="primary"
@@ -403,7 +406,7 @@ export default function Akasan() {
                             <FormControlLabel 
                                 control={
                                     <Checkbox 
-                                    style={{color:"#ff9100"}}
+                                    style={{color:"#9a3412"}}
                                         onChange={handleAkas}
                                         name="needsApproval"
                                         color="primary"
@@ -417,7 +420,7 @@ export default function Akasan() {
                             <FormControlLabel
                                 control={
                                     <Checkbox
-                                    style={{color:"#ff9100"}}
+                                    style={{color:"#9a3412"}}
                                         onChange={handleCameraManHeli}
                                         name="needsApproval"
                                         color="primary"
@@ -465,10 +468,10 @@ export default function Akasan() {
   onChange={(e) => setNationalCode(e)}
   name="national_code"
 /><Box mb={2}>
-                            <Typography sx={{ color: "#fff" }}>جنسیت:</Typography>
+                            <Typography sx={{ color: "var(--senf-text)" }}>جنسیت:</Typography>
                             <RadioGroup style={{ display: "flex", justifyContent: "space-between" }} name="gender" onChange={(e) => handleChangetext({ name: "gender", value: e.target.value })}>
-                                <FormControlLabel value="1" control={<Radio />} label="مرد" sx={{ width: "50%", color: "#fff" }} />
-                                <FormControlLabel value="2" control={<Radio />} label="زن" sx={{ width: "50%", color: "#fff" }} />
+                                <FormControlLabel value="1" control={<Radio />} label="مرد" sx={{ width: "50%", color: "var(--senf-text)" }} />
+                                <FormControlLabel value="2" control={<Radio />} label="زن" sx={{ width: "50%", color: "var(--senf-text)" }} />
                             </RadioGroup>
                         </Box>
 
@@ -514,8 +517,8 @@ export default function Akasan() {
 
                     <Box mb={2}>
 
-                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "#1976d2" : "#8e9191", color: "#fff", width: "100%", height: "60px", fontWeight: "600" }}
-                            variant={phon ? "contained" : "filled"} >
+                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "60px", fontWeight: "600" }}
+                            variant="contained" >
                             ثبت اطلاعات
                         </Button>
 

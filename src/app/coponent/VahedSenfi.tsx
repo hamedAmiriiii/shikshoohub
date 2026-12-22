@@ -93,7 +93,8 @@ export default function VahedSenfi() {
 
 
         let loadData = {
-            phone: phon
+            phone: phon,
+            project_type: "senf"
         }
 
         apiRequestError("Post", {}, loadData, "/api/confirmation-code/create", false, false, "").then((res) => {
@@ -184,6 +185,8 @@ export default function VahedSenfi() {
             atelie22.atelier_name = atelierName
             atelie22.password = password
             atelie22.password2 = password2
+            atelie22.city_id = city
+            atelie22.project_type = "senf"
         
             console.log("atelie22" , atelie22);
             setTimeout(() => {
@@ -259,7 +262,7 @@ console.log("gggggggggggggggggggg" , e);
     if (step == 1) return (
         <Box>
 
-            <Box sx={{ margin:"10px" ,backgroundColor:"#4B4B4B", direction: "rtl", marginTop: "40px" ,padding:"8px" , borderRadius:"15px"  }}>
+            <Box sx={{ margin:"10px" ,backgroundColor:"var(--senf-surface)", direction: "rtl", marginTop: "40px" ,padding:"8px" , borderRadius:"15px"  }}>
 
                 <h6 style={{ fontWeight: "400" }}> * ثبت نام تنها برای دارندگان جواز کسب مجاز می باشد.</h6>
                 <h6 style={{ fontWeight: "400" }}> *مدارک لازم برای ثبت نام شامل : تصویر کارت ملی ، صفحه اول شناسنامه ، عکس پرسنلی و تصویر جواز کسب می باشد</h6>
@@ -277,13 +280,13 @@ console.log("gggggggggggggggggggg" , e);
             </Box>
             
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "#1976d2" : "#8e9191", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
-                    variant={phon ? "contained" : "filled"} >
+                <Button onClick={() => otpFanc()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "80%", height: "60px", fontWeight: "600" }}
+                    variant="contained" >
                     دریافت کد دوعاملی
                 </Button>
             </Box>
             {/* <Box display="flex" justifyContent="center" >
-                <Button onClick={() => otpFanc()} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => otpFanc()} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "var(--senf-surface)", color: "var(--senf-text)", width: "80%", height: "60px", fontWeight: "600" }}
                     variant="filled" >
                     انصراف
                 </Button>
@@ -294,7 +297,7 @@ console.log("gggggggggggggggggggg" , e);
     )
 
     if (step == 2) return (
-        <Box color={"#ff9100"} m={2} mt={15}>
+        <Box color={"var(--senf-text)"} m={2} mt={15}>
               <Box sx={{ direction: "rtl", marginTop: "40px" }}>
               <Box mt={8} sx={{ width: "100%", color: "fff", marginTop: "80px", marginRight: "20px" }}>
             <Typography style={{ fontWeight: "400" }}>  {`کد دو عاملی به شماره ${phon} ارسال شد`} </Typography>
@@ -304,13 +307,13 @@ console.log("gggggggggggggggggggg" , e);
             <MuiOtpInput className="my-class-name" mt={10} TextFieldsProps={{ className: "my-class-name", size: "medium" }} value={otp} onChange={handleChange} length={5} onComplete={handleComplete} autoFocus />
 
             <Box display="flex" justifyContent="center" mt={2}>
-                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "#1976d2" : "#8e9191", color: "#fff", width: "90%", height: "60px", fontWeight: "600" }}
-                    variant={otpComplete ? "contained" : "filled"} >
+                <Button onClick={() => checkOtp()} sx={{ marginTop: "30px", borderRadius: "25px", bgcolor: otpComplete ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "90%", height: "60px", fontWeight: "600" }}
+                    variant="contained" >
                     تایید
                 </Button>
             </Box>
             {/* <Box display="flex" justifyContent="center" >
-                <Button onClick={() => setStep(1)} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "80%", height: "60px", fontWeight: "600" }}
+                <Button onClick={() => setStep(1)} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "var(--senf-surface)", color: "var(--senf-text)", width: "80%", height: "60px", fontWeight: "600" }}
                     variant="filled" >
                     بازگشت
                 </Button>
@@ -322,7 +325,7 @@ console.log("gggggggggggggggggggg" , e);
     )
 
     if (step == 3) return (
-        <Box color={"#ff9100"} >
+        <Box color={"var(--senf-text)"} >
             <UploadSteps onFinish={handleFinishUploadedImages} />
             <ToastContainer autoClose={3000} style={{ marginBottom: '56px', borderRadius: "15px" }} position={"bottom-right"} />
         </Box>
@@ -330,18 +333,18 @@ console.log("gggggggggggggggggggg" , e);
     )
 
     if (step == 4) return (
-        <Box sx={{ direction: "rtl",  color: "#fff" }}>
+        <Box sx={{ direction: "rtl",  color: "var(--senf-text)" }}>
             <Box
                 sx={{
                     maxWidth: 600,
                     margin: "auto",
                     padding: 3,
-                    backgroundColor: "#313131",
+                    backgroundColor: "var(--senf-surface)",
                     borderRadius: 2,
                     boxShadow: 2,
                 }}
             >
-                <Typography variant="h6" gutterBottom sx={{ fontWeight: "600", color: "#fff" }}>
+                <Typography variant="h6" gutterBottom sx={{ fontWeight: "600", color: "var(--senf-text)" }}>
                     ثبت اطلاعات فردی
                 </Typography>
 
@@ -389,10 +392,10 @@ console.log("gggggggggggggggggggg" , e);
 />
                     <Box mb={2}>
 <Box mb={2}>
-                        <Typography sx={{ color: "#fff" }}>جنسیت:</Typography>
+                        <Typography sx={{ color: "var(--senf-text)" }}>جنسیت:</Typography>
                         <RadioGroup name="gender" onChange={(e) => handleChangetext({ name: "gender", value: e.target.value })}>
-                            <FormControlLabel value="1" control={<Radio />} label="مرد" sx={{ color: "#fff" }} />
-                            <FormControlLabel value="2" control={<Radio />} label="زن" sx={{ color: "#fff" }} />
+                            <FormControlLabel value="1" control={<Radio />} label="مرد" sx={{ color: "var(--senf-text)" }} />
+                            <FormControlLabel value="2" control={<Radio />} label="زن" sx={{ color: "var(--senf-text)" }} />
                             </RadioGroup> 
                     </Box>
                     <TextInput
@@ -426,8 +429,8 @@ console.log("gggggggggggggggggggg" , e);
 
                         <Box mb={2}>
                       
-                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "#1976d2" : "#8e9191", color: "#fff", width: "100%", height: "60px", fontWeight: "600" }}
-                    variant={phon ? "contained" : "filled"} >
+                        <Button onClick={() => confirmAtelie()} sx={{ marginTop: "30px", borderRadius: "15px", bgcolor: phon ? "var(--senf-btn)" : "var(--senf-muted)", color: "var(--senf-btn-text)", width: "100%", height: "60px", fontWeight: "600" }}
+                    variant="contained" >
                    ثبت اطلاعات
                 </Button>
                     

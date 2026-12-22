@@ -1,87 +1,86 @@
 "use client";
 import { useEffect, useState } from "react";
-import localFont from "next/font/local";
 import { LanguageProvider } from "../coponent/Translate/LanguageProvider";
-import "../globals.css";
 import SimpleBottomNavigation from "../SimpleBottomNavigation";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Header from "./header";
 import { createContext, useContext } from "react";
 import SimpleBottomNavigationAtelier from "../SimpleBottomNavigationAtelier";
+import { isSenfGuildRole, SENF_LOGIN } from "@/app/lib/senfAkasi";
+import SenfThemeProvider from "./SenfThemeProvider";
+import "./senf-ui.css";
 
-const MyContext = createContext<{ myProp: object }>({ myProp: {} });
+const MyContext = createContext<{ myProp: any }>({ myProp: {} });
 
-export const useMyContext = () => useContext(MyContext)
-
-
-const geistSans = localFont({
-  src: "../fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-  weight: "100 900",
-});
-const geistMono = localFont({
-  src: "../fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-  weight: "100 900",
-});
+export const useMyContext = () => useContext(MyContext);
 
 function tokenCode() {
   return localStorage.getItem("token");
 }
 
-export default function RootLayout({
+function isPublicSenfPath(pathname: string | null) {
+  return pathname === "/main" || pathname === "/main/login" || pathname === "/main/";
+}
+
+export default function SenfLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const router = useRouter();
+  const pathname = usePathname();
+  const publicPage = isPublicSenfPath(pathname);
 
-    const [admin, setAdmin] = useState(false);
-    const [atelier, setAtelier] = useState(false);
-    const [cameraman, setCameraman] = useState(false);
-    const [akas, setAkas] = useState(false);
-  const [helishot, setHelishot] = useState(false);
-  
+  const [admin, setAdmin] = useState<any>(false);
+  const [atelier, setAtelier] = useState<any>(false);
+  const [cameraman, setCameraman] = useState<any>(false);
+  const [akas, setAkas] = useState<any>(false);
+  const [helishot, setHelishot] = useState<any>(false);
+  const [rolesReady, setRolesReady] = useState(false);
 
   useEffect(() => {
-    if (!tokenCode()) {
-      router.push("/");
+    if (!tokenCode() && !publicPage) {
+      router.push(SENF_LOGIN);
     }
-  }, [router]);
+  }, [router, publicPage]);
 
   useEffect(() => {
-      let user = JSON.parse(localStorage.getItem('user'))
-      user?.id ? null : router.push("/")
-      user?.roles.map((e) => {
-        if (e.name == "ادمین") {setAdmin("true")
+    if (publicPage) return;
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "null");
+      if (!user?.id) {
+        router.push(SENF_LOGIN);
+        return;
+      }
+      (user?.roles || []).forEach((e: any) => {
+        if (e.name == "ادمین") {
+          setAdmin("true");
         } else {
-       if(e.name == "آتلیه دار")  e.pivot.status == "تایید شده" ?  setAtelier("true") : setAtelier("wait")
-       if(e.name == "فیلم بردار")  e.pivot.status == "تایید شده" ?  setCameraman("true") : setCameraman("wait")
-       if(e.name == "عکاس")  e.pivot.status == "تایید شده" ?  setAkas("true") : setAkas("wait")
-       if(e.name == "فیلم بردار هوایی")  e.pivot.status == "تایید شده" ?  setHelishot("true") : setHelishot("wait")
-        
-       }
-   
-      })
-       
-  
-  }, [])
-  
+          if (isSenfGuildRole(e)) e.pivot?.status == "تایید شده" ? setAtelier("true") : setAtelier("wait");
+          if (e.name == "فیلم بردار") e.pivot?.status == "تایید شده" ? setCameraman("true") : setCameraman("wait");
+          if (e.name == "عکاس") e.pivot?.status == "تایید شده" ? setAkas("true") : setAkas("wait");
+          if (e.name == "فیلم بردار هوایی") e.pivot?.status == "تایید شده" ? setHelishot("true") : setHelishot("wait");
+        }
+      });
+      setRolesReady(true);
+    } catch {
+      router.push(SENF_LOGIN);
+    }
+  }, [publicPage, router]);
 
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased max-w-[600px] Nolanding`}
-      >
-
+    <SenfThemeProvider>
+      <div className="senf-app" dir="rtl">
         <LanguageProvider>
-        <MyContext.Provider value={{ myProp: {admin ,cameraman,atelier,helishot,akas } , }}>
-          <Header />
-          {children}
-           {admin === "true" ? <SimpleBottomNavigation /> : <SimpleBottomNavigationAtelier /> }
-            </MyContext.Provider>
+          <MyContext.Provider value={{ myProp: { admin, cameraman, atelier, helishot, akas } }}>
+            <div className={publicPage ? "senf-shell senf-shell-public" : "senf-shell"}>
+              {!publicPage && <Header />}
+              {children}
+            </div>
+            {!publicPage && rolesReady && (admin === "true" ? <SimpleBottomNavigation /> : <SimpleBottomNavigationAtelier />)}
+          </MyContext.Provider>
         </LanguageProvider>
-      </body>
-    </html>
+      </div>
+    </SenfThemeProvider>
   );
 }

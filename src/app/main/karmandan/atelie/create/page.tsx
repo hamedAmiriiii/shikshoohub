@@ -303,7 +303,7 @@ export default function Page() {
             locale={persian_fa}
             calendarPosition="bottom-right"
           />
-          <Box mt={1} sx={{ width: "100%", color: "#fff", marginTop: "20px", marginRight: "20px" }}>
+          <Box mt={1} sx={{ width: "100%", color: "var(--senf-text)", marginTop: "20px", marginRight: "20px" }}>
             <Typography textAlign="right">تلفن داماد :</Typography>
             <PhoneNumberInput defaultValue={phon} onChange={onChangePhone}
               name="phoneNumber" />
@@ -333,12 +333,12 @@ export default function Page() {
           </Box>
           <Box sx={{ marginTop: "20px", height: "20vh" }}>
 
-            <Button onClick={() => confirm1()} sx={{ marginLeft: "5px", marginTop: "15px", borderRadius: "25px", bgcolor: "#78b568", color: "#fff", width: "60%", height: "60px", fontWeight: "600" }}
-              variant="filled" >
+            <Button onClick={() => confirm1()} sx={{ marginLeft: "5px", marginTop: "15px", borderRadius: "14px", bgcolor: "var(--senf-btn)", color: "var(--senf-btn-text)", width: "60%", height: "50px", fontWeight: "700" }}
+              variant="contained" >
               مرحله بعد
             </Button>
-            <Button onClick={() => router.push("/main/karmandan/home")} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "30%", height: "60px", fontWeight: "600" }}
-              variant="filled" >
+            <Button onClick={() => router.push("/main/karmandan/home")} sx={{ marginTop: "15px", borderRadius: "14px", color: "var(--senf-text)", width: "30%", height: "50px", fontWeight: "700", border: "1px solid var(--senf-line)" }}
+              variant="outlined" >
               بازگشت
             </Button>
           </Box>
@@ -351,7 +351,7 @@ export default function Page() {
       {
         step == 3 &&
         <Box sx={{ textAlign: "center", width: "90%" }}>
-          <Box mt={1} sx={{ width: "100wh", color: "#fff", marginTop: "20px", marginRight: "20px" }}>
+          <Box mt={1} sx={{ width: "100wh", color: "var(--senf-text)", marginTop: "20px", marginRight: "20px" }}>
 
 
             <SelectInput1
@@ -398,12 +398,12 @@ export default function Page() {
             />
           </Box>
           <Box sx={{ marginTop: "20px", height: "20vh" }}>
-            <Button onClick={() => confirm()} sx={{ marginLeft: "5px", marginTop: "15px", borderRadius: "25px", bgcolor: "#78b568", color: "#fff", width: "60%", height: "60px", fontWeight: "600" }}
-              variant="filled" >
+            <Button onClick={() => confirm()} sx={{ marginLeft: "5px", marginTop: "15px", borderRadius: "14px", bgcolor: "var(--senf-btn)", color: "var(--senf-btn-text)", width: "60%", height: "50px", fontWeight: "700" }}
+              variant="contained" >
               ثبت
             </Button>
-            <Button onClick={() => setStep(2)} sx={{ marginTop: "15px", borderRadius: "25px", bgcolor: "#ff9100", color: "#fff", width: "28%", height: "60px", fontWeight: "600" }}
-              variant="filled" >
+            <Button onClick={() => setStep(2)} sx={{ marginTop: "15px", borderRadius: "14px", color: "var(--senf-text)", width: "28%", height: "50px", fontWeight: "700", border: "1px solid var(--senf-line)" }}
+              variant="outlined" >
               بازگشت
             </Button>
 

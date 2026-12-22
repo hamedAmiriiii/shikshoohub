@@ -34,6 +34,15 @@ function isMarketerPanelPath(pathname: string | null) {
   return pathname === "/newuser" || Boolean(pathname?.startsWith("/newuser/"));
 }
 
+function isSenfPath(pathname: string | null) {
+  return (
+    pathname === "/senf" ||
+    Boolean(pathname?.startsWith("/senf/")) ||
+    pathname === "/main" ||
+    Boolean(pathname?.startsWith("/main/"))
+  );
+}
+
 function AppShellContent({ children }: { children: React.ReactNode }) {
   const { searchQuery, setSearchQuery } = useShopContext();
   const pathname = usePathname();
@@ -54,6 +63,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const isOilPublic = isOilPublicPath(pathname);
   const isRepairApp = isRepairPath(pathname);
   const isBilliardApp = isBilliardPath(pathname);
+  const isSenfApp = isSenfPath(pathname);
 
   if (
     isAdminPage ||
@@ -65,7 +75,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     isOilApp ||
     isOilPublic ||
     isRepairApp ||
-    isBilliardApp
+    isBilliardApp ||
+    isSenfApp
   ) {
     return <>{children}</>;
   }
@@ -85,7 +96,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     isOilPublicPath(pathname) ||
     isRepairPath(pathname) ||
     isBilliardPath(pathname) ||
-    isMarketerPanelPath(pathname)
+    isMarketerPanelPath(pathname) ||
+    isSenfPath(pathname)
   ) {
     return <>{children}</>;
   }

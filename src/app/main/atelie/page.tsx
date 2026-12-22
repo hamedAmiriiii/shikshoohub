@@ -15,7 +15,7 @@ export default function Page() {
     { fieldName: "user.fullName", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
   ];
 
-  const FilterComponent = () => <h1>ggggggggg</h1>;
+  const FilterComponent = () => null;
 
   const desktopColumns = [
     { label: "نام", field: "name" },
@@ -26,7 +26,7 @@ export default function Page() {
     { 
       label: "وضعیت", 
       field: (item: any) => {
-        const role = item?.roles?.find((e: any) => e.name == "آتلیه دار");
+        const role = item?.roles?.find((e: any) => e.name == "آتلیه دار" || e.name == "واحد صنفی" || e.name == "فروشگاه" || Number(e.id) === 2);
         return role?.pivot?.status || '-';
       }
     },
@@ -50,6 +50,7 @@ export default function Page() {
     <Suspense fallback={<div>در حال بارگذاری...</div>}>
       <div style={{ width: "100%", direction: "rtl" }} className="flex-col items-center justify-center">
         <List
+          disableFilter={true}
           searchBoxList={searchBoxList}
           filterBoxList={dataFilter}
           CartComponent={(props: any) => <CardUser props={props} />}

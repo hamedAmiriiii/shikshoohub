@@ -44,6 +44,11 @@ export function generateMetadata(): Metadata {
   const isOilPublic =
     pathname === "/oilservice" || pathname.startsWith("/oilservice/");
   const oilChrome = isOil || isOilPublic;
+  const isSenf =
+    pathname === "/senf" ||
+    pathname.startsWith("/senf/") ||
+    pathname === "/main" ||
+    pathname.startsWith("/main/");
   const hideFromSearch = isNoIndexPath(pathname);
 
   if (isAdmin) {
@@ -59,6 +64,17 @@ export function generateMetadata(): Metadata {
         statusBarStyle: "default",
         title: SITE_NAME_EN,
       },
+      icons: APP_ICONS,
+    };
+  }
+
+  if (isSenf) {
+    return {
+      metadataBase: new URL(SITE_URL),
+      title: "مدیریت صنف عکاسی",
+      description: "سامانه یکپارچه ثبت مراسمات صنف عکاسی",
+      robots: NOINDEX_ROBOTS,
+      applicationName: "صنف عکاسی",
       icons: APP_ICONS,
     };
   }

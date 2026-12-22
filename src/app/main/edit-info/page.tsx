@@ -38,7 +38,7 @@ export default function EditInfo() {
     useEffect(() => {
         const user = JSON.parse(localStorage.getItem('user') || '{}');
         if (!user?.id) {
-            router.push('/');
+            router.push('/main/login');
             return;
         }
 
@@ -57,7 +57,7 @@ export default function EditInfo() {
         const types = [];
         if (user.roles) {
             user.roles.forEach((role) => {
-                if (role.name === "واحد صنفی") types.push("atelier");
+                if (role.name === "واحد صنفی" || role.name === "آتلیه دار" || role.name === "فروشگاه" || Number(role.id) === 2) types.push("atelier");
                 if (role.name === "فیلم بردار") types.push("cameraman");
                 if (role.name === "عکاس") types.push("photographer");
                 if (role.name === "فیلم بردار هوایی") types.push("helishot");
@@ -209,18 +209,19 @@ export default function EditInfo() {
     }
 
     return (
-        <Box sx={{ direction: "rtl", color: "#fff", padding: 2 }}>
+        <Box sx={{ direction: "rtl", color: "var(--senf-text)", padding: 2 }}>
             <Box
                 sx={{
                     maxWidth: 600,
                     margin: "auto",
                     padding: 3,
-                    backgroundColor: "#313131",
-                    borderRadius: 2,
-                    boxShadow: 2,
+                    backgroundColor: "var(--senf-surface)",
+                    borderRadius: 18,
+                    border: "1px solid var(--senf-line)",
+                    boxShadow: "none",
                 }}
             >
-                <Typography variant="h6" gutterBottom sx={{ fontWeight: "600", color: "#fff" }}>
+                <Typography variant="h6" gutterBottom sx={{ fontWeight: "600", color: "var(--senf-text)" }}>
                     ویرایش اطلاعات
                 </Typography>
 
@@ -317,7 +318,7 @@ export default function EditInfo() {
 
                     {/* Gender */}
                     <Box mb={2}>
-                        <Typography sx={{ color: "#fff" }}>جنسیت:</Typography>
+                        <Typography sx={{ color: "var(--senf-text)" }}>جنسیت:</Typography>
                         <RadioGroup
                             name="gender"
                             value={gender}
@@ -327,13 +328,13 @@ export default function EditInfo() {
                                 value="1"
                                 control={<Radio />}
                                 label="مرد"
-                                sx={{ color: "#fff" }}
+                                sx={{ color: "var(--senf-text)" }}
                             />
                             <FormControlLabel
                                 value="2"
                                 control={<Radio />}
                                 label="زن"
-                                sx={{ color: "#fff" }}
+                                sx={{ color: "var(--senf-text)" }}
                             />
                         </RadioGroup>
                     </Box>
@@ -363,18 +364,18 @@ export default function EditInfo() {
                     {(userType.includes("cameraman") || userType.includes("photographer") || userType.includes("helishot")) && (
                         <>
                             <Box mb={2}>
-                                <Typography sx={{ color: "#fff", fontWeight: "600", marginBottom: 1 }}>
+                                <Typography sx={{ color: "var(--senf-text)", fontWeight: "600", marginBottom: 1 }}>
                                     نوع فعالیت (قابل تغییر نیست):
                                 </Typography>
                                 <Box sx={{ paddingLeft: 2 }}>
                                     {userType.includes("cameraman") && (
-                                        <Typography sx={{ color: "#fff" }}>✓ کارت فیلمبرداری</Typography>
+                                        <Typography sx={{ color: "var(--senf-text)" }}>✓ کارت فیلمبرداری</Typography>
                                     )}
                                     {userType.includes("photographer") && (
-                                        <Typography sx={{ color: "#fff" }}>✓ کارت عکاسی</Typography>
+                                        <Typography sx={{ color: "var(--senf-text)" }}>✓ کارت عکاسی</Typography>
                                     )}
                                     {userType.includes("helishot") && (
-                                        <Typography sx={{ color: "#fff" }}>✓ کارت فیلمبرداری هوایی</Typography>
+                                        <Typography sx={{ color: "var(--senf-text)" }}>✓ کارت فیلمبرداری هوایی</Typography>
                                     )}
                                 </Box>
                             </Box>
@@ -413,8 +414,8 @@ export default function EditInfo() {
                             sx={{
                                 marginTop: "30px",
                                 borderRadius: "15px",
-                                bgcolor: "#1976d2",
-                                color: "#fff",
+                                bgcolor: "var(--senf-btn)",
+                                color: "var(--senf-btn-text)",
                                 width: "100%",
                                 height: "60px",
                                 fontWeight: "600",
@@ -434,16 +435,16 @@ export default function EditInfo() {
                             onClick={() => router.back()}
                             sx={{
                                 borderRadius: "15px",
-                                bgcolor: "#666",
-                                color: "#fff",
+                                bgcolor: "var(--senf-accent-soft)",
+                                color: "var(--senf-text)",
                                 width: "100%",
                                 height: "60px",
                                 fontWeight: "600",
                                 "&:hover": {
-                                    bgcolor: "#555"
+                                    bgcolor: "var(--senf-line)"
                                 }
                             }}
-                            variant="contained"
+                            variant="outlined"
                         >
                             بازگشت
                         </Button>

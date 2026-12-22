@@ -20,15 +20,15 @@ const SelectInput: React.FC<SelectInputProps> = ({ name, value, onChange, label,
   return (
     <Box sx={{ marginTop: '10px',width:"90%" }}>
       <Typography textAlign="right">{label} :</Typography>
-      <StyledFormControl fullWidth variant="filled" sx={{border:"1px #1976d2 solid" , borderRadius:"15px"}}>
+      <StyledFormControl fullWidth variant="filled" sx={{border:"1px solid var(--senf-line, #d9e2ee)" , borderRadius:"15px", background: "var(--senf-surface, #fff)"}}>
         <Select
-          sx={{color: '#ff9100'}}
+          sx={{color: 'var(--senf-text, var(--admin-text, #122033))'}}
           name={name}
           value={value}
           onChange={handleChange}
           displayEmpty
           defaultValue=""
-          inputProps={{ style: { textAlign: 'left', direction: 'ltr', color: '#ff9100' ,  } }}
+          inputProps={{ style: { textAlign: 'left', direction: 'ltr', color: 'var(--senf-text, var(--admin-text, #122033))' } }}
         >
           <MenuItem value="">
             <em>بدون انتخاب</em>

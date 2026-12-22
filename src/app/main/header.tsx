@@ -1,153 +1,102 @@
-
 "use client";
-import {
-  Avatar,
-  Box,
-  Button,
-  Card,
-  Grid,
-  IconButton,
-  Menu,
-  MenuItem,
-  Typography,
-} from "@mui/material";
+import { IconButton, Menu, MenuItem } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import LabelCustom from "@/app/coponent/labelCustom";
-import { apiRequestError } from "@/app/lib/apiRequestError";
-import { GridContainerCard } from "@/app/coponent/CommonComponent";
-import { Height, Margin } from "@mui/icons-material";
-import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import { useRouter } from "next/navigation";
 import { useMyContext } from "./layout";
-import LogoutIcon from '@mui/icons-material/Logout';
-
+import { SENF_HOME, SENF_LOGIN } from "@/app/lib/senfAkasi";
+import SenfThemeToggle from "./SenfThemeToggle";
 
 export default function Header() {
   const router = useRouter();
   const { myProp } = useMyContext();
-
-  const [openSnackbar, setOpenSnackbar] = useState("");
   const [load, setLoad] = useState(false);
-  const [status, setStatus] = useState();
-  const [accesptModal, setAccesptModal] = useState(false);
-  const [user, setUser] = useState("");
-  const [admin, setAdmin] = useState("false");
-  const [atelier, setAtelier] = useState("false");
-  const [cameraman, setCameraman] = useState("false");
-  const [akas, setAkas] = useState("false");
-  const [helishot, setHelishot] = useState("false");
-  const [anchorEl, setAnchorEl] = useState(false);
-
+  const [user, setUser] = useState<any>("");
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
   useEffect(() => {
-    let user = JSON.parse(localStorage.getItem('user'))
-    user?.id ? null : router.push("/")
-      setUser(user)
-      setLoad(true)
+    const stored = JSON.parse(localStorage.getItem("user") || "null");
+    if (!stored?.id) router.push(SENF_LOGIN);
+    setUser(stored);
+    setLoad(true);
+  }, [router]);
 
-  }, [])
-  const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
+  const roleLabel =
+    myProp.admin == "true"
+      ? "ادمین"
+      : myProp.atelier == "wait"
+        ? "در انتظار بررسی"
+        : myProp.atelier == "true"
+          ? "واحد صنفی"
+          : myProp.cameraman == "true"
+            ? "فیلم بردار"
+            : myProp.akas == "true"
+              ? "عکاس"
+              : myProp.helishot == "true"
+                ? "فیلم بردار هوایی"
+                : myProp.cameraman == "wait"
+                  ? "در انتظار بررسی"
+                  : "عضو";
 
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
+  if (!load) return null;
 
-  const handleViewInfo = () => {
-    setAnchorEl(null);
-    router.push('/main/edit-info');
-  };
-  const handleClose1 = () => {
-    localStorage.clear();
-    setAnchorEl(null);
-    router.push('/');
-  };
-  
+  const initials = `${user?.name || ""}`.trim().slice(0, 1) || "ک";
 
-  return load ? (
-  
-      <Box style={{
-        backgroundColor: "#4E7CC5", borderRadius: "15px", border: "1px solid #505669", display: "flex",
-        justifyContent: "space-between", Height: "80px"
-      }} m={1} p={1}>
-        <Grid xs={4} container style={{ display: "flex", alignItems: "center", justifyContent: "start", }}>
-
-        {/* <LogoutIcon    style={{ backgroundColor:"#000",width:"30px" , height:"30px",
-                borderRadius: "50px"
-                , border: "1px solid #505669"
-              }} /> */}
-          <span style={{
-            backgroundColor: "#fff", color: "#6BA6FF", borderRadius: "50px", marginLeft: "5px"
-            , marginRight: "5px", paddingRight: "9px", paddingLeft: "9px"
-          }} >{myProp.admin == "true" ?"ادمین" : myProp.atelier == "wait" ?"در انتظار بررسی" :
-             myProp.atelier == "true" ? "واحد صنفی" :
-           myProp.cameraman == "true" ?"فیلم بردار" :
-            myProp.cameraman == "wait" ?"در انتظار بررسی" :"" } </span>
-
-
-        </Grid>
-
-        <Grid xs={8} container style={{ display: "flex", alignItems: "center", justifyContent: "end" }}>
-
-          {user?.name && <div style={{ marginRight: "2px" }} >
-            <span>{user?.name + " " + user?.last_name}  </span>
-          </div>}
-
-         
+  return (
+    <header className="senf-header">
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <IconButton
+          size="small"
+          aria-label="account of current user"
+          onClick={(event) => setAnchorEl(event.currentTarget)}
+        >
+          {user?.personality_image ? (
+            <Image
+              src={`https://api.webinoo-plus.ir${user.personality_image}`}
+              width={42}
+              height={42}
+              alt=""
+              className="senf-avatar"
+            />
+          ) : (
+            <span className="senf-avatar">{initials}</span>
+          )}
+        </IconButton>
         <div>
-              <IconButton
-                size="small"
-                aria-label="account of current user"
-                aria-controls="menu-appbar"
-                aria-haspopup="true"
-                onClick={handleMenu}
-                color="inherit"
-              >
-                {user?.personality_image && <Image
-            src={`https://api.webinoo-plus.ir${user?.personality_image}`}
-            width={60}
-            height={60}
-            alt={``}
-            style={{
-              height: "60px",
-              borderRadius: "100px"
-              , border: "1px solid #505669"
-            }}
-            />}
-            
-              </IconButton>
-              <Menu
-                id="menu-appbar"
-                anchorEl={anchorEl}
-                anchorOrigin={{
-                  vertical: 'top',
-                  horizontal: 'right',
-                }}
-                keepMounted
-                transformOrigin={{
-                  vertical: 'top',
-                  horizontal: 'right',
-                }}
-                open={Boolean(anchorEl)}
-                onClose={handleClose}
-              >
-                <MenuItem onClick={handleViewInfo}>مشاهده اطلاعات</MenuItem>
-                <MenuItem onClick={handleClose1}>خروج</MenuItem>
-              </Menu>
+          <div className="senf-brand">مدیریت صنف عکاسی</div>
+          <div className="senf-user-name">
+            {user?.name} {user?.last_name}
+          </div>
+          <span className="senf-role">{roleLabel}</span>
         </div>
-        
-
-
-
-
-
-        </Grid>
-
-
-      </Box>
-
-  
-  ) : (<></>)
+      </div>
+      <div className="senf-header-actions">
+        <SenfThemeToggle />
+        <Menu
+          anchorEl={anchorEl}
+          open={Boolean(anchorEl)}
+          onClose={() => setAnchorEl(null)}
+        >
+          <MenuItem
+            onClick={() => {
+              setAnchorEl(null);
+              router.push("/main/edit-info");
+            }}
+          >
+            مشاهده اطلاعات
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              localStorage.removeItem("token");
+              localStorage.removeItem("user");
+              setAnchorEl(null);
+              router.push(SENF_HOME);
+            }}
+          >
+            خروج
+          </MenuItem>
+        </Menu>
+      </div>
+    </header>
+  );
 }
