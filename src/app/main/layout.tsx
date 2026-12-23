@@ -8,6 +8,7 @@ import { createContext, useContext } from "react";
 import SimpleBottomNavigationAtelier from "../SimpleBottomNavigationAtelier";
 import { isSenfAdminPath, isSenfAdminUser, isSenfGuildRole, SENF_APP_HOME, SENF_LOGIN, SENF_STAFF_HOME } from "@/app/lib/senfAkasi";
 import SenfThemeProvider from "./SenfThemeProvider";
+import SenfSmsQuotaBanner from "./SenfSmsQuotaBanner";
 import "./senf-ui.css";
 
 const MyContext = createContext<{ myProp: any }>({ myProp: {} });
@@ -90,6 +91,7 @@ export default function SenfLayout({
           <MyContext.Provider value={{ myProp: { admin, cameraman, atelier, helishot, akas } }}>
             <div className={publicPage ? "senf-shell senf-shell-public" : "senf-shell"}>
               {!publicPage && <Header isAdmin={admin === "true"} />}
+              {!publicPage && admin === "true" && <SenfSmsQuotaBanner />}
               {children}
             </div>
             {!publicPage && rolesReady && (admin === "true" ? <SimpleBottomNavigation /> : <SimpleBottomNavigationAtelier />)}

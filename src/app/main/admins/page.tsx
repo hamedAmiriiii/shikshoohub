@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Button } from "@mui/material";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -11,37 +11,30 @@ import { apiRequestError } from "@/app/lib/apiRequestError";
 import { isSenfSuperAdminUser } from "@/app/lib/senfAkasi";
 import SenfCitySelect from "../SenfCitySelect";
 import { useRouter } from "next/navigation";
-
-type AdminRow = {
-  id: number;
-  name?: string;
-  last_name?: string;
-  phone?: string;
-  city_id?: number;
-  city?: { name?: string };
-};
+import List from "@/app/coponent/grid/Grid";
+import ModalLabel from "@/app/coponent/ModalLabel";
+import CardAdmin, { cityBadgeColor } from "./cardAdmin";
 
 export default function SenfAdminsPage() {
   const router = useRouter();
   const [allowed, setAllowed] = useState(false);
-  const [items, setItems] = useState<AdminRow[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [name, setName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [cityId, setCityId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dataFilter, setDataFilter] = useState([]);
 
-  const load = () => {
-    const token = tokenCode();
-    apiRequestError("Get", {}, {}, "/api/admin/senf-admins?page=1", true, true, token).then((res) => {
-      if (res?.hasError) {
-        toast.error(res?.message || "خطا در دریافت ادمین‌ها");
-        return;
-      }
-      setItems(Array.isArray(res?.data) ? res.data : []);
-    });
-  };
+  const searchBoxList: any = [
+    { fieldName: "name", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
+    { fieldName: "last_name", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
+    { fieldName: "phone", fieldOperation: "MATCH", fieldValue: "", nextConditionOperator: "OR" },
+  ];
+
+  const FilterComponent = () => null;
 
   useEffect(() => {
     try {
@@ -51,11 +44,20 @@ export default function SenfAdminsPage() {
         return;
       }
       setAllowed(true);
-      load();
     } catch {
       router.replace("/main/login");
     }
   }, [router]);
+
+  const refreshList = () => setRefreshKey((value) => value + 1);
+
+  const resetCreate = () => {
+    setName("");
+    setLastName("");
+    setPhone("");
+    setPassword("");
+    setCityId("");
+  };
 
   const createAdmin = () => {
     if (saving) return;
@@ -79,83 +81,126 @@ export default function SenfAdminsPage() {
         return;
       }
       toast.success("ادمین شهری ثبت شد");
-      setName("");
-      setLastName("");
-      setPhone("");
-      setPassword("");
-      setCityId("");
-      load();
+      resetCreate();
+      setCreateOpen(false);
+      refreshList();
     });
   };
 
-  const changeCity = (row: AdminRow, nextCity: string) => {
-    if (!nextCity) return;
-    apiRequestError(
-      "Put",
-      {},
-      { city_id: nextCity },
-      `/api/admin/senf-admins/${row.id}`,
-      true,
-      true,
-      tokenCode(),
-    ).then((res) => {
-      if (res?.hasError) {
-        toast.error(res?.message || "تغییر شهر انجام نشد");
-        return;
-      }
-      toast.success("شهر ادمین به‌روز شد");
-      load();
-    });
-  };
+  const desktopColumns = [
+    { label: "نام", field: "name" },
+    { label: "نام خانوادگی", field: "last_name" },
+    { label: "موبایل", field: "phone" },
+    {
+      label: "شهر",
+      field: (item: any) => (
+        <span
+          style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            borderRadius: 999,
+            background: cityBadgeColor(item?.city_id),
+            color: "#fff",
+            fontWeight: 700,
+            fontSize: 13,
+          }}
+        >
+          {item?.city?.name || item?.city_id || "تعیین نشده"}
+        </span>
+      ),
+    },
+  ];
 
-  const revoke = (row: AdminRow) => {
-    apiRequestError("Delete", {}, {}, `/api/admin/senf-admins/${row.id}`, true, true, tokenCode()).then((res) => {
-      if (res?.hasError) {
-        toast.error(res?.message || "لغو دسترسی انجام نشد");
-        return;
-      }
-      toast.success("دسترسی ادمین برداشته شد");
-      load();
-    });
-  };
-
-  if (!allowed) return null;
+  if (!allowed || !tokenCode()) return null;
 
   return (
     <div>
       <h1 className="senf-page-title">ادمین‌های شهری</h1>
       <p className="senf-page-sub">سوپرادمین می‌تواند برای هر شهر ادمین بسازد و دسترسی را مدیریت کند.</p>
 
-      <div className="senf-card" style={{ padding: 16, marginBottom: 16 }}>
-        <TextInput name="name" label="نام" value={name} onChange={setName} type="text" width="100%" />
-        <TextInput name="last_name" label="نام خانوادگی" value={lastName} onChange={setLastName} type="text" width="100%" />
-        <PhoneNumberInput defaultValue={phone} onChange={(value) => setPhone(!value.startsWith("0") ? "0" + value : value)} name="phoneNumber" />
-        <TextInput name="password" label="کلمه عبور" value={password} onChange={setPassword} type="password" width="100%" />
-        <SenfCitySelect value={cityId} onChange={setCityId} />
-        <Button
-          onClick={createAdmin}
-          variant="contained"
-          sx={{ mt: 2, width: "100%", height: 56, borderRadius: "14px", bgcolor: "var(--senf-btn)", color: "var(--senf-btn-text)", fontWeight: 700 }}
-        >
-          ثبت ادمین شهری
-        </Button>
-      </div>
+      <Suspense fallback={<div>در حال بارگذاری...</div>}>
+        <List
+          key={refreshKey}
+          disableFilter={true}
+          searchBoxList={searchBoxList}
+          filterBoxList={dataFilter}
+          CartComponent={(props: any) => <CardAdmin props={props} onChanged={refreshList} />}
+          url="/api/admin/senf-admins"
+          filterComponent={<FilterComponent />}
+          desktopColumns={desktopColumns}
+          hidePrintAction={true}
+          customActions={
+            <Button
+              onClick={() => setCreateOpen(true)}
+              variant="contained"
+              className="senf-admin-create"
+              sx={{
+                height: 48,
+                borderRadius: "14px",
+                fontWeight: 700,
+                px: 2,
+              }}
+            >
+              ثبت ادمین شهری
+            </Button>
+          }
+          renderRowActions={(item: any) => (
+            <CardAdmin
+              compact
+              props={{ data: item, refreshGrid: refreshList }}
+              onChanged={refreshList}
+            />
+          )}
+        />
+      </Suspense>
 
-      {items.map((row) => (
-        <div key={row.id} className="senf-card" style={{ padding: 16, marginBottom: 12 }}>
-          <strong>{row.name} {row.last_name}</strong>
-          <div className="senf-page-sub">{row.phone}</div>
-          <div className="senf-page-sub">شهر فعلی: {row.city?.name || row.city_id || "تعیین نشده"}</div>
-          <SenfCitySelect value="" onChange={(next) => changeCity(row, next)} />
+      <ModalLabel
+        title="ثبت ادمین شهری"
+        width="420px"
+        open={createOpen}
+        onClose={() => {
+          if (!saving) setCreateOpen(false);
+        }}
+      >
+        <div style={{ direction: "rtl", padding: "8px 4px 4px" }}>
+          <TextInput name="name" label="نام" value={name} onChange={setName} type="text" width="100%" />
+          <TextInput name="last_name" label="نام خانوادگی" value={lastName} onChange={setLastName} type="text" width="100%" />
+          <PhoneNumberInput defaultValue={phone} onChange={(value) => setPhone(!value.startsWith("0") ? "0" + value : value)} name="phoneNumber" />
+          <TextInput name="password" label="کلمه عبور" value={password} onChange={setPassword} type="password" width="100%" />
+          <SenfCitySelect value={cityId} onChange={setCityId} />
           <Button
-            onClick={() => revoke(row)}
-            variant="outlined"
-            sx={{ mt: 1, width: "100%", height: 48, borderRadius: "14px" }}
+            onClick={createAdmin}
+            variant="contained"
+            className="senf-admin-create"
+            disabled={saving}
+            sx={{
+              mt: 2,
+              width: "100%",
+              height: 52,
+              borderRadius: "14px",
+              fontWeight: 700,
+            }}
           >
-            لغو دسترسی ادمین
+            ثبت ادمین
+          </Button>
+          <Button
+            onClick={() => setCreateOpen(false)}
+            variant="outlined"
+            disabled={saving}
+            sx={{
+              mt: 1,
+              width: "100%",
+              height: 48,
+              borderRadius: "14px",
+              borderColor: "#64748b",
+              color: "#334155",
+              fontWeight: 700,
+            }}
+          >
+            انصراف
           </Button>
         </div>
-      ))}
+      </ModalLabel>
 
       <ToastContainer autoClose={3000} style={{ marginBottom: "56px", borderRadius: "15px" }} position="bottom-right" />
     </div>

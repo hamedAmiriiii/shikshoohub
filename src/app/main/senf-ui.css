@@ -714,6 +714,88 @@ html[data-senf-theme="dark"] .senf-app [style*="color:#1c1917"] {
   font-size: 13px;
 }
 
+.senf-admin-ops.MuiButton-root,
+.senf-app .MuiButton-contained.senf-admin-ops {
+  background: #7c3aed !important;
+  color: #fff !important;
+}
+
+.senf-admin-city.MuiButton-root,
+.senf-app .MuiButton-contained.senf-admin-city {
+  background: #1d4ed8 !important;
+  color: #fff !important;
+}
+
+.senf-admin-revoke.MuiButton-root,
+.senf-app .MuiButton-contained.senf-admin-revoke {
+  background: #b91c1c !important;
+  color: #fff !important;
+}
+
+.senf-admin-create.MuiButton-root,
+.senf-app .MuiButton-contained.senf-admin-create {
+  background: #0f766e !important;
+  color: #fff !important;
+}
+
+.senf-sms-banner {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--senf-line);
+  border-radius: 16px;
+  background: var(--senf-surface);
+  color: var(--senf-text);
+  text-align: right;
+  cursor: pointer;
+}
+
+.senf-sms-banner strong {
+  font-size: 14px;
+}
+
+.senf-sms-banner span {
+  color: var(--senf-muted);
+  font-size: 12px;
+}
+
+.senf-sms-banner-low {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.senf-sms-banner-low span {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.senf-sms-package {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid var(--senf-line);
+  border-radius: 16px;
+  background: var(--senf-surface);
+}
+
+.senf-sms-package strong,
+.senf-sms-package b {
+  display: block;
+  color: var(--senf-text);
+}
+
+.senf-sms-package small {
+  display: block;
+  margin-top: 4px;
+  color: var(--senf-muted);
+}
+
 @media (max-width: 720px) {
   .senf-feature-grid {
     grid-template-columns: 1fr;

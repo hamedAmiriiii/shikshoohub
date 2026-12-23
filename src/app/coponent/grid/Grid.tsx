@@ -15,6 +15,7 @@ import BlockIcon from '@mui/icons-material/Block';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import { FetchWithJwtClient } from "../fetchWithJwtClient";
+import tokenCode from "../tokenCode";
 import CustomizedInputBase from "../CustomizedInputBase";
 import BottomSheetModal from "../BottomSheetModal";
 import { appendProductLabelPrintParams } from "@/app/lib/productLabelPrint";
@@ -26,6 +27,19 @@ function gridServerErrorMessage(res: any): string {
   const error = typeof res?.error === "string" ? res.error.trim() : "";
   if (error) return error;
   return "خطا در ارتباط با سرور";
+}
+
+function gridRequestToken(): string | null {
+  return tokenCode();
+}
+
+function redirectSenfLoginIfUnauthorized(res: any) {
+  if (typeof window === "undefined") return;
+  if (res?.statusCode !== 401) return;
+  if (!window.location.pathname.startsWith("/main")) return;
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  window.location.href = "/main/login";
 }
 
 // Component to render actions in desktop table
@@ -331,7 +345,8 @@ async function getdatas(
     fullUrl += `&searchFilterModel=${searchFilterModelStr}`;
   }
 
-  const res = await FetchWithJwtClient("GET", fullUrl, null, {});
+  const res = await FetchWithJwtClient("GET", fullUrl, gridRequestToken(), {});
+  redirectSenfLoginIfUnauthorized(res);
 
   if (!res?.data) {
     throw new Error(gridServerErrorMessage(res));
@@ -379,7 +394,8 @@ async function getdatasDesktop(
     fullUrl += `&searchFilterModel=${searchFilterModelStr}`;
   }
 
-  const res = await FetchWithJwtClient("GET", fullUrl, null, {});
+  const res = await FetchWithJwtClient("GET", fullUrl, gridRequestToken(), {});
+  redirectSenfLoginIfUnauthorized(res);
 
   if (!res?.data) {
     throw new Error(gridServerErrorMessage(res));

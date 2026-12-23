@@ -67,14 +67,7 @@ export default function Akasan() {
 
     useEffect(() => {
    
-        apiRequestError("Get", {}, {}, "/api/geo/states", false, false, "").then((res) => {
-            console.log("cccccccccccccc", res);
-
-            if (res.hasError) {
-                toast.error("لحظاتی دیگر تلاش کنید")
-                return
-            }
-
+        const applyStates = (res: any) => {
             let NewCombo = []
             res.map((i) => {
                 NewCombo.push({ "value": parseInt(i.id), "label": i.name })
@@ -82,26 +75,49 @@ export default function Akasan() {
 
             setCity("")
             setlistState(NewCombo)
+        }
+
+        apiRequestError("Get", {}, {}, "/api/geo/senf-states", false, false, "").then((res) => {
+            if (!res?.hasError && Array.isArray(res)) {
+                applyStates(res)
+                return
+            }
+
+            apiRequestError("Get", {}, {}, "/api/geo/states", false, false, "").then((fallback) => {
+                if (fallback.hasError) {
+                    toast.error("لحظاتی دیگر تلاش کنید")
+                    return
+                }
+                applyStates(fallback)
+            })
         })
 
     }, [])
     useEffect(() => {
    console.log("ssssssssss" , state1);
    if (!state1) return
-        apiRequestError("Get", {}, {}, `/api/geo/cities?state_id=${state1 + -1}`, false, false, "").then((res) => {
-            console.log("cccccccccccccc", res);
-
-            if (res.hasError) {
-                toast.error("لحظاتی دیگر تلاش کنید")
-                return
-            }
-
+        const applyCities = (res: any) => {
             let NewCombo = []
             res.map((i) => {
                 NewCombo.push({ "value": parseInt(i.id), "label": i.name })
             })
 
             setlistCity(NewCombo)
+        }
+
+        apiRequestError("Get", {}, {}, `/api/geo/senf-cities?state_id=${state1 + -1}`, false, false, "").then((res) => {
+            if (!res?.hasError && Array.isArray(res)) {
+                applyCities(res)
+                return
+            }
+
+            apiRequestError("Get", {}, {}, `/api/geo/cities?state_id=${state1 + -1}`, false, false, "").then((fallback) => {
+                if (fallback.hasError) {
+                    toast.error("لحظاتی دیگر تلاش کنید")
+                    return
+                }
+                applyCities(fallback)
+            })
         })
 
     }, [state1])

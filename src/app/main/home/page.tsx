@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import { isSenfSuperAdminUser } from "@/app/lib/senfAkasi";
+import SmsOutlinedIcon from "@mui/icons-material/SmsOutlined";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import InsertInvitationIcon from "@mui/icons-material/InsertInvitation";
 import SmsIcon from "@mui/icons-material/Sms";
@@ -15,6 +16,7 @@ import SenfDashCard from "../SenfDashCard";
 export default function AdminHomePage() {
   const router = useRouter();
   const [superAdmin, setSuperAdmin] = useState(false);
+  const [roleReady, setRoleReady] = useState(false);
 
   useEffect(() => {
     try {
@@ -22,6 +24,7 @@ export default function AdminHomePage() {
     } catch {
       setSuperAdmin(false);
     }
+    setRoleReady(true);
   }, []);
 
   return (
@@ -65,6 +68,14 @@ export default function AdminHomePage() {
         icon={<AssignmentIcon fontSize="small" />}
         onClick={() => router.push("/main/talar")}
       />
+      {roleReady && !superAdmin && (
+        <SenfDashCard
+          title="بسته پیامکی"
+          hint="مشاهده شارژ و خرید بسته"
+          icon={<SmsOutlinedIcon fontSize="small" />}
+          onClick={() => router.push("/main/sms-packages")}
+        />
+      )}
       {superAdmin && (
         <SenfDashCard
           title="ادمین‌های شهری"

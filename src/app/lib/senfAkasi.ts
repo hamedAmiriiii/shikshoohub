@@ -11,6 +11,7 @@ export const SENF_ADMIN_PATHS = [
   "/main/cameraman",
   "/main/marasemat",
   "/main/payamak",
+  "/main/sms-packages",
   "/main/morakhasi",
   "/main/talar",
   "/main/bagh",
