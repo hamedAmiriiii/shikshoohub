@@ -51,6 +51,14 @@ interface MonthlyReport {
   total_invoices: number;
   invoice_cash_out?: number;
   invoice_unpaid?: number;
+  invoice_vat?: number;
+  invoice_discount?: number;
+  invoice_payable?: number;
+  invoice_settled?: number;
+  invoice_pending_cheque?: number;
+  invoice_open_credit?: number;
+  invoice_uncovered?: number;
+  invoice_overpaid?: number;
   expense_cash_out?: number;
   net_profit: number;
   account_balance: number;
@@ -93,6 +101,14 @@ interface FinancialReportResponse {
     credit_used_total?: number;
     invoice_cash_out?: number;
     invoice_unpaid?: number;
+    invoice_vat?: number;
+    invoice_discount?: number;
+    invoice_payable?: number;
+    invoice_settled?: number;
+    invoice_pending_cheque?: number;
+    invoice_open_credit?: number;
+    invoice_uncovered?: number;
+    invoice_overpaid?: number;
     expense_cash_out?: number;
   };
 }
@@ -798,19 +814,66 @@ export default function ProfitLossPage() {
                 <AmountLine
                   label="فاکتور ثبت‌شده"
                   amount={data.totals.total_invoices}
-                  hint="مبلغ فاکتور خرید؛ پرداخت‌نشده از نقد عملیاتی کم نمی‌شود"
+                  hint="جمع مبلغ اقلام فاکتورهای همین بازه، قبل از تخفیف و بدون ارزش افزوده"
                 />
+                {(data.totals.invoice_vat ?? 0) > 0 ? (
+                  <AmountLine
+                    label="ارزش افزوده"
+                    amount={data.totals.invoice_vat ?? 0}
+                    hint="ارزش افزوده فاکتورهای همین بازه"
+                  />
+                ) : null}
+                {(data.totals.invoice_discount ?? 0) > 0 ? (
+                  <AmountLine
+                    label="تخفیف فاکتور"
+                    amount={data.totals.invoice_discount ?? 0}
+                    hint="تخفیف از مبلغ قابل پرداخت کم می‌شود و خروج نقد نیست"
+                  />
+                ) : null}
                 <AmountLine
-                  label="پرداخت فاکتور"
-                  amount={data.totals.invoice_cash_out ?? 0}
-                  hint="نقد از حساب + ظهرنویسی چک + مصرف پیش‌پرداخت ذینفع"
-                />
-                <AmountLine
-                  label="مانده پرداخت‌نشده"
-                  amount={data.totals.invoice_unpaid ?? 0}
-                  color={(data.totals.invoice_unpaid ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
-                  hint="نسیهٔ باز واقعی فاکتور (تسویه‌نشده)؛ تبدیل به سرمایه و پرداخت غیرنقد اینجا نیستند"
+                  label="قابل پرداخت"
+                  amount={data.totals.invoice_payable ?? data.totals.total_invoices}
+                  hint="مبلغ اقلام + ارزش افزوده − تخفیف"
                   strong
+                />
+                <AmountLine
+                  label="تسویه‌شده از همین فاکتورها"
+                  amount={data.totals.invoice_settled ?? 0}
+                  hint="پرداخت تسویه‌شده روی فاکتورهای تاریخ همین بازه؛ نقد، چک پاس‌شده، ظهرنویسی، پیش‌پرداخت و نسیهٔ بسته‌شده"
+                />
+                <AmountLine
+                  label="چک صادره پرداخت‌نشده"
+                  amount={data.totals.invoice_pending_cheque ?? 0}
+                  color={(data.totals.invoice_pending_cheque ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
+                  hint="چک فاکتور که هنوز پاس یا ظهرنویسی نشده؛ نه پرداخت نقد است و نه نسیه باز"
+                />
+                <AmountLine
+                  label="مانده نسیه باز"
+                  amount={data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0}
+                  color={(data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
+                  hint="نسیهٔ تسویه‌نشده فاکتورهای همین بازه"
+                />
+                {(data.totals.invoice_uncovered ?? 0) > 0 ? (
+                  <AmountLine
+                    label="بدون پوشش پرداخت"
+                    amount={data.totals.invoice_uncovered ?? 0}
+                    color="var(--admin-warning)"
+                    hint="قابل پرداخت از جمع ردیف‌های پرداخت بیشتر است؛ این مبلغ هنوز نه نقد شده، نه چک، نه نسیه"
+                    strong
+                  />
+                ) : null}
+                {(data.totals.invoice_overpaid ?? 0) > 0 ? (
+                  <AmountLine
+                    label="پرداخت بیشتر از قابل پرداخت"
+                    amount={data.totals.invoice_overpaid ?? 0}
+                    color="var(--admin-warning)"
+                    hint="جمع ردیف‌های پرداخت از مبلغ قابل پرداخت فاکتور بیشتر است"
+                  />
+                ) : null}
+                <AmountLine
+                  label="پرداخت فاکتور در این بازه"
+                  amount={data.totals.invoice_cash_out ?? 0}
+                  hint="خروج نقد همین بازه بر اساس تاریخ پرداخت، نه تاریخ فاکتور"
                 />
               </DetailBlock>
 

@@ -41,6 +41,11 @@ import { adminButtonStartIconSx } from "@/app/admin/theme/adminTheme";
 import PayrollConfirmDialog from "@/app/admin/payroll/PayrollConfirmDialog";
 import { beneficiaryFromRecord, beneficiaryPayload, formatBeneficiaryLabel } from "@/app/lib/beneficiaries";
 import DocumentPaymentFields from "@/app/admin/DocumentPaymentFields";
+import InvoicePayableChangeFields, {
+  buildPayableDeltaPayload,
+  invoicePayableAmount,
+  payableChange,
+} from "@/app/admin/invoices/InvoicePayableChangeFields";
 import {
   buildDocumentPaymentPayload,
   documentCreditRemaining,
@@ -443,6 +448,7 @@ export default function InvoiceDetailsDialog({
   const [record, setRecord] = useState<InvoiceRecord | null>(null);
   const [settleOpen, setSettleOpen] = useState(false);
   const [paymentForm, setPaymentForm] = useState<DocumentPaymentFormState>(emptyDocumentPaymentForm);
+  const [deltaPaymentForm, setDeltaPaymentForm] = useState<DocumentPaymentFormState>(emptyDocumentPaymentForm);
   const [nameOptions, setNameOptions] = useState<NameOption[]>([]);
   const [nameSearchLoading, setNameSearchLoading] = useState(false);
   const nameSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -461,6 +467,7 @@ export default function InvoiceDetailsDialog({
       setInvoiceAmount(0);
       setRecord(null);
       setPaymentForm(emptyDocumentPaymentForm());
+      setDeltaPaymentForm(emptyDocumentPaymentForm());
       setConfirmMismatchOpen(false);
       setLoading(false);
       return;
@@ -489,6 +496,7 @@ export default function InvoiceDetailsDialog({
       setInvoiceAmount(toNumber(full.amount));
       setRecord(full);
       setPaymentForm(formFromDocumentPayment(full));
+      setDeltaPaymentForm(emptyDocumentPaymentForm());
       setConfirmMismatchOpen(false);
       setLoading(false);
     };
@@ -523,8 +531,10 @@ export default function InvoiceDetailsDialog({
   );
 
   const payableAmount = Math.max(0, itemsTotal + vatTotal - discountAmount);
-
   const followsItemAmount = !invoice || invoiceUsesItemAmount(record || invoice);
+  const previousPayable = invoice ? invoicePayableAmount(record || invoice) : 0;
+  const comparablePayable = !invoice || followsItemAmount || itemsTotal > 0 ? payableAmount : previousPayable;
+  const amountDelta = invoice ? payableChange(comparablePayable, previousPayable) : 0;
 
   const updateDraft = (key: string, patch: Partial<DraftItem>) => {
     setDrafts((prev) => {
@@ -694,7 +704,13 @@ export default function InvoiceDetailsDialog({
       return;
     }
 
-    const payment = buildDocumentPaymentPayload(paymentForm, payableAmount);
+    const payment = invoice
+      ? amountDelta > 0
+        ? buildPayableDeltaPayload(deltaPaymentForm, amountDelta)
+        : amountDelta < 0
+          ? { payload: {} as Record<string, unknown> }
+          : buildDocumentPaymentPayload(paymentForm, comparablePayable)
+      : buildDocumentPaymentPayload(paymentForm, payableAmount);
     if (payment.error || !payment.payload) {
       toast.error(payment.error || "نوع پرداخت را مشخص کنید");
       return;
@@ -1408,13 +1424,24 @@ export default function InvoiceDetailsDialog({
                 }}
               >
                 <Box sx={{ flex: "1 1 280px", minWidth: 0 }}>
-                  <DocumentPaymentFields
-                    compact
-                    value={paymentForm}
-                    onChange={setPaymentForm}
-                    totalAmount={payableAmount}
-                    disabled={saving}
-                  />
+                  {invoice && amountDelta !== 0 ? (
+                    <InvoicePayableChangeFields
+                      previousPayable={previousPayable}
+                      nextPayable={comparablePayable}
+                      value={deltaPaymentForm}
+                      onChange={setDeltaPaymentForm}
+                      disabled={saving}
+                      accountName={shopAccountName || undefined}
+                    />
+                  ) : (
+                    <DocumentPaymentFields
+                      compact
+                      value={paymentForm}
+                      onChange={setPaymentForm}
+                      totalAmount={comparablePayable}
+                      disabled={saving}
+                    />
+                  )}
                 </Box>
                 <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
                   {(

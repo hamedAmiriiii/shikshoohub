@@ -48,6 +48,10 @@ import DocumentVatFields from '@/app/admin/DocumentVatFields';
 import { DocumentPaymentChips, documentNeedsSettle } from '@/app/admin/DocumentPaymentBadge';
 import DocumentPaymentSettleDialog from '@/app/admin/DocumentPaymentSettleDialog';
 import InvoiceDetailsDialog, { invoiceShopNumber, invoiceUsesItemAmount, type InvoiceCreateDraft, type InvoiceRecord } from '@/app/admin/invoices/InvoiceDetailsDialog';
+import InvoicePayableChangeFields, {
+  buildPayableDeltaPayload,
+  payableChange,
+} from '@/app/admin/invoices/InvoicePayableChangeFields';
 import InvoiceImageDialog, { getInvoiceImageUrl } from '@/app/admin/invoices/InvoiceImageDialog';
 import { beneficiaryFromRecord, beneficiaryPayload, formatBeneficiaryLabel, type Beneficiary } from '@/app/lib/beneficiaries';
 import {
@@ -282,6 +286,7 @@ export default function InvoicesPage() {
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [paymentForm, setPaymentForm] = useState<DocumentPaymentFormState>(emptyDocumentPaymentForm);
+  const [deltaPaymentForm, setDeltaPaymentForm] = useState<DocumentPaymentFormState>(emptyDocumentPaymentForm);
   const [vatForm, setVatForm] = useState<PurchaseVatFormState>(emptyPurchaseVatForm);
   const [vatEnabled, setVatEnabled] = useState(false);
   const [settleInvoice, setSettleInvoice] = useState<Invoice | null>(null);
@@ -614,7 +619,13 @@ export default function InvoicesPage() {
           return;
         }
         data.discount_amount = discountNum;
-        const payment = buildDocumentPaymentPayload(paymentForm, Math.max(0, gross - discountNum));
+        const nextPayable = Math.max(0, gross - discountNum);
+        const amountDelta = payableChange(nextPayable, invoicePayable(editingInvoice));
+        const payment = amountDelta > 0
+          ? buildPayableDeltaPayload(deltaPaymentForm, amountDelta)
+          : amountDelta < 0
+            ? { payload: {} as Record<string, unknown> }
+            : buildDocumentPaymentPayload(paymentForm, nextPayable);
         if (payment.error) {
           toast.error(payment.error);
           return;
@@ -690,6 +701,7 @@ export default function InvoicesPage() {
     setAmount(formatNumber(invoice.amount));
     setDescription(invoice.description || "");
     setPaymentForm(formFromDocumentPayment(invoice));
+    setDeltaPaymentForm(emptyDocumentPaymentForm());
     setVatForm(purchaseVatFromDocument(invoice));
     const beneficiary = beneficiaryFromRecord(invoice);
     setBeneficiaryId(beneficiary?.id ?? "");
@@ -1503,6 +1515,30 @@ export default function InvoicesPage() {
                 onChange={setVatForm}
                 baseAmount={parseAmountInput(amount) || 0}
               />
+              {editingInvoice && payableChange(
+                Math.max(
+                  0,
+                  purchaseVatPayable(
+                    parseAmountInput(amount) || 0,
+                    vatEnabled ? vatForm : emptyPurchaseVatForm(),
+                  ) - (parseAmountInput(headerDiscount) || 0),
+                ),
+                invoicePayable(editingInvoice),
+              ) !== 0 ? (
+                <InvoicePayableChangeFields
+                  previousPayable={invoicePayable(editingInvoice)}
+                  nextPayable={Math.max(
+                    0,
+                    purchaseVatPayable(
+                      parseAmountInput(amount) || 0,
+                      vatEnabled ? vatForm : emptyPurchaseVatForm(),
+                    ) - (parseAmountInput(headerDiscount) || 0),
+                  )}
+                  value={deltaPaymentForm}
+                  onChange={setDeltaPaymentForm}
+                  accountName={editingInvoice.shop_account?.name || undefined}
+                />
+              ) : (
               <DocumentPaymentFields
                 value={paymentForm}
                 onChange={setPaymentForm}
@@ -1514,6 +1550,7 @@ export default function InvoicesPage() {
                   ) - (parseAmountInput(headerDiscount) || 0),
                 )}
               />
+              )}
                 </>
               )}
             </Box>
