@@ -74,7 +74,7 @@ import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import "react-multi-date-picker/styles/layouts/mobile.css";
 import BottomSheet from "@/app/coponent/BottomSheet";
-import { dateObjectToPayload, todayJalaliDateObject } from "@/app/lib/cheques";
+import { dateObjectToPayload, parseJalaliDateString, todayJalaliDateObject } from "@/app/lib/cheques";
 import { CHEQUE_DATE_PICKER_Z, chequeDatePickerBoxSx } from "@/app/admin/cheques/ChequeFormSheet";
 
 const StyledTableCell = styled(TableCell)(({ theme }) => ({
@@ -589,10 +589,19 @@ export default function InvoicesPage() {
       return;
     }
 
+    const date = dateObjectToPayload(invoiceDate);
+    if (!date) {
+      toast.error("لطفاً تاریخ را وارد کنید");
+      return;
+    }
+    const dateText = `${date.year}/${String(date.month).padStart(2, "0")}/${String(date.day).padStart(2, "0")}`;
+
     try {
       const data: Record<string, unknown> = {
         title: title.trim(),
         description: description.trim() || undefined,
+        date: dateText,
+        invoice_date: date,
         ...beneficiaryPayload(beneficiaryId),
       };
       if (!usesItemAmount) {
@@ -685,6 +694,7 @@ export default function InvoicesPage() {
     const beneficiary = beneficiaryFromRecord(invoice);
     setBeneficiaryId(beneficiary?.id ?? "");
     setBeneficiaryOption(beneficiary);
+    setInvoiceDate(parseJalaliDateString(invoice.date) || todayJalaliDateObject());
     setHeaderDiscount(
       Number(invoice.discount_amount) > 0 ? formatAmountInput(String(Math.round(Number(invoice.discount_amount)))) : ""
     );
@@ -1332,7 +1342,8 @@ export default function InvoicesPage() {
             sx: {
               backgroundColor: 'var(--admin-surface)',
               borderRadius: '12px',
-              border: '1px solid var(--admin-border)'
+              border: '1px solid var(--admin-border)',
+              direction: 'rtl',
             }
           }}
         >
@@ -1365,6 +1376,37 @@ export default function InvoicesPage() {
                   },
                 }}
               />
+              <Box>
+                <Typography sx={{ color: 'var(--admin-text-muted)', fontSize: 12, mb: 0.5 }}>
+                  تاریخ
+                </Typography>
+                <Box
+                  sx={{
+                    ...chequeDatePickerBoxSx,
+                    '& .rmdp-input': {
+                      ...chequeDatePickerBoxSx['& .rmdp-input'],
+                      textAlign: 'right',
+                      direction: 'rtl',
+                    },
+                  }}
+                >
+                  <DatePicker
+                    value={invoiceDate}
+                    onChange={(d) =>
+                      setInvoiceDate(d && !Array.isArray(d) ? (d as DateObject) : null)
+                    }
+                    calendar={persian}
+                    locale={persian_fa}
+                    calendarPosition="bottom-right"
+                    zIndex={CHEQUE_DATE_PICKER_Z}
+                    portal
+                    placeholder="تاریخ"
+                    className="rmdp-mobile"
+                    containerStyle={{ width: '100%' }}
+                    style={{ width: '100%', height: 40, borderRadius: 8, textAlign: 'right', direction: 'rtl' }}
+                  />
+                </Box>
+              </Box>
               {invoiceUsesItemAmount(editingInvoice) ? (
                 <Typography sx={{ color: 'var(--admin-text-muted)', fontSize: 13 }}>
                   مبلغ این فاکتور از جمع ردیف‌ها با ارزش افزوده و تخفیف است ({formatNumber(invoicePayable(editingInvoice))} تومان) و جداگانه ویرایش نمی‌شود.
