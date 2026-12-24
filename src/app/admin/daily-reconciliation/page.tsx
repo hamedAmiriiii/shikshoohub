@@ -163,6 +163,8 @@ interface DailyReconciliationResponse {
   to_date_jalali: string;
   daily: DailyReconciliationRow[];
   shop_accounts: ShopAccount[];
+  opening_cumulative_discrepancy: number;
+  period_start: string | null;
 }
 
 export interface DailyReconciliationRow {
@@ -508,6 +510,7 @@ function parseReconciliationResponse(res: unknown): DailyReconciliationResponse 
       .map((item) => normalizeDailyRow(item))
       .filter((row): row is DailyReconciliationRow => row != null);
     const filter = obj.filter as MonthFilter;
+    const periodStartRaw = obj.period_start;
     return {
       filter,
       days_in_month: Math.floor(Number(obj.days_in_month) || daily.length),
@@ -515,6 +518,11 @@ function parseReconciliationResponse(res: unknown): DailyReconciliationResponse 
       to_date_jalali: String(obj.to_date_jalali ?? ""),
       daily,
       shop_accounts: parseShopAccounts(obj.shop_accounts),
+      opening_cumulative_discrepancy: Math.round(Number(obj.opening_cumulative_discrepancy) || 0),
+      period_start:
+        typeof periodStartRaw === "string" && periodStartRaw.trim() !== ""
+          ? periodStartRaw.slice(0, 10)
+          : null,
     };
   };
 
@@ -652,13 +660,18 @@ function depositAmountForAccount(
 
 function buildCumulativePreviewByDate(
   rows: DailyReconciliationRow[],
-  drafts: Record<string, DepositDraft>
+  drafts: Record<string, DepositDraft>,
+  openingCumulative: number,
+  resetFromDate: string | null
 ): Record<string, number> {
   const map: Record<string, number> = {};
-  let running = 0;
-  let hasRunning = false;
+  let running = openingCumulative;
 
   for (const row of rows) {
+    if (resetFromDate && row.date === resetFromDate) {
+      running = 0;
+    }
+
     const draft = drafts[row.date];
     let daily: number | null | undefined;
 
@@ -666,13 +679,7 @@ function buildCumulativePreviewByDate(
       daily = row.daily_discrepancy;
     } else if (row.editable && draft) {
       if (!hasDepositDraftInput(draft)) {
-        if (hasRunning) {
-          map[row.date] = running;
-        } else if (row.cumulative_discrepancy != null) {
-          running = row.cumulative_discrepancy;
-          hasRunning = true;
-          map[row.date] = running;
-        }
+        map[row.date] = running;
         continue;
       }
       daily = previewDailyDiscrepancy(draft, row.sales);
@@ -681,14 +688,9 @@ function buildCumulativePreviewByDate(
     }
 
     if (daily != null) {
-      running = hasRunning ? running + daily : daily;
-      hasRunning = true;
-      map[row.date] = running;
-    } else if (row.cumulative_discrepancy != null) {
-      running = row.cumulative_discrepancy;
-      hasRunning = true;
-      map[row.date] = running;
+      running += daily;
     }
+    map[row.date] = running;
   }
 
   return map;
@@ -770,6 +772,8 @@ export default function DailyReconciliationPage() {
     to: string;
     days: number;
   } | null>(null);
+  const [openingCumulative, setOpeningCumulative] = useState(0);
+  const [periodStart, setPeriodStart] = useState<string | null>(null);
 
   const applyDraftsForAccounts = useCallback(
     (list: DailyReconciliationRow[], accounts: ShopAccount[]) => {
@@ -806,6 +810,8 @@ export default function DailyReconciliationPage() {
         setShopAccounts([]);
         setMonthFilter(null);
         setRangeInfo(null);
+        setOpeningCumulative(0);
+        setPeriodStart(null);
         return;
       }
       console.log("[daily-reconciliation] GET /api/daily-reconciliations raw", res);
@@ -815,6 +821,8 @@ export default function DailyReconciliationPage() {
         toast.error("ساختار پاسخ سرور نامعتبر است");
         setRows([]);
         setDrafts({});
+        setOpeningCumulative(0);
+        setPeriodStart(null);
         return;
       }
       console.log("[daily-reconciliation] parsed", {
@@ -830,6 +838,8 @@ export default function DailyReconciliationPage() {
         to: payload.to_date_jalali,
         days: payload.days_in_month,
       });
+      setOpeningCumulative(payload.opening_cumulative_discrepancy);
+      setPeriodStart(payload.period_start);
       const accounts =
         payload.shop_accounts.length > 0
           ? payload.shop_accounts
@@ -846,6 +856,8 @@ export default function DailyReconciliationPage() {
       setRows([]);
       setDrafts({});
       setShopAccounts([]);
+      setOpeningCumulative(0);
+      setPeriodStart(null);
     } finally {
       setLoading(false);
     }
@@ -879,8 +891,8 @@ export default function DailyReconciliationPage() {
   );
 
   const cumulativePreviewByDate = useMemo(
-    () => buildCumulativePreviewByDate(visibleRows, drafts),
-    [visibleRows, drafts]
+    () => buildCumulativePreviewByDate(visibleRows, drafts, openingCumulative, periodStart),
+    [visibleRows, drafts, openingCumulative, periodStart]
   );
 
   const latestCumulative = useMemo(() => {
@@ -1499,7 +1511,9 @@ export default function DailyReconciliationPage() {
                         align="center"
                         sx={stickyRightSx(stickyLayout.cumul.right, stickyLayout.cumul.width)}
                       >
-                        <DiscrepancyCell value={row.cumulative_discrepancy} />
+                        <DiscrepancyCell
+                          value={cumulativePreviewByDate[row.date] ?? row.cumulative_discrepancy}
+                        />
                       </StyledTableCell>
                       <StyledTableCell
                         align="center"
@@ -1791,7 +1805,9 @@ export default function DailyReconciliationPage() {
                         <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, mb: 0.5 }}>
                           تجمعی
                         </Typography>
-                        <DiscrepancyCell value={row.cumulative_discrepancy} />
+                        <DiscrepancyCell
+                          value={cumulativePreviewByDate[row.date] ?? row.cumulative_discrepancy}
+                        />
                       </Box>
                     </Box>
 
