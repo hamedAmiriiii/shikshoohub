@@ -109,7 +109,7 @@ export default function ShopBackupSettings() {
   return (
     <Box sx={{ mt: 1, display: "flex", flexDirection: "column", gap: 1 }}>
       <Typography sx={{ color: "var(--admin-text-secondary)", fontSize: 11, lineHeight: 1.5 }}>
-        بازگردانی پشتیبان اشتراک و سهمیه پیامک عوض نمی‌شود. دادهٔ فعلی فروشگاه پاک می‌شود.
+        پشتیبان کالا، موجودی، فروش، خرید، انبار، چک، حقوق، شرکا و دفتر را نگه می‌دارد. بازگردانی همین داده‌ها را جایگزین می‌کند. اشتراک و سهمیه پیامک عوض نمی‌شود.
       </Typography>
 
       {/* {loadingSummary ? (
