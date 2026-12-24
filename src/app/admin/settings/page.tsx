@@ -67,6 +67,12 @@ import {
   SALE_VAT_RATE_KEY,
 } from "@/app/lib/saleVat";
 import {
+  MAX_SALE_DISCOUNT_PERCENT_DEFAULT,
+  MAX_SALE_DISCOUNT_PERCENT_KEY,
+  cacheMaxSaleDiscountPercent,
+  parseMaxSaleDiscountPercent,
+} from "@/app/lib/saleDiscount";
+import {
   getShopAccessFromUser,
   isShopAccessExpiredInfo,
 } from "@/app/lib/shopAccess";
@@ -363,6 +369,8 @@ export default function SettingsPage() {
   const [saleVatEnabled, setSaleVatEnabled] = useState(false);
   const [saleVatRate, setSaleVatRate] = useState(String(SALE_VAT_DEFAULT_RATE));
   const [isSavingSaleVat, setIsSavingSaleVat] = useState(false);
+  const [maxSaleDiscountPercent, setMaxSaleDiscountPercent] = useState(String(MAX_SALE_DISCOUNT_PERCENT_DEFAULT));
+  const [isSavingMaxSaleDiscount, setIsSavingMaxSaleDiscount] = useState(false);
   const [restaurantCafeEnabled, setRestaurantCafeEnabled] = useState(false);
   const [menuTableOrdersPopupEnabled, setMenuTableOrdersPopupEnabled] = useState(false);
   const [receiptPrintSettings, setReceiptPrintSettings] = useState<SaleReceiptPrintSettings>(
@@ -521,6 +529,18 @@ export default function SettingsPage() {
       ).then((res) => {
         if (!res || res.hasError) return;
         setSaleVatRate(String(parseSaleVatRate((res as { value?: unknown }).value)));
+      });
+      void apiRequestError(
+        "Get",
+        {},
+        {},
+        `/api/settings/${MAX_SALE_DISCOUNT_PERCENT_KEY}`,
+        true,
+        true,
+        token,
+      ).then((res) => {
+        if (!res || res.hasError) return;
+        setMaxSaleDiscountPercent(String(parseMaxSaleDiscountPercent((res as { value?: unknown }).value)));
       });
     }
     return () => window.removeEventListener(ADMIN_POS_SETTINGS_CHANGED_EVENT, syncPosSettings);
@@ -740,6 +760,46 @@ export default function SettingsPage() {
       toast.error("خطا در ذخیره ارزش افزوده فروش");
     } finally {
       setIsSavingSaleVat(false);
+    }
+  };
+
+  const handleSaveMaxSaleDiscountPercent = async () => {
+    const token = tokenCode();
+    if (!token) return;
+    const raw = String(maxSaleDiscountPercent ?? "").trim();
+    const parsedInput = Number(
+      raw
+        .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+        .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+        .replace(/٫/g, "."),
+    );
+    if (!Number.isFinite(parsedInput) || parsedInput < 0 || parsedInput > 100) {
+      toast.error("سقف درصد تخفیف باید بین ۰ تا ۱۰۰ باشد");
+      return;
+    }
+    const percent = parseMaxSaleDiscountPercent(parsedInput);
+    setMaxSaleDiscountPercent(String(percent));
+    setIsSavingMaxSaleDiscount(true);
+    try {
+      const res = await apiRequestError(
+        "Put",
+        {},
+        { value: String(percent) },
+        `/api/settings/${MAX_SALE_DISCOUNT_PERCENT_KEY}`,
+        true,
+        true,
+        token,
+      );
+      if (res?.hasError) {
+        toast.error(typeof res.message === "string" ? res.message : "ذخیره سقف تخفیف ناموفق بود");
+        return;
+      }
+      cacheMaxSaleDiscountPercent(percent);
+      toast.success(`سقف تخفیف فروش ${percent}٪ ذخیره شد`);
+    } catch {
+      toast.error("خطا در ذخیره سقف تخفیف فروش");
+    } finally {
+      setIsSavingMaxSaleDiscount(false);
     }
   };
 
@@ -1530,6 +1590,42 @@ export default function SettingsPage() {
               </Button>
             </Box>
           ) : null}
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 1,
+              alignItems: "center",
+              px: 1.5,
+              py: 1.25,
+              borderBottom: "1px solid var(--admin-border)",
+            }}
+          >
+            <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
+              <Typography sx={{ color: "var(--admin-text)", fontSize: 13, fontWeight: 600 }}>
+                سقف درصد تخفیف فروش
+              </Typography>
+              <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11 }}>
+                حداکثر تخفیف فاکتور در صفحه فروش. پیش‌فرض ۱۵٪ است و برای همین فروشگاه جدا ذخیره می‌شود.
+              </Typography>
+            </Box>
+            <TextField
+              size="small"
+              label="سقف درصد"
+              value={maxSaleDiscountPercent}
+              onChange={(e) => setMaxSaleDiscountPercent(e.target.value)}
+              sx={{ width: 120 }}
+              inputMode="decimal"
+            />
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => void handleSaveMaxSaleDiscountPercent()}
+              disabled={isSavingMaxSaleDiscount}
+            >
+              ذخیره سقف
+            </Button>
+          </Box>
           <SettingsToggleRow
             icon={<QrCode2Icon sx={{ fontSize: 18 }} />}
             title="بارکد پشت سر هم کالا"

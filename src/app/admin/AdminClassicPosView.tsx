@@ -123,6 +123,7 @@ export default function AdminClassicPosView({
     onDiscountFocus,
     onDiscountChange,
     onDiscountBlur,
+    onDiscountPercentFocus,
     onDiscountPercentChange,
     onDiscountPercentBlur,
     manualCartQuantityEnabled = false,
@@ -459,6 +460,7 @@ export default function AdminClassicPosView({
                 size="small"
                 placeholder="درصد"
                 value={discountPercentDisplay}
+                onFocus={() => onDiscountPercentFocus?.()}
                 onChange={(e) => onDiscountPercentChange?.(e.target.value)}
                 onBlur={(e) => onDiscountPercentBlur?.(e.target.value)}
                 error={!!discountError}

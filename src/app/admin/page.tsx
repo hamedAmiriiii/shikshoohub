@@ -86,6 +86,17 @@ import {
 } from '@/app/lib/adminPosSettings';
 import { applyProfitToCartLines, parseProfitPercent, salePriceWithProfit } from '@/app/lib/cartProfit';
 import { formatAmountInput, parseAmountInput as parseMoneyAmount } from '@/app/lib/amountInput';
+import {
+  MAX_SALE_DISCOUNT_PERCENT_DEFAULT,
+  MAX_SALE_DISCOUNT_PERCENT_KEY,
+  cacheMaxSaleDiscountPercent,
+  formatDiscountPercentLabel,
+  maxSaleDiscountAmount,
+  normalizeDiscountPercentInput,
+  parseMaxSaleDiscountPercent,
+  readCachedMaxSaleDiscountPercent,
+  saleDiscountLimitMessage,
+} from '@/app/lib/saleDiscount';
 import type { PaymentType } from '@/app/lib/paymentTypes';
 import SaleProductListPanel from '@/app/admin/SaleProductListPanel';
 import AdminTypedSaleListView from '@/app/admin/AdminTypedSaleListView';
@@ -242,6 +253,8 @@ export default function ShoppingPage() {
   const prevCartProfitEnabledRef = useRef<boolean | null>(null);
   const [discountError, setDiscountError] = useState('');
   const [isDiscountFocused, setIsDiscountFocused] = useState(false);
+  const [isDiscountPercentFocused, setIsDiscountPercentFocused] = useState(false);
+  const [maxSaleDiscountPercent, setMaxSaleDiscountPercent] = useState(MAX_SALE_DISCOUNT_PERCENT_DEFAULT);
   const [useCreditAmount, setUseCreditAmount] = useState(0);
   const [skipCreditEarn, setSkipCreditEarn] = useState(false);
   const [loyaltyCreditEnabled, setLoyaltyCreditEnabled] = useState(true);
@@ -1344,6 +1357,20 @@ export default function ShoppingPage() {
     return () => window.removeEventListener("storage", syncClub);
   }, []);
 
+  useEffect(() => {
+    setMaxSaleDiscountPercent(readCachedMaxSaleDiscountPercent());
+    const token = tokenCode();
+    if (!token) return;
+    void apiRequestError("Get", {}, {}, `/api/settings/${MAX_SALE_DISCOUNT_PERCENT_KEY}`, true, true, token).then(
+      (res) => {
+        if (!res || res.hasError) return;
+        const parsed = parseMaxSaleDiscountPercent((res as { value?: unknown }).value);
+        setMaxSaleDiscountPercent(parsed);
+        cacheMaxSaleDiscountPercent(parsed);
+      },
+    );
+  }, []);
+
   // اعتبار مصرفی فقط مضارب ۱۰۰۰ و به نسبت مبلغ اقلام؛ باقیمانده در حساب مشتری می‌ماند
   useEffect(() => {
     if (editReuseCredit) return;
@@ -1893,10 +1920,15 @@ export default function ShoppingPage() {
 
   const confirm = useCallback(() => {
     // اعتبارسنجی تخفیف قبل از ارسال
+    if (discountError) {
+      toast.error(discountError);
+      setIsSubmitting(false);
+      return;
+    }
     if (discounttype > 0) {
-      const maxDiscount = Math.floor(total * 0.15);
+      const maxDiscount = maxSaleDiscountAmount(total, maxSaleDiscountPercent);
       if (discounttype > maxDiscount) {
-        toast.error(`مبلغ تخفیف نمی‌تواند بیشتر از ${formatNumber(maxDiscount)} تومان (15% مبلغ کل) باشد`);
+        toast.error(saleDiscountLimitMessage(total, maxSaleDiscountPercent, formatNumber));
         setIsSubmitting(false);
         return;
       }
@@ -2300,27 +2332,28 @@ export default function ShoppingPage() {
     }
 
     sendPurchase();
-  }, [cart, phone, useCreditAmount, skipCreditEarn, effectiveOnline, discounttype, total, formatNumber, paymentType, installmentCount, payableNow, paymentFieldsValid, settlementMode, appendPaymentSettlement, resetPaymentSettlement, installmentCalculation, calculatingInstallments, installmentCreditError, finalizeSuccessfulSale, queueCurrentPurchase, withTimeout, selectedChequeId, selectedChequeIds, selectedCheques, selectedCheque, selectedChequeAmount, chequeRemainder, salePayableAmount, loadingAvailableCheques, buildPurchaseProductLine, parseAmountInput, cardAmountInput, cashAmountInput, editingPurchaseId, editReuseCredit, saleDateEditEnabled, saleDate, mixedDebtResidual, askCustomerName, customerName, cartDiningModeEnabled, diningMode, cartOrderNoteEnabled, orderNote]);
+  }, [cart, phone, useCreditAmount, skipCreditEarn, effectiveOnline, discounttype, discountError, maxSaleDiscountPercent, total, formatNumber, paymentType, installmentCount, payableNow, paymentFieldsValid, settlementMode, appendPaymentSettlement, resetPaymentSettlement, installmentCalculation, calculatingInstallments, installmentCreditError, finalizeSuccessfulSale, queueCurrentPurchase, withTimeout, selectedChequeId, selectedChequeIds, selectedCheques, selectedCheque, selectedChequeAmount, chequeRemainder, salePayableAmount, loadingAvailableCheques, buildPurchaseProductLine, parseAmountInput, cardAmountInput, cashAmountInput, editingPurchaseId, editReuseCredit, saleDateEditEnabled, saleDate, mixedDebtResidual, askCustomerName, customerName, cartDiningModeEnabled, diningMode, cartOrderNoteEnabled, orderNote]);
 
   // بررسی اعتبارسنجی تخفیف هنگام تغییر total
   useEffect(() => {
     if (discounttype > 0 && total > 0) {
-      const maxDiscount = Math.floor(total * 0.15);
+      const maxDiscount = maxSaleDiscountAmount(total, maxSaleDiscountPercent);
       if (discounttype > maxDiscount) {
-        setDiscountError(`مبلغ تخفیف نمی‌تواند بیشتر از ${formatNumber(maxDiscount)} تومان (15% مبلغ کل) باشد`);
+        setDiscountError(saleDiscountLimitMessage(total, maxSaleDiscountPercent, formatNumber));
         setDiscounttype(0);
         setDiscountDisplay('');
-        setDiscountPercentDisplay('');
+        if (!isDiscountPercentFocused) {
+          setDiscountPercentDisplay('');
+        }
       } else if (discountError) {
-        // اگر قبلاً خطا بود و حالا درست شد، خطا را پاک کن
         setDiscountError('');
-      } else if (discounttype > 0) {
+      } else if (discounttype > 0 && !isDiscountPercentFocused) {
         setDiscountPercentDisplay(String(Math.round((discounttype / total) * 10000) / 100));
-      } else {
+      } else if (!isDiscountPercentFocused) {
         setDiscountPercentDisplay('');
       }
     }
-  }, [total, discounttype, discountError, formatNumber]);
+  }, [total, discounttype, discountError, formatNumber, maxSaleDiscountPercent, isDiscountPercentFocused]);
 
   // Handle Enter key press و USB barcode scanner
   useEffect(() => {
@@ -2767,14 +2800,14 @@ export default function ShoppingPage() {
     (raw: string) => {
       const formatted = formatAmountInput(raw);
       const numValue = formatted === "" ? 0 : parseAmountInput(formatted);
-      const maxDiscount = Math.floor(total * 0.15);
+      const maxDiscount = maxSaleDiscountAmount(total, maxSaleDiscountPercent);
       if (numValue > maxDiscount) {
-        setDiscountError(
-          `مبلغ تخفیف نمی‌تواند بیشتر از ${formatNumber(maxDiscount)} تومان (15% مبلغ کل) باشد`,
-        );
+        setDiscountError(saleDiscountLimitMessage(total, maxSaleDiscountPercent, formatNumber));
         setDiscounttype(0);
-        setDiscountDisplay("");
-        setDiscountPercentDisplay("");
+        setDiscountDisplay(formatted);
+        setDiscountPercentDisplay(
+          numValue > 0 && total > 0 ? String(Math.round((numValue / total) * 10000) / 100) : "",
+        );
         return;
       }
       setDiscountError("");
@@ -2784,14 +2817,14 @@ export default function ShoppingPage() {
         numValue > 0 && total > 0 ? String(Math.round((numValue / total) * 10000) / 100) : "",
       );
     },
-    [total, formatNumber, parseAmountInput],
+    [total, formatNumber, parseAmountInput, maxSaleDiscountPercent],
   );
 
   const applyDiscountFromPercent = useCallback(
     (raw: string) => {
-      const cleaned = raw.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+      const cleaned = normalizeDiscountPercentInput(raw);
+      setDiscountPercentDisplay(cleaned);
       if (cleaned === "" || cleaned === ".") {
-        setDiscountPercentDisplay(cleaned);
         setDiscounttype(0);
         setDiscountDisplay("");
         setDiscountError("");
@@ -2799,20 +2832,18 @@ export default function ShoppingPage() {
       }
       const pct = Number(cleaned);
       if (!Number.isFinite(pct)) return;
-      if (pct > 15) {
-        setDiscountError("تخفیف درصدی نمی‌تواند بیشتر از ۱۵٪ باشد");
-        setDiscountPercentDisplay("");
+      if (pct > maxSaleDiscountPercent) {
+        setDiscountError(`تخفیف درصدی نمی‌تواند بیشتر از ${formatDiscountPercentLabel(maxSaleDiscountPercent)}٪ باشد`);
         setDiscounttype(0);
         setDiscountDisplay("");
         return;
       }
       const amount = Math.floor((total * pct) / 100);
       setDiscountError("");
-      setDiscountPercentDisplay(cleaned);
       setDiscounttype(amount);
       setDiscountDisplay(amount > 0 ? formatAmountInput(String(amount)) : "");
     },
-    [total],
+    [total, maxSaleDiscountPercent],
   );
 
   const handlePaymentTypeChange = useCallback((next: PaymentType) => {
@@ -2974,11 +3005,14 @@ export default function ShoppingPage() {
         setDiscountDisplay(formatAmountInput(value));
       }
     },
+    onDiscountPercentFocus: () => setIsDiscountPercentFocused(true),
     onDiscountPercentChange: (value: string) => {
+      setIsDiscountPercentFocused(true);
       applyDiscountFromPercent(value);
     },
     onDiscountPercentBlur: (value: string) => {
-      const cleaned = value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+      setIsDiscountPercentFocused(false);
+      const cleaned = normalizeDiscountPercentInput(value);
       if (cleaned === "" || cleaned === "." || Number(cleaned) <= 0) {
         setDiscountPercentDisplay("");
         setDiscounttype(0);
@@ -3070,6 +3104,7 @@ export default function ShoppingPage() {
     isDiscountFocused,
     applyDiscountFromAmount,
     applyDiscountFromPercent,
+    isDiscountPercentFocused,
     handlePaymentTypeChange,
     handleSettlementModeChange,
     paymentType,
@@ -4126,9 +4161,14 @@ export default function ShoppingPage() {
                         <>
                         <TextField
                           value={discountPercentDisplay}
-                          onChange={(e) => applyDiscountFromPercent(e.target.value)}
+                          onFocus={() => setIsDiscountPercentFocused(true)}
+                          onChange={(e) => {
+                            setIsDiscountPercentFocused(true);
+                            applyDiscountFromPercent(e.target.value);
+                          }}
                           onBlur={(e) => {
-                            const cleaned = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+                            setIsDiscountPercentFocused(false);
+                            const cleaned = normalizeDiscountPercentInput(e.target.value);
                             if (cleaned === "" || cleaned === "." || Number(cleaned) <= 0) {
                               setDiscountPercentDisplay("");
                               setDiscounttype(0);

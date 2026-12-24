@@ -116,6 +116,7 @@ export type AdminMenuModeCartPanelProps = {
   onDiscountFocus: () => void;
   onDiscountChange: (value: string) => void;
   onDiscountBlur: (value: string) => void;
+  onDiscountPercentFocus?: () => void;
   onDiscountPercentChange?: (value: string) => void;
   onDiscountPercentBlur?: (value: string) => void;
   manualCartQuantityEnabled?: boolean;
@@ -581,6 +582,7 @@ export default function AdminMenuModeCartPanel({
               size="small"
               placeholder="درصد"
               value={discountPercentDisplay}
+              onFocus={() => onDiscountPercentFocus?.()}
               onChange={(e) => onDiscountPercentChange?.(e.target.value)}
               onBlur={(e) => onDiscountPercentBlur?.(e.target.value)}
               error={!!discountError}
