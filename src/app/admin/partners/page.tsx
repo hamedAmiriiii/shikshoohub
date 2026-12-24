@@ -49,6 +49,7 @@ type Partner = {
   name: string;
   phone?: string | null;
   capital_amount: number;
+  posted_capital_amount?: number;
   share_percent: number;
   is_active: boolean;
   notes?: string | null;
@@ -167,6 +168,8 @@ export default function PartnersPage() {
   const [capitalInput, setCapitalInput] = useState("");
   const [notes, setNotes] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [capitalAccountId, setCapitalAccountId] = useState<number | "">("");
+  const [capitalNumberOnly, setCapitalNumberOnly] = useState(false);
 
   const [settleOpen, setSettleOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<PayTarget | null>(null);
@@ -245,6 +248,8 @@ export default function PartnersPage() {
     setCapitalInput("");
     setNotes("");
     setIsActive(true);
+    setCapitalAccountId("");
+    setCapitalNumberOnly(false);
     setFormOpen(true);
   };
 
@@ -255,12 +260,24 @@ export default function PartnersPage() {
     setCapitalInput(formatAmountInput(String(Math.round(partner.capital_amount || 0))));
     setNotes(partner.notes || "");
     setIsActive(partner.is_active);
+    setCapitalAccountId("");
+    setCapitalNumberOnly(false);
     setFormOpen(true);
   };
+
+  const nextCapital = parseAmount(capitalInput);
+  const previousCapital = editing ? Math.round(editing.capital_amount || 0) : 0;
+  const capitalDelta = nextCapital - previousCapital;
+  const capitalChanged = Math.abs(capitalDelta) >= 1;
+  const recordCapitalCash = capitalChanged && !capitalNumberOnly;
 
   const savePartner = async () => {
     if (!name.trim()) {
       toast.error("نام شریک را وارد کنید");
+      return;
+    }
+    if (recordCapitalCash && capitalAccountId === "") {
+      toast.error(capitalDelta > 0 ? "حساب واریز سرمایه را انتخاب کنید" : "حساب برداشت سرمایه را انتخاب کنید");
       return;
     }
     setSaving(true);
@@ -268,9 +285,11 @@ export default function PartnersPage() {
     const body = {
       name: name.trim(),
       phone: phone.trim() || null,
-      capital_amount: parseAmount(capitalInput),
+      capital_amount: nextCapital,
       is_active: isActive,
       notes: notes.trim() || null,
+      record_cash: recordCapitalCash,
+      shop_account_id: recordCapitalCash ? Number(capitalAccountId) : null,
     };
     try {
       const res = editing
@@ -280,7 +299,15 @@ export default function PartnersPage() {
         toast.error(getApiErrorMessage(res, "ذخیره شریک ناموفق بود"));
         return;
       }
-      toast.success(editing ? "شریک به‌روز شد" : "شریک ثبت شد");
+      toast.success(
+        recordCapitalCash
+          ? capitalDelta > 0
+            ? "سرمایه ثبت شد و پول به حساب و دفتر نشست"
+            : "کاهش سرمایه ثبت شد و پول از حساب برداشته شد"
+          : editing
+            ? "شریک به‌روز شد"
+            : "شریک ثبت شد",
+      );
       setFormOpen(false);
       await loadAll();
     } finally {
@@ -289,6 +316,10 @@ export default function PartnersPage() {
   };
 
   const deletePartner = async (partner: Partner) => {
+    if (Number(partner.posted_capital_amount || 0) >= 1) {
+      toast.error("این شریک سرمایه ثبت‌شده در حساب دارد. اول سرمایه را با برداشت از حساب صفر کنید.");
+      return;
+    }
     if (!window.confirm(`شریک «${partner.name}» حذف شود؟`)) return;
     const token = tokenCode();
     const res = await apiRequestError(
@@ -707,6 +738,35 @@ export default function PartnersPage() {
             onChange={(e) => setCapitalInput(formatAmountInput(e.target.value))}
             fullWidth
           />
+          {capitalChanged ? (
+            <>
+              <Typography sx={{ color: "var(--admin-text-secondary)", fontSize: 13 }}>
+                {capitalNumberOnly
+                  ? "فقط عدد سهم عوض می‌شود و پولی در حساب یا دفتر جابه‌جا نمی‌شود."
+                  : capitalDelta > 0
+                    ? `${formatNumber(capitalDelta)} تومان پول سرمایه وارد می‌شود و به سرمایه دفتر می‌نشیند. نوع دارایی بعداً با خرید مشخص می‌شود.`
+                    : `${formatNumber(Math.abs(capitalDelta))} تومان از سرمایه کم می‌شود و از حساب انتخابی برداشت می‌شود.`}
+              </Typography>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={capitalNumberOnly}
+                    onChange={(e) => setCapitalNumberOnly(e.target.checked)}
+                  />
+                }
+                label="فقط اصلاح عدد سهم، بدون جابه‌جایی پول"
+              />
+              {recordCapitalCash ? (
+                <ShopAccountSelect
+                  value={capitalAccountId}
+                  onChange={setCapitalAccountId}
+                  label={capitalDelta > 0 ? "حساب واریز سرمایه" : "حساب برداشت سرمایه"}
+                  required
+                  helperText="حساب بانکی، تنخواه یا صندوق؛ پولی که واقعاً جابه‌جا شده"
+                />
+              ) : null}
+            </>
+          ) : null}
           <TextField
             label="یادداشت"
             value={notes}

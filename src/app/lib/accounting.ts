@@ -262,6 +262,7 @@ export const ACCOUNTING_SOURCE_TYPES = [
   { value: "income", label: "چک دریافتنی" },
   { value: "manual_trade", label: "خرید و فروش دستی" },
   { value: "partner_settlement", label: "تقسیم سود شرکا" },
+  { value: "partner_capital", label: "سرمایه شرکا" },
 ] as const;
 
 const OPERATIONAL_SOURCE_TYPES = new Set([
@@ -282,6 +283,7 @@ const OPERATIONAL_SOURCE_TYPES = new Set([
   "income",
   "manual_trade",
   "partner_settlement",
+  "partner_capital",
 ]);
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -409,6 +411,7 @@ export function voucherSourceHref(voucher: Pick<AccountingVoucher, "source_type"
     case "manual_trade":
       return "/admin/manual-trades";
     case "partner_settlement":
+    case "partner_capital":
       return "/admin/partners";
     case "year_close":
     case "year_close_adjust":
