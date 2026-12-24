@@ -30,6 +30,13 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
 import { adminButtonStartIconSx, adminFieldSx, adminPageSx } from "@/app/admin/theme/adminTheme";
+import DatePicker from "react-multi-date-picker";
+import DateObject from "react-date-object";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
+import "react-multi-date-picker/styles/layouts/mobile.css";
+import { CHEQUE_DATE_PICKER_Z, chequeDatePickerBoxSx } from "@/app/admin/cheques/ChequeFormSheet";
+import { dateObjectToPayload } from "@/app/lib/cheques";
 
 interface MonthlyReport {
   year: number;
@@ -103,6 +110,30 @@ const formatJalali = (value?: string | null) => {
 };
 
 const isYearScope = (scope: string) => /^\d{4}$/.test(scope);
+
+const parseDraftDate = (value: string) => {
+  const match = String(value).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if (!match) return null;
+  return new DateObject({
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    calendar: persian,
+    locale: persian_fa,
+  });
+};
+
+const jalaliYmd = (value: DateObject | null) => {
+  const payload = dateObjectToPayload(value);
+  if (!payload) return "";
+  return `${payload.year}-${String(payload.month).padStart(2, "0")}-${String(payload.day).padStart(2, "0")}`;
+};
+
+const jalaliSortKey = (value: DateObject | null) => {
+  const payload = dateObjectToPayload(value);
+  if (!payload) return 0;
+  return payload.year * 10000 + payload.month * 100 + payload.day;
+};
 
 type MonthlyColumnKey = keyof MonthlyReport | "label" | "payments_out";
 
@@ -421,15 +452,22 @@ export default function ProfitLossPage() {
   const [data, setData] = useState<FinancialReportResponse | null>(null);
   const [selectedScope, setSelectedScope] = useState("current");
   const [selectedMonth, setSelectedMonth] = useState<number | "">("");
+  const [selectedStart, setSelectedStart] = useState("");
+  const [selectedEnd, setSelectedEnd] = useState("");
   const [draftScope, setDraftScope] = useState("current");
   const [draftMonth, setDraftMonth] = useState<number | "">("");
+  const [draftStart, setDraftStart] = useState<DateObject | null>(null);
+  const [draftEnd, setDraftEnd] = useState<DateObject | null>(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const buildUrl = () => {
     let url = "/api/financial-report/monthly";
     const params: string[] = [];
 
-    if (isYearScope(selectedScope)) {
+    if (selectedScope === "range" && selectedStart && selectedEnd) {
+      params.push(`start_date=${encodeURIComponent(selectedStart)}`);
+      params.push(`end_date=${encodeURIComponent(selectedEnd)}`);
+    } else if (isYearScope(selectedScope)) {
       const year = Number(selectedScope);
       if (selectedMonth) {
         const month = selectedMonth;
@@ -475,34 +513,63 @@ export default function ProfitLossPage() {
     };
 
     fetchFinancialReport();
-  }, [selectedScope, selectedMonth]);
+  }, [selectedScope, selectedMonth, selectedStart, selectedEnd]);
 
   const openFilter = () => {
     setDraftScope(selectedScope);
     setDraftMonth(selectedMonth);
+    setDraftStart(selectedStart ? parseDraftDate(selectedStart) : null);
+    setDraftEnd(selectedEnd ? parseDraftDate(selectedEnd) : null);
     setFilterSheetOpen(true);
   };
 
   const closeFilter = () => setFilterSheetOpen(false);
 
   const applyFilter = () => {
+    if (draftScope === "range") {
+      const start = jalaliYmd(draftStart);
+      const end = jalaliYmd(draftEnd);
+      if (!start || !end) {
+        toast.error("از تاریخ و تا تاریخ را انتخاب کنید");
+        return;
+      }
+      if (jalaliSortKey(draftStart) > jalaliSortKey(draftEnd)) {
+        toast.error("تاریخ شروع باید قبل از تاریخ پایان یا همان روز باشد");
+        return;
+      }
+      setSelectedScope("range");
+      setSelectedMonth("");
+      setSelectedStart(start);
+      setSelectedEnd(end);
+      setFilterSheetOpen(false);
+      return;
+    }
     setSelectedScope(draftScope);
     setSelectedMonth(isYearScope(draftScope) ? draftMonth : "");
+    setSelectedStart("");
+    setSelectedEnd("");
     setFilterSheetOpen(false);
   };
 
   const clearFilter = () => {
     setDraftScope("current");
     setDraftMonth("");
+    setDraftStart(null);
+    setDraftEnd(null);
     setSelectedScope("current");
     setSelectedMonth("");
+    setSelectedStart("");
+    setSelectedEnd("");
     setFilterSheetOpen(false);
   };
 
-  const hasDraftFilters = draftScope !== "current" || draftMonth !== "";
-  const hasActiveFilters = selectedScope !== "current" || selectedMonth !== "";
+  const hasDraftFilters = draftScope !== "current" || draftMonth !== "" || Boolean(draftStart) || Boolean(draftEnd);
+  const hasActiveFilters = selectedScope !== "current" || selectedMonth !== "" || Boolean(selectedStart) || Boolean(selectedEnd);
   const periodMeta = data?.meta?.period;
   const periodLabel = (() => {
+    if (selectedScope === "range" && selectedStart && selectedEnd) {
+      return `${formatJalali(selectedStart)} تا ${formatJalali(selectedEnd)}`;
+    }
     if (isYearScope(selectedScope)) {
       return `${selectedMonth ? monthNames[Number(selectedMonth) - 1] + " " : ""}${formatYear(selectedScope)}`;
     }
@@ -803,8 +870,13 @@ export default function ProfitLossPage() {
             <Select
               value={draftScope}
               onChange={(e) => {
-                setDraftScope(String(e.target.value));
+                const next = String(e.target.value);
+                setDraftScope(next);
                 setDraftMonth("");
+                if (next !== "range") {
+                  setDraftStart(null);
+                  setDraftEnd(null);
+                }
               }}
               label="دوره"
               MenuProps={selectMenuProps}
@@ -815,6 +887,7 @@ export default function ProfitLossPage() {
             >
               <MenuItem value="current">دوره جاری</MenuItem>
               <MenuItem value="all">کل دوره‌ها</MenuItem>
+              <MenuItem value="range">بازه دلخواه</MenuItem>
               {years.map((year) => (
                 <MenuItem key={year} value={String(year)}>
                   {formatYear(year)}
@@ -822,6 +895,60 @@ export default function ProfitLossPage() {
               ))}
             </Select>
           </FormControl>
+
+          <Typography sx={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text)", mb: 1 }}>از تاریخ تا تاریخ</Typography>
+          <Grid container spacing={1} sx={{ mb: 2 }}>
+            <Grid item xs={6}>
+              <Typography sx={{ fontSize: 12, color: "var(--admin-text)", opacity: 0.75, mb: 0.5 }}>از تاریخ</Typography>
+              <Box sx={chequeDatePickerBoxSx}>
+                <DatePicker
+                  value={draftStart}
+                  onChange={(next) => {
+                    const date = next && !Array.isArray(next) ? (next as DateObject) : null;
+                    setDraftStart(date);
+                    if (date) {
+                      setDraftScope("range");
+                      setDraftMonth("");
+                    }
+                  }}
+                  calendar={persian}
+                  locale={persian_fa}
+                  format="YYYY/MM/DD"
+                  calendarPosition="bottom-right"
+                  zIndex={CHEQUE_DATE_PICKER_Z}
+                  portal
+                  placeholder="از تاریخ"
+                  className="rmdp-mobile"
+                  containerStyle={{ width: "100%" }}
+                />
+              </Box>
+            </Grid>
+            <Grid item xs={6}>
+              <Typography sx={{ fontSize: 12, color: "var(--admin-text)", opacity: 0.75, mb: 0.5 }}>تا تاریخ</Typography>
+              <Box sx={chequeDatePickerBoxSx}>
+                <DatePicker
+                  value={draftEnd}
+                  onChange={(next) => {
+                    const date = next && !Array.isArray(next) ? (next as DateObject) : null;
+                    setDraftEnd(date);
+                    if (date) {
+                      setDraftScope("range");
+                      setDraftMonth("");
+                    }
+                  }}
+                  calendar={persian}
+                  locale={persian_fa}
+                  format="YYYY/MM/DD"
+                  calendarPosition="bottom-left"
+                  zIndex={CHEQUE_DATE_PICKER_Z}
+                  portal
+                  placeholder="تا تاریخ"
+                  className="rmdp-mobile"
+                  containerStyle={{ width: "100%" }}
+                />
+              </Box>
+            </Grid>
+          </Grid>
 
           <Typography sx={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text)", mb: 1 }}>ماه</Typography>
           <Grid container spacing={0.75}>
