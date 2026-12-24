@@ -841,18 +841,53 @@ export default function ProfitLossPage() {
                   amount={data.totals.invoice_settled ?? 0}
                   hint="پرداخت تسویه‌شده روی فاکتورهای تاریخ همین بازه؛ نقد، چک پاس‌شده، ظهرنویسی، پیش‌پرداخت و نسیهٔ بسته‌شده"
                 />
-                <AmountLine
-                  label="چک صادره پرداخت‌نشده"
-                  amount={data.totals.invoice_pending_cheque ?? 0}
-                  color={(data.totals.invoice_pending_cheque ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
-                  hint="چک فاکتور که هنوز پاس یا ظهرنویسی نشده؛ نه پرداخت نقد است و نه نسیه باز"
-                />
-                <AmountLine
-                  label="مانده نسیه باز"
-                  amount={data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0}
-                  color={(data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
-                  hint="نسیهٔ تسویه‌نشده فاکتورهای همین بازه"
-                />
+                <Box
+                  sx={{
+                    mt: 0.75,
+                    mb: 0.35,
+                    px: 0.9,
+                    py: 0.55,
+                    borderRadius: 1.25,
+                    border: "1px solid rgba(230, 162, 60, 0.45)",
+                    bgcolor: "rgba(230, 162, 60, 0.08)",
+                  }}
+                >
+                  <Typography sx={{ fontSize: 12, fontWeight: 800, color: "var(--admin-text)", mb: 0.2 }}>
+                    هنوز پرداخت نشده
+                  </Typography>
+                  <AmountLine
+                    label="نسیه پرداخت‌نشده"
+                    amount={data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0}
+                    color={(data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
+                    hint="نسیه فاکتورهای همین بازه که هنوز تسویه نشده"
+                    strong
+                  />
+                  <AmountLine
+                    label="چک پرداخت‌نشده"
+                    amount={data.totals.invoice_pending_cheque ?? 0}
+                    color={(data.totals.invoice_pending_cheque ?? 0) > 0 ? "var(--admin-warning)" : "var(--admin-text)"}
+                    hint="چک صادره فاکتور که هنوز پاس یا ظهرنویسی نشده"
+                    strong
+                  />
+                  <AmountLine
+                    label="جمع پرداخت‌نشده"
+                    amount={
+                      (data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0) +
+                      (data.totals.invoice_pending_cheque ?? 0) +
+                      (data.totals.invoice_uncovered ?? 0)
+                    }
+                    color={
+                      (data.totals.invoice_open_credit ?? data.totals.invoice_unpaid ?? 0) +
+                        (data.totals.invoice_pending_cheque ?? 0) +
+                        (data.totals.invoice_uncovered ?? 0) >
+                      0
+                        ? "var(--admin-warning)"
+                        : "var(--admin-text)"
+                    }
+                    hint="جمع نسیه پرداخت‌نشده و چک پرداخت‌نشده فاکتورهای همین بازه"
+                    strong
+                  />
+                </Box>
                 {(data.totals.invoice_uncovered ?? 0) > 0 ? (
                   <AmountLine
                     label="بدون پوشش پرداخت"
