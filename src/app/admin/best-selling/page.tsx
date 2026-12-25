@@ -1,5 +1,5 @@
 ﻿"use client";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Box,
   Container,
@@ -19,6 +19,9 @@ import {
   Paper,
   Avatar,
   Button,
+  Checkbox,
+  FormControlLabel,
+  FormGroup,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { tableCellClasses } from "@mui/material/TableCell";
@@ -27,16 +30,36 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import PrintIcon from "@mui/icons-material/Print";
 import tokenCode from "@/app/coponent/tokenCode";
+import DatePicker from "react-multi-date-picker";
+import DateObject from "react-date-object";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
+import "react-multi-date-picker/styles/layouts/mobile.css";
+import { CHEQUE_DATE_PICKER_Z, chequeDatePickerBoxSx } from "@/app/admin/cheques/ChequeFormSheet";
+import { dateObjectToPayload } from "@/app/lib/cheques";
+import { readShopFeatures, SHOP_FEATURES_CHANGED_EVENT } from "@/app/lib/shopFeatures";
+
+type SoldKind = "product" | "produced_final" | "produced_semi" | "raw";
 
 interface BestSellingProduct {
   id: number;
   name: string;
-  image?: string;
+  image?: string | null;
   sale_price: number;
-  purchase_price: number;
+  purchase_price?: number;
   total_sold: number;
   quantity?: number;
+  kind?: SoldKind | string;
+  kind_label?: string;
+  unit_label?: string;
 }
+
+const KIND_OPTIONS: Array<{ key: SoldKind; label: string; produced?: boolean }> = [
+  { key: "product", label: "کالای عادی" },
+  { key: "produced_final", label: "کالای تولیدی آماده", produced: true },
+  { key: "produced_semi", label: "کالای تولیدی نیمه‌آماده", produced: true },
+  { key: "raw", label: "مواد اولیه", produced: true },
+];
 
 const formatNumber = (num: number) => {
   return new Intl.NumberFormat("fa-IR").format(num);
@@ -48,6 +71,24 @@ const escapePrintHtml = (value: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+
+function jalaliDateParam(date: DateObject | null): string {
+  const payload = dateObjectToPayload(date);
+  if (!payload) return "";
+  return `${payload.year}-${String(payload.month).padStart(2, "0")}-${String(payload.day).padStart(2, "0")}`;
+}
+
+function jalaliDateLabel(date: DateObject | null): string {
+  return date ? date.format("YYYY/MM/DD") : "";
+}
+
+function currentMonthStart(): DateObject {
+  return new DateObject({ calendar: persian, locale: persian_fa }).toFirstOfMonth();
+}
+
+function todayJalali(): DateObject {
+  return new DateObject({ calendar: persian, locale: persian_fa });
+}
 
 const StyledTableCell = styled(TableCell)(() => ({
   [`&.${tableCellClasses.head}`]: {
@@ -83,13 +124,15 @@ const StyledTableRow = styled(TableRow)(() => ({
   },
 }));
 
-function printBestSelling(products: BestSellingProduct[]) {
+function printBestSelling(products: BestSellingProduct[], meta: string) {
   const rows = products
     .map(
       (product, index) => `<tr>
         <td>${escapePrintHtml(formatNumber(index + 1))}</td>
         <td style="text-align:right">${escapePrintHtml(product.name || "")}</td>
+        <td>${escapePrintHtml(product.kind_label || "—")}</td>
         <td>${escapePrintHtml(formatNumber(product.total_sold || 0))}</td>
+        <td>${escapePrintHtml(product.unit_label || "—")}</td>
         <td>${escapePrintHtml(formatNumber(product.sale_price || 0))}</td>
         <td>${
           product.quantity !== undefined
@@ -104,47 +147,35 @@ function printBestSelling(products: BestSellingProduct[]) {
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <title>محصولات پرفروش</title>
+  <title>کالاهای فروش‌رفته</title>
   <style>
     @page { size: A4 portrait; margin: 10mm; }
     body { font-family: Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
     h1 { font-size: 15px; margin: 0 0 4px; }
-    .meta { font-size: 11px; color: #555; margin-bottom: 10px; }
+    .meta { font-size: 11px; color: #555; margin-bottom: 10px; line-height: 1.7; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
     th, td { border: 1px solid #bbb; padding: 5px 6px; text-align: center; }
     th { background: #f0f2f5; font-weight: 700; }
     td:nth-child(2) { text-align: right; }
-    col.rank { width: 8%; }
-    col.name { width: 44%; }
-    col.sold { width: 16%; }
-    col.price { width: 18%; }
-    col.stock { width: 14%; }
     @media print { body { padding: 0; } }
   </style>
 </head>
 <body>
-  <h1>محصولات پرفروش</h1>
-  <div class="meta">${escapePrintHtml(formatNumber(products.length))} محصول · مبالغ به تومان · ${escapePrintHtml(
-    new Date().toLocaleDateString("fa-IR"),
-  )}</div>
+  <h1>کالاهای فروش‌رفته</h1>
+  <div class="meta">${escapePrintHtml(meta)}</div>
   <table>
-    <colgroup>
-      <col class="rank" />
-      <col class="name" />
-      <col class="sold" />
-      <col class="price" />
-      <col class="stock" />
-    </colgroup>
     <thead>
       <tr>
         <th>رتبه</th>
-        <th>نام محصول</th>
-        <th>تعداد فروش</th>
+        <th>نام کالا</th>
+        <th>نوع</th>
+        <th>مقدار فروش</th>
+        <th>واحد</th>
         <th>قیمت</th>
         <th>موجودی</th>
       </tr>
     </thead>
-    <tbody>${rows || `<tr><td colspan="5">موردی نیست</td></tr>`}</tbody>
+    <tbody>${rows || `<tr><td colspan="7">موردی نیست</td></tr>`}</tbody>
   </table>
 </body>
 </html>`;
@@ -169,61 +200,105 @@ function printBestSelling(products: BestSellingProduct[]) {
 }
 
 export default function BestSellingPage() {
+  const [producedEnabled, setProducedEnabled] = useState(
+    () => readShopFeatures().produced_goods_enabled,
+  );
   const [products, setProducts] = useState<BestSellingProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState<DateObject | null>(() => currentMonthStart());
+  const [endDate, setEndDate] = useState<DateObject | null>(() => todayJalali());
+  const [selectedKinds, setSelectedKinds] = useState<Record<SoldKind, boolean>>({
+    product: true,
+    produced_final: true,
+    produced_semi: true,
+    raw: true,
+  });
 
   useEffect(() => {
-    const token = tokenCode();
-    const fetchBestSelling = async () => {
-      try {
-        setLoading(true);
-        const res = await apiRequestError(
-          "Get",
-          {},
-          {},
-          `/api/product/best-selling?limit=50`,
-          true,
-          true,
-          token,
-        );
-
-        if (res.hasError) {
-          console.error("Error fetching best selling products:", res.errorText);
-          setProducts([]);
-        } else {
-          const data = Array.isArray(res)
-            ? res
-            : Array.isArray(res.data)
-              ? res.data
-              : [];
-          setProducts(data);
-        }
-      } catch (error) {
-        console.error("Error fetching best selling products:", error);
-        setProducts([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchBestSelling();
+    const sync = () => setProducedEnabled(readShopFeatures().produced_goods_enabled);
+    sync();
+    window.addEventListener(SHOP_FEATURES_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(SHOP_FEATURES_CHANGED_EVENT, sync);
   }, []);
 
-  if (loading) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "50vh",
-          direction: "rtl",
-        }}
-      >
-        <CircularProgress sx={{ color: "var(--admin-accent)" }} />
-      </Box>
-    );
-  }
+  const visibleKindOptions = useMemo(
+    () => KIND_OPTIONS.filter((item) => producedEnabled || !item.produced),
+    [producedEnabled],
+  );
+
+  const selectedTypeKeys = useMemo(
+    () =>
+      visibleKindOptions
+        .filter((item) => selectedKinds[item.key])
+        .map((item) => item.key),
+    [selectedKinds, visibleKindOptions],
+  );
+
+  const rangeLabel = useMemo(() => {
+    const start = jalaliDateLabel(startDate);
+    const end = jalaliDateLabel(endDate);
+    if (start && end) return `${start} تا ${end}`;
+    if (start) return `از ${start}`;
+    if (end) return `تا ${end}`;
+    return "کل فروش";
+  }, [endDate, startDate]);
+
+  const load = useCallback(async () => {
+    const token = tokenCode();
+    if (selectedTypeKeys.length === 0) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
+    if (startDate && endDate && startDate.toDate().getTime() > endDate.toDate().getTime()) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const params = new URLSearchParams();
+      params.set("sold_only", "1");
+      params.set("limit", "5000");
+      params.set("types", selectedTypeKeys.join(","));
+      const start = jalaliDateParam(startDate);
+      const end = jalaliDateParam(endDate);
+      if (start) params.set("start_date", start);
+      if (end) params.set("end_date", end);
+
+      const res = await apiRequestError(
+        "Get",
+        {},
+        {},
+        `/api/product/best-selling?${params.toString()}`,
+        true,
+        true,
+        token,
+      );
+
+      if (res.hasError) {
+        setProducts([]);
+      } else {
+        const data = Array.isArray(res)
+          ? res
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        setProducts(data);
+      }
+    } catch {
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [endDate, selectedTypeKeys, startDate]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const printMeta = `${formatNumber(products.length)} کالا · ${rangeLabel} · مبالغ به تومان · ${new Date().toLocaleDateString("fa-IR")}`;
 
   return (
     <Box
@@ -264,30 +339,138 @@ export default function BestSellingPage() {
             </Typography>
           </Box>
 
-          {products.length > 0 && (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<PrintIcon sx={{ fontSize: 18 }} />}
-              onClick={() => printBestSelling(products)}
-              sx={{
-                borderColor: "rgba(55, 84, 165, 0.45)",
-                color: "var(--admin-text)",
-                fontSize: 12,
-                minHeight: 34,
-                px: 1.5,
-                "&:hover": {
-                  borderColor: "var(--admin-accent)",
-                  backgroundColor: "var(--admin-menu-hover)",
-                },
-              }}
-            >
-              پرینت
-            </Button>
-          )}
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<PrintIcon sx={{ fontSize: 18 }} />}
+            disabled={loading || products.length === 0}
+            onClick={() => printBestSelling(products, printMeta)}
+            sx={{
+              borderColor: "rgba(55, 84, 165, 0.45)",
+              color: "var(--admin-text)",
+              fontSize: 12,
+              minHeight: 34,
+              px: 1.5,
+              "&:hover": {
+                borderColor: "var(--admin-accent)",
+                backgroundColor: "var(--admin-menu-hover)",
+              },
+            }}
+          >
+            پرینت
+          </Button>
         </Box>
 
-        {products.length === 0 ? (
+        <Paper
+          elevation={0}
+          sx={{
+            p: 2,
+            mb: 2,
+            borderRadius: 2,
+            background: "var(--admin-surface)",
+            border: "1px solid rgba(55, 84, 165, 0.3)",
+          }}
+        >
+          <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13, mb: 1 }}>
+            نوع کالا
+          </Typography>
+          <FormGroup row sx={{ gap: 0.5, mb: 1.5 }}>
+            {visibleKindOptions.map((item) => (
+              <FormControlLabel
+                key={item.key}
+                control={
+                  <Checkbox
+                    checked={Boolean(selectedKinds[item.key])}
+                    onChange={() =>
+                      setSelectedKinds((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                    }
+                    sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }}
+                  />
+                }
+                label={
+                  <Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>{item.label}</Typography>
+                }
+              />
+            ))}
+          </FormGroup>
+
+          <Grid container spacing={1} alignItems="flex-end">
+            <Grid item xs={6} sm={4} md={3}>
+              <Typography sx={{ fontSize: 12, color: "var(--admin-text)", opacity: 0.75, mb: 0.5 }}>
+                از تاریخ
+              </Typography>
+              <Box sx={chequeDatePickerBoxSx}>
+                <DatePicker
+                  value={startDate}
+                  onChange={(next) => {
+                    setStartDate(next && !Array.isArray(next) ? (next as DateObject) : null);
+                  }}
+                  calendar={persian}
+                  locale={persian_fa}
+                  format="YYYY/MM/DD"
+                  calendarPosition="bottom-right"
+                  zIndex={CHEQUE_DATE_PICKER_Z}
+                  portal
+                  placeholder="از تاریخ"
+                  className="rmdp-mobile"
+                  containerStyle={{ width: "100%" }}
+                />
+              </Box>
+            </Grid>
+            <Grid item xs={6} sm={4} md={3}>
+              <Typography sx={{ fontSize: 12, color: "var(--admin-text)", opacity: 0.75, mb: 0.5 }}>
+                تا تاریخ
+              </Typography>
+              <Box sx={chequeDatePickerBoxSx}>
+                <DatePicker
+                  value={endDate}
+                  onChange={(next) => {
+                    setEndDate(next && !Array.isArray(next) ? (next as DateObject) : null);
+                  }}
+                  calendar={persian}
+                  locale={persian_fa}
+                  format="YYYY/MM/DD"
+                  calendarPosition="bottom-left"
+                  zIndex={CHEQUE_DATE_PICKER_Z}
+                  portal
+                  placeholder="تا تاریخ"
+                  className="rmdp-mobile"
+                  containerStyle={{ width: "100%" }}
+                />
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={4} md={3}>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() => {
+                  setStartDate(null);
+                  setEndDate(null);
+                }}
+                sx={{
+                  borderColor: "rgba(55, 84, 165, 0.45)",
+                  color: "var(--admin-text)",
+                  fontSize: 12,
+                  minHeight: 36,
+                }}
+              >
+                کل فروش
+              </Button>
+            </Grid>
+          </Grid>
+          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12, mt: 1.2 }}>
+            {rangeLabel}
+            {startDate && endDate && startDate.toDate().getTime() > endDate.toDate().getTime()
+              ? " — تاریخ شروع باید قبل از تاریخ پایان یا همان روز باشد."
+              : ""}
+          </Typography>
+        </Paper>
+
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "30vh" }}>
+            <CircularProgress sx={{ color: "var(--admin-accent)" }} />
+          </Box>
+        ) : products.length === 0 ? (
           <Box
             sx={{
               textAlign: "center",
@@ -310,7 +493,9 @@ export default function BestSellingPage() {
                 fontSize: 13,
               }}
             >
-              محصولی یافت نشد
+              {selectedTypeKeys.length === 0
+                ? "حداقل یک نوع کالا را انتخاب کنید."
+                : "در این بازه فروشی ثبت نشده است."}
             </Typography>
           </Box>
         ) : (
@@ -327,7 +512,7 @@ export default function BestSellingPage() {
               >
                 <Table
                   aria-label="best selling products table"
-                  sx={{ tableLayout: "fixed", minWidth: 720 }}
+                  sx={{ tableLayout: "fixed", minWidth: 860 }}
                 >
                   <TableHead>
                     <TableRow>
@@ -337,9 +522,12 @@ export default function BestSellingPage() {
                       <StyledTableCell align="center" sx={{ width: 56 }}>
                         تصویر
                       </StyledTableCell>
-                      <StyledTableCell align="right">نام محصول</StyledTableCell>
-                      <StyledTableCell align="center" sx={{ width: 110 }}>
-                        تعداد فروش
+                      <StyledTableCell align="right">نام کالا</StyledTableCell>
+                      <StyledTableCell align="center" sx={{ width: 150 }}>
+                        نوع
+                      </StyledTableCell>
+                      <StyledTableCell align="center" sx={{ width: 120 }}>
+                        مقدار فروش
                       </StyledTableCell>
                       <StyledTableCell align="center" sx={{ width: 140 }}>
                         قیمت
@@ -351,7 +539,7 @@ export default function BestSellingPage() {
                   </TableHead>
                   <TableBody>
                     {products.map((product, index) => (
-                      <StyledTableRow key={product.id}>
+                      <StyledTableRow key={`${product.kind || "product"}-${product.id}`}>
                         <StyledTableCell align="center">
                           <Chip
                             label={`#${index + 1}`}
@@ -399,6 +587,9 @@ export default function BestSellingPage() {
                           </Typography>
                         </StyledTableCell>
                         <StyledTableCell align="center">
+                          {product.kind_label || "کالای عادی"}
+                        </StyledTableCell>
+                        <StyledTableCell align="center">
                           <Typography
                             sx={{
                               color: "var(--admin-accent)",
@@ -407,6 +598,7 @@ export default function BestSellingPage() {
                             }}
                           >
                             {formatNumber(product.total_sold || 0)}
+                            {product.unit_label ? ` ${product.unit_label}` : ""}
                           </Typography>
                         </StyledTableCell>
                         <StyledTableCell align="center">
@@ -448,7 +640,7 @@ export default function BestSellingPage() {
             <Box sx={{ display: { xs: "block", md: "none" } }}>
               <Grid container spacing={2}>
                 {products.map((product, index) => (
-                  <Grid item xs={12} sm={6} key={product.id}>
+                  <Grid item xs={12} sm={6} key={`${product.kind || "product"}-${product.id}`}>
                     <Card
                       sx={{
                         backgroundColor: "var(--admin-surface)",
@@ -509,7 +701,7 @@ export default function BestSellingPage() {
                             color: "var(--admin-text)",
                             fontSize: "14px",
                             fontWeight: "600",
-                            marginBottom: "12px",
+                            marginBottom: "4px",
                             minHeight: "40px",
                             display: "-webkit-box",
                             WebkitLineClamp: 2,
@@ -518,6 +710,9 @@ export default function BestSellingPage() {
                           }}
                         >
                           {product.name}
+                        </Typography>
+                        <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12, mb: 1.5 }}>
+                          {product.kind_label || "کالای عادی"}
                         </Typography>
 
                         <Box
@@ -544,7 +739,8 @@ export default function BestSellingPage() {
                               fontWeight: "700",
                             }}
                           >
-                            تعداد فروش: {formatNumber(product.total_sold || 0)}
+                            مقدار فروش: {formatNumber(product.total_sold || 0)}
+                            {product.unit_label ? ` ${product.unit_label}` : ""}
                           </Typography>
                         </Box>
 

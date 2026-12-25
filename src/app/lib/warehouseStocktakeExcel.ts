@@ -1,6 +1,7 @@
 import { parseExcelFile } from "@/app/lib/productExcelImport";
 
 export type StocktakeWarehouseKey =
+  | "product"
   | "raw"
   | "produced_final"
   | "produced_semi"
@@ -26,6 +27,7 @@ export type StocktakeApplyItem = {
 };
 
 const WAREHOUSE_KEYS: StocktakeWarehouseKey[] = [
+  "product",
   "raw",
   "produced_final",
   "produced_semi",

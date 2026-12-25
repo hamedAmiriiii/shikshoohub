@@ -46,13 +46,14 @@ import {
   type RawMaterial,
 } from "@/app/lib/productionCosting";
 import { readShopFeatures, SHOP_FEATURES_CHANGED_EVENT } from "@/app/lib/shopFeatures";
+import { isProducedGoodItem } from "@/app/lib/catalogItems";
 import {
   downloadStocktakeExcel,
   parseStocktakeExcel,
   type StocktakeApplyItem,
 } from "@/app/lib/warehouseStocktakeExcel";
 
-type WarehouseKey = "raw" | "produced_final" | "produced_semi" | "consumable";
+type WarehouseKey = "product" | "raw" | "produced_final" | "produced_semi" | "consumable";
 
 type StockRow = {
   key: string;
@@ -69,6 +70,24 @@ type ConsumableRow = {
   unit_type?: string | null;
   stock?: number;
 };
+
+type ShopProductRow = {
+  id: number;
+  name?: string | null;
+  quantity?: number | string | null;
+  unit_type?: string | null;
+  is_active?: boolean | number | string | null;
+  item_type?: string | null;
+  produced_good_id?: number | string | null;
+};
+
+const WAREHOUSE_ORDER: WarehouseKey[] = [
+  "product",
+  "raw",
+  "produced_final",
+  "produced_semi",
+  "consumable",
+];
 
 type ProductionSheetDay = {
   key: string;
@@ -89,11 +108,47 @@ function currentProductionWeekDays(): ProductionSheetDay[] {
 }
 
 const WAREHOUSE_LABEL: Record<WarehouseKey, string> = {
+  product: "کالای عادی",
   raw: "انبار مواد اولیه",
   produced_final: "کالای تولیدی آماده",
   produced_semi: "کالای تولیدی نیمه‌آماده",
   consumable: "انبار مواد مصرفی",
 };
+
+function productUnitLabel(unitType?: string | null): string {
+  if (unitType === "kg") return "کیلو";
+  if (unitType === "meter") return "متر";
+  return "عدد";
+}
+
+function isInactiveProduct(item: ShopProductRow): boolean {
+  const value = item.is_active;
+  return value === false || value === 0 || value === "0";
+}
+
+async function fetchShopProducts(token: string): Promise<ShopProductRow[]> {
+  const perPage = 100;
+  const collected: ShopProductRow[] = [];
+  let page = 1;
+  let lastPage = 1;
+
+  do {
+    const res = await FetchWithJwtClient("GET", "/api/product", token, { page, per_page: perPage });
+    if (res && typeof res === "object" && (res as { hasError?: boolean }).hasError) {
+      throw new Error(getApiErrorMessage(res, "خطا در دریافت کالای عادی"));
+    }
+    const list = extractList<ShopProductRow>(res);
+    for (const item of list) {
+      if (isProducedGoodItem(item)) continue;
+      collected.push(item);
+    }
+    const reportedLast = Number((res as { last_page?: number })?.last_page || 0);
+    lastPage = reportedLast > 0 ? reportedLast : list.length < perPage ? page : page + 1;
+    page += 1;
+  } while (page <= lastPage && page <= 200);
+
+  return collected;
+}
 
 const StyledTableCell = styled(TableCell)(() => ({
   [`&.${tableCellClasses.head}`]: {
@@ -307,11 +362,13 @@ export default function WarehouseStocktakePage() {
     () => readShopFeatures().produced_goods_enabled,
   );
   const [selected, setSelected] = useState<Record<WarehouseKey, boolean>>({
-    raw: true,
-    produced_final: true,
-    produced_semi: true,
-    consumable: true,
+    product: false,
+    raw: false,
+    produced_final: false,
+    produced_semi: false,
+    consumable: false,
   });
+  const [productStatus, setProductStatus] = useState({ active: false, inactive: false });
   const [hideStock, setHideStock] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -327,7 +384,14 @@ export default function WarehouseStocktakePage() {
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [producedGoods, setProducedGoods] = useState<ProducedGood[]>([]);
   const [consumables, setConsumables] = useState<ConsumableRow[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [products, setProducts] = useState<ShopProductRow[]>([]);
+  const [loadedSources, setLoadedSources] = useState({
+    product: false,
+    raw: false,
+    produced: false,
+    consumable: false,
+  });
+  const [loaded, setLoaded] = useState(true);
   const [productionPrinting, setProductionPrinting] = useState(false);
 
   useEffect(() => {
@@ -338,77 +402,112 @@ export default function WarehouseStocktakePage() {
   }, []);
 
   useEffect(() => {
-    setSelected((prev) => {
-      if (!producedEnabled) {
-        return { ...prev, raw: false, produced_final: false, produced_semi: false };
-      }
-      if (!prev.raw && !prev.produced_final && !prev.produced_semi) {
-        return { ...prev, raw: true, produced_final: true, produced_semi: true };
-      }
-      return prev;
-    });
-  }, [producedEnabled]);
-
-  const load = useCallback(async () => {
-    const token = tokenCode();
-    if (!token) {
-      toast.error("لطفاً وارد شوید");
-      return;
-    }
-    setLoading(true);
-    try {
-      const tasks: Array<Promise<unknown>> = [
-        producedEnabled
-          ? FetchWithJwtClient("GET", "/api/raw-materials", token)
-          : Promise.resolve(null),
-        producedEnabled
-          ? FetchWithJwtClient("GET", "/api/produced-goods", token)
-          : Promise.resolve(null),
-        FetchWithJwtClient("GET", "/api/consumable-materials", token),
-      ];
-
-      const [rawRes, producedRes, consumableRes] = await Promise.all(tasks);
-
-      if (rawRes && typeof rawRes === "object" && (rawRes as { hasError?: boolean }).hasError) {
-        toast.error(getApiErrorMessage(rawRes, "خطا در دریافت مواد اولیه"));
-        setRawMaterials([]);
-      } else if (rawRes) {
-        setRawMaterials(extractList<RawMaterial>(rawRes));
-      } else {
-        setRawMaterials([]);
-      }
-
-      if (producedRes && typeof producedRes === "object" && (producedRes as { hasError?: boolean }).hasError) {
-        toast.error(getApiErrorMessage(producedRes, "خطا در دریافت کالای تولیدی"));
-        setProducedGoods([]);
-      } else if (producedRes) {
-        setProducedGoods(extractList<ProducedGood>(producedRes));
-      } else {
-        setProducedGoods([]);
-      }
-
-      if (
-        consumableRes &&
-        typeof consumableRes === "object" &&
-        (consumableRes as { hasError?: boolean }).hasError
-      ) {
-        toast.error(getApiErrorMessage(consumableRes, "خطا در دریافت مواد مصرفی"));
-        setConsumables([]);
-      } else if (consumableRes) {
-        setConsumables(extractList<ConsumableRow>(consumableRes));
-      } else {
-        setConsumables([]);
-      }
-
-      setActualByKey({});
-      setLoaded(true);
-    } finally {
-      setLoading(false);
+    if (!producedEnabled) {
+      setSelected((prev) => ({ ...prev, raw: false, produced_final: false, produced_semi: false }));
     }
   }, [producedEnabled]);
+
+  const load = useCallback(
+    async (force = false) => {
+      const needProduct = selected.product && (force || !loadedSources.product);
+      const needRaw = producedEnabled && selected.raw && (force || !loadedSources.raw);
+      const needProduced =
+        producedEnabled &&
+        (selected.produced_final || selected.produced_semi) &&
+        (force || !loadedSources.produced);
+      const needConsumable = selected.consumable && (force || !loadedSources.consumable);
+
+      if (!needProduct && !needRaw && !needProduced && !needConsumable) {
+        setLoaded(true);
+        return;
+      }
+
+      const token = tokenCode();
+      if (!token) {
+        toast.error("لطفاً وارد شوید");
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const [productResult, rawRes, producedRes, consumableRes] = await Promise.all([
+          needProduct
+            ? fetchShopProducts(token).then(
+                (list) => ({ ok: true as const, list }),
+                (error: unknown) => ({
+                  ok: false as const,
+                  message: error instanceof Error ? error.message : "خطا در دریافت کالای عادی",
+                }),
+              )
+            : Promise.resolve(null),
+          needRaw ? FetchWithJwtClient("GET", "/api/raw-materials", token) : Promise.resolve(null),
+          needProduced ? FetchWithJwtClient("GET", "/api/produced-goods", token) : Promise.resolve(null),
+          needConsumable
+            ? FetchWithJwtClient("GET", "/api/consumable-materials", token)
+            : Promise.resolve(null),
+        ]);
+
+        if (productResult) {
+          if (!productResult.ok) {
+            toast.error(productResult.message);
+            setProducts([]);
+          } else {
+            setProducts(productResult.list);
+          }
+          setLoadedSources((prev) => ({ ...prev, product: true }));
+        }
+
+        if (needRaw) {
+          if (rawRes && typeof rawRes === "object" && (rawRes as { hasError?: boolean }).hasError) {
+            toast.error(getApiErrorMessage(rawRes, "خطا در دریافت مواد اولیه"));
+            setRawMaterials([]);
+          } else if (rawRes) {
+            setRawMaterials(extractList<RawMaterial>(rawRes));
+          } else {
+            setRawMaterials([]);
+          }
+          setLoadedSources((prev) => ({ ...prev, raw: true }));
+        }
+
+        if (needProduced) {
+          if (producedRes && typeof producedRes === "object" && (producedRes as { hasError?: boolean }).hasError) {
+            toast.error(getApiErrorMessage(producedRes, "خطا در دریافت کالای تولیدی"));
+            setProducedGoods([]);
+          } else if (producedRes) {
+            setProducedGoods(extractList<ProducedGood>(producedRes));
+          } else {
+            setProducedGoods([]);
+          }
+          setLoadedSources((prev) => ({ ...prev, produced: true }));
+        }
+
+        if (needConsumable) {
+          if (
+            consumableRes &&
+            typeof consumableRes === "object" &&
+            (consumableRes as { hasError?: boolean }).hasError
+          ) {
+            toast.error(getApiErrorMessage(consumableRes, "خطا در دریافت مواد مصرفی"));
+            setConsumables([]);
+          } else if (consumableRes) {
+            setConsumables(extractList<ConsumableRow>(consumableRes));
+          } else {
+            setConsumables([]);
+          }
+          setLoadedSources((prev) => ({ ...prev, consumable: true }));
+        }
+
+        if (force) setActualByKey({});
+        setLoaded(true);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadedSources, producedEnabled, selected],
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
 
   const productionDays = useMemo(() => currentProductionWeekDays(), []);
@@ -429,6 +528,22 @@ export default function WarehouseStocktakePage() {
   const rows = useMemo(() => {
     const list: StockRow[] = [];
     const q = search.trim().toLowerCase();
+
+    if (selected.product && (productStatus.active || productStatus.inactive)) {
+      for (const item of products) {
+        const inactive = isInactiveProduct(item);
+        if (inactive && !productStatus.inactive) continue;
+        if (!inactive && !productStatus.active) continue;
+        list.push({
+          key: `p-${item.id}`,
+          warehouse: "product",
+          id: item.id,
+          name: item.name || "—",
+          unitLabel: productUnitLabel(item.unit_type),
+          qty: Number(item.quantity) || 0,
+        });
+      }
+    }
 
     if (producedEnabled && selected.raw) {
       for (const item of rawMaterials) {
@@ -495,14 +610,17 @@ export default function WarehouseStocktakePage() {
 
     return filtered.sort((a, b) => {
       if (a.warehouse !== b.warehouse) {
-        return a.warehouse.localeCompare(b.warehouse);
+        return WAREHOUSE_ORDER.indexOf(a.warehouse) - WAREHOUSE_ORDER.indexOf(b.warehouse);
       }
       return a.name.localeCompare(b.name, "fa");
     });
   }, [
     consumables,
+    productStatus.active,
+    productStatus.inactive,
     producedEnabled,
     producedGoods,
+    products,
     rawMaterials,
     search,
     selected,
@@ -511,7 +629,7 @@ export default function WarehouseStocktakePage() {
   const selectedWarehouseLabels = useMemo(
     () =>
       (Object.keys(selected) as WarehouseKey[])
-        .filter((key) => selected[key] && (producedEnabled || key === "consumable"))
+        .filter((key) => selected[key] && (producedEnabled || key === "consumable" || key === "product"))
         .map((key) => WAREHOUSE_LABEL[key]),
     [producedEnabled, selected],
   );
@@ -528,14 +646,44 @@ export default function WarehouseStocktakePage() {
     setSelected((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handlePrintProduction = () => {
-    if (productionSheetRows.length === 0) {
-      toast.info("کالای آماده یا نیمه‌آماده‌ای برای گزارش تولید نیست");
+  const handlePrintProduction = async () => {
+    if (!producedEnabled) {
+      toast.info("کالای تولیدی برای این فروشگاه فعال نیست");
       return;
     }
     setProductionPrinting(true);
     try {
-      printProductionSheet(productionDays, productionSheetRows);
+      let goods = producedGoods;
+      if (!loadedSources.produced) {
+        const token = tokenCode();
+        if (!token) {
+          toast.error("لطفاً وارد شوید");
+          return;
+        }
+        const producedRes = await FetchWithJwtClient("GET", "/api/produced-goods", token);
+        if (producedRes && typeof producedRes === "object" && (producedRes as { hasError?: boolean }).hasError) {
+          toast.error(getApiErrorMessage(producedRes, "خطا در دریافت کالای تولیدی"));
+          return;
+        }
+        goods = extractList<ProducedGood>(producedRes);
+        setProducedGoods(goods);
+        setLoadedSources((prev) => ({ ...prev, produced: true }));
+      }
+      const sheetRows: ProductionSheetRow[] = goods.map((item) => ({
+        id: item.id,
+        name: item.name || "—",
+        kind: isFinalProducedGood(item) ? "final" : "semi",
+        unit_label: materialUnitLabel(item),
+      }));
+      sheetRows.sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === "final" ? -1 : 1;
+        return a.name.localeCompare(b.name, "fa");
+      });
+      if (sheetRows.length === 0) {
+        toast.info("کالای آماده یا نیمه‌آماده‌ای برای گزارش تولید نیست");
+        return;
+      }
+      printProductionSheet(productionDays, sheetRows);
     } finally {
       window.setTimeout(() => setProductionPrinting(false), 500);
     }
@@ -740,13 +888,14 @@ export default function WarehouseStocktakePage() {
       setPreviewOpen(false);
       setPreviewItems([]);
       setActualByKey({});
-      await load();
+      await load(true);
     } finally {
       setApplying(false);
     }
   };
 
   const warehouseOptions: Array<{ key: WarehouseKey; disabled?: boolean }> = [
+    { key: "product" },
     { key: "raw", disabled: !producedEnabled },
     { key: "produced_final", disabled: !producedEnabled },
     { key: "produced_semi", disabled: !producedEnabled },
@@ -801,7 +950,7 @@ export default function WarehouseStocktakePage() {
             startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <RefreshIcon />}
             disabled={loading || applying}
             onClick={() => {
-              void load();
+              void load(true);
             }}
             sx={{
               color: "var(--admin-text)",
@@ -853,8 +1002,10 @@ export default function WarehouseStocktakePage() {
           <Button
             variant="outlined"
             startIcon={productionPrinting ? <CircularProgress size={16} color="inherit" /> : <PrintIcon />}
-            disabled={productionPrinting || loading || !producedEnabled || productionSheetRows.length === 0}
-            onClick={handlePrintProduction}
+            disabled={productionPrinting || loading || !producedEnabled}
+            onClick={() => {
+              void handlePrintProduction();
+            }}
             sx={{
               color: "var(--admin-text)",
               borderColor: "var(--admin-border)",
@@ -916,6 +1067,37 @@ export default function WarehouseStocktakePage() {
             />
           ))}
         </FormGroup>
+
+        {selected.product ? (
+          <FormGroup row sx={{ gap: 0.5, mb: 1.5 }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={productStatus.active}
+                  onChange={() => setProductStatus((prev) => ({ ...prev, active: !prev.active }))}
+                  sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }}
+                />
+              }
+              label={<Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>کالاهای فعال</Typography>}
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={productStatus.inactive}
+                  onChange={() => setProductStatus((prev) => ({ ...prev, inactive: !prev.inactive }))}
+                  sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }}
+                />
+              }
+              label={<Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>کالاهای غیرفعال</Typography>}
+            />
+          </FormGroup>
+        ) : null}
+
+        {selected.product && !productStatus.active && !productStatus.inactive ? (
+          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12, mb: 1.5 }}>
+            برای نمایش کالای عادی، فعال یا غیرفعال را انتخاب کنید.
+          </Typography>
+        ) : null}
 
         {!producedEnabled ? (
           <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12, mb: 1.5 }}>
@@ -1007,7 +1189,9 @@ export default function WarehouseStocktakePage() {
             موردی برای نمایش نیست
           </Typography>
           <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>
-            حداقل یک انبار را انتخاب کنید یا عبارت جستجو را تغییر دهید.
+            {selected.product && !productStatus.active && !productStatus.inactive
+              ? "برای نمایش کالای عادی، فعال یا غیرفعال را انتخاب کنید."
+              : "حداقل یک انبار را انتخاب کنید یا عبارت جستجو را تغییر دهید."}
           </Typography>
         </Paper>
       ) : (
@@ -1139,7 +1323,11 @@ export default function WarehouseStocktakePage() {
             </Box>
           </Box>
 
-          {productionSheetRows.length === 0 ? (
+          {!loadedSources.produced ? (
+            <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>
+              برای دیدن برگه، کالای تولیدی آماده یا نیمه‌آماده را انتخاب کنید، یا چاپ آمار تولید را بزنید.
+            </Typography>
+          ) : productionSheetRows.length === 0 ? (
             <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>
               کالای آماده یا نیمه‌آماده‌ای ثبت نشده است.
             </Typography>
