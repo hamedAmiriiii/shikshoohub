@@ -30,6 +30,8 @@ import {
   AccountingTableRow,
   accountingFieldSx,
 } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 export default function TrialBalancePage() {
   const [from, setFrom] = useState<DateObject | null>(null);
@@ -65,14 +67,46 @@ export default function TrialBalancePage() {
       title="تراز آزمایشی"
       subtitle={report ? `${report.from || "از ابتدا"} تا ${report.to || "امروز"}` : "گردش و مانده از آرتیکل سند"}
       actions={
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={load}
-          sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
-        >
-          بروزرسانی
-        </Button>
+        <>
+          <AdminReportPrintButton
+            disabled={!report || loading}
+            onClick={() => {
+              if (!report) return;
+              printAdminReport({
+                title: "تراز آزمایشی",
+                subtitle: `${report.from || "از ابتدا"} تا ${report.to || "امروز"} · مبالغ به تومان`,
+                columns: ["کد", "حساب", "گردش بدهکار", "گردش بستانکار", "مانده بدهکار", "مانده بستانکار"],
+                rows: [
+                  ...report.rows.map((row) => [
+                    row.code,
+                    row.name,
+                    formatAccountingMoney(row.debit_turnover),
+                    formatAccountingMoney(row.credit_turnover),
+                    formatAccountingMoney(row.debit_balance),
+                    formatAccountingMoney(row.credit_balance),
+                  ]),
+                  [
+                    "",
+                    "جمع",
+                    formatAccountingMoney(report.totals.debit_turnover),
+                    formatAccountingMoney(report.totals.credit_turnover),
+                    formatAccountingMoney(report.totals.debit_balance),
+                    formatAccountingMoney(report.totals.credit_balance),
+                  ],
+                ],
+                landscape: true,
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={load}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            بروزرسانی
+          </Button>
+        </>
       }
     >
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr auto" }, mb: 2, alignItems: "center" }}>

@@ -13,6 +13,8 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import {
   fetchShopHealth,
@@ -198,15 +200,43 @@ export default function SmartReviewPage() {
             داده‌های ثبت‌شده فروشگاه را چک می‌کند: ورود اشتباه، کار ناقص، یا ناسازگاری محاسبه.
           </Typography>
         </Box>
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={() => void load()}
-          disabled={loading || actionBusy}
-          sx={adminButtonStartIconSx}
-        >
-          بررسی دوباره
-        </Button>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <AdminReportPrintButton
+            disabled={!data || loading}
+            onClick={() => {
+              if (!data) return;
+              printAdminReport({
+                title: "بررسی هوشمند",
+                subtitle: data.headline,
+                summary: [
+                  { label: "فروش بررسی‌شده", value: formatAdminPrintNumber(data.summary.sales_count) },
+                  { label: "مورد جدی", value: formatAdminPrintNumber(data.summary.error_count) },
+                  { label: "هشدار", value: formatAdminPrintNumber(data.summary.warning_count) },
+                  { label: "نکته", value: formatAdminPrintNumber(data.summary.info_count) },
+                ],
+                columns: ["شدت", "دسته", "عنوان", "تعداد", "شرح", "اقدام"],
+                rows: data.findings.map((finding) => [
+                  SEVERITY_LABEL[finding.severity] || finding.severity,
+                  CATEGORY_LABEL[finding.category] || finding.category,
+                  finding.title,
+                  formatAdminPrintNumber(finding.count),
+                  finding.detail,
+                  finding.how_to_fix,
+                ]),
+                landscape: true,
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={() => void load()}
+            disabled={loading || actionBusy}
+            sx={adminButtonStartIconSx}
+          >
+            بررسی دوباره
+          </Button>
+        </Box>
       </Box>
 
       {loading ? (

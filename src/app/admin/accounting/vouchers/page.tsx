@@ -55,6 +55,8 @@ import {
   accountingFieldSx,
   accountingPaginationSx,
 } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 function statusChip(voucher: AccountingVoucher) {
   const label = accountingVoucherStatusLabel(voucher);
@@ -177,6 +179,26 @@ function AccountingVouchersPage() {
       subtitle={`${new Intl.NumberFormat("fa-IR").format(total)} سند`}
       actions={
         <>
+          <AdminReportPrintButton
+            disabled={loading || rows.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "اسناد حسابداری",
+                subtitle: `صفحه ${page} · مبالغ به تومان`,
+                columns: ["شماره", "تاریخ", "شرح", "منبع", "بدهکار", "بستانکار", "وضعیت"],
+                rows: rows.map((row) => [
+                  row.number,
+                  row.date,
+                  row.description || "—",
+                  accountingSourceLabel(row.source_type),
+                  formatAccountingMoney(row.debit_total),
+                  formatAccountingMoney(row.credit_total),
+                  row.status_label || "—",
+                ]),
+                landscape: true,
+              });
+            }}
+          />
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}

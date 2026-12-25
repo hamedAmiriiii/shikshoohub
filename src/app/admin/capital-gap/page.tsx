@@ -22,6 +22,8 @@ import "react-toastify/dist/ReactToastify.css";
 import { apiRequestError } from "@/app/lib/apiRequestError/client";
 import tokenCode from "@/app/coponent/tokenCode";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { todayJalaliDateObject } from "@/app/lib/cheques";
 
 type CapitalGapRow = {
@@ -211,14 +213,28 @@ export default function CapitalGapPage() {
 
   return (
     <Box sx={{ ...adminPageSx, direction: "rtl", pb: "100px" }}>
-      <Box sx={{ mb: 2 }}>
-        <Typography sx={{ color: "var(--admin-text)", fontSize: 16, fontWeight: 800 }}>
-          شکاف سرمایه / سرمایه اولیه
-        </Typography>
-        <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12.5, mt: 0.4, lineHeight: 1.6 }}>
-          جمع هزینه و فاکتور خرید منهای فروش قابل‌استفاده؛ مقایسه با سرمایه ثبت‌شده در دفتر (۳۱۱) و بدهی باز
-          بستانکاران.
-        </Typography>
+      <Box sx={{ mb: 2, display: "flex", justifyContent: "space-between", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <Box>
+          <Typography sx={{ color: "var(--admin-text)", fontSize: 16, fontWeight: 800 }}>
+            شکاف سرمایه / سرمایه اولیه
+          </Typography>
+          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12.5, mt: 0.4, lineHeight: 1.6 }}>
+            جمع هزینه و فاکتور خرید منهای فروش قابل‌استفاده؛ مقایسه با سرمایه ثبت‌شده در دفتر (۳۱۱) و بدهی باز
+            بستانکاران.
+          </Typography>
+        </Box>
+        <AdminReportPrintButton
+          disabled={!data || loading}
+          onClick={() => {
+            if (!data) return;
+            printAdminReport({
+              title: "شکاف سرمایه",
+              subtitle: data.meta?.period_label ? `بازه: ${data.meta.period_label}` : "مبالغ به تومان",
+              columns: ["ردیف", "شرح", "مبلغ"],
+              rows: rows.map((row) => [formatAdminPrintNumber(row.index), row.label, formatAdminPrintNumber(row.amount)]),
+            });
+          }}
+        />
       </Box>
 
       <Box

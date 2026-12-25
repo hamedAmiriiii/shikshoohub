@@ -45,6 +45,8 @@ import { paymentTypeLabel } from "./types";
 import BottomSheet from "@/app/coponent/BottomSheet";
 import SafeBarcodeScanner from "@/app/coponent/SafeBarcodeScanner";
 import { isIranMobile, normalizeIranMobile, purchaseReturnCreditMessage } from "@/app/lib/purchaseReturns";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 const StyledTableCell = styled(TableCell)(() => ({
   [`&.${tableCellClasses.head}`]: {
@@ -496,6 +498,31 @@ export default function ReturnedProductsPage() {
           </Box>
 
           <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+            <AdminReportPrintButton
+              disabled={loading || rows.length === 0}
+              onClick={() => {
+                printAdminReport({
+                  title: "برگشت کالا",
+                  subtitle: monthFilter
+                    ? `${monthFilter.month_name} ${monthFilter.year} · مبالغ به تومان`
+                    : "مبالغ به تومان",
+                  summary: [
+                    { label: "تعداد", value: formatAdminPrintNumber(monthTotals.count) },
+                    { label: "جمع فروش برگشتی", value: formatAdminPrintNumber(monthTotals.sale) },
+                  ],
+                  columns: ["تاریخ", "کالا", "تعداد", "مبلغ فروش", "مشتری", "نوع پرداخت"],
+                  rows: rows.map((row) => [
+                    row.date_jalali || row.date || "—",
+                    row.product_name || "—",
+                    formatAdminPrintNumber(row.quantity || 0),
+                    formatAdminPrintNumber(row.return_sale_total || 0),
+                    row.phone || "—",
+                    paymentTypeLabel(row.payment_type),
+                  ]),
+                  landscape: true,
+                });
+              }}
+            />
             <Paper
               sx={{
                 display: "flex",

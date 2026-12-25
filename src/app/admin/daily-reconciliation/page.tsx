@@ -36,6 +36,8 @@ import { apiRequestError } from "@/app/lib/apiRequestError/client";
 import tokenCode from "@/app/coponent/tokenCode";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 const StyledTableCell = styled(TableCell)(() => ({
   [`&.${tableCellClasses.head}`]: {
@@ -1205,6 +1207,45 @@ export default function DailyReconciliationPage() {
                 flexShrink: 0,
               }}
             >
+              <AdminReportPrintButton
+                disabled={loading || visibleRows.length === 0}
+                onClick={() => {
+                  printAdminReport({
+                    title: "تطبیق روزانه",
+                    subtitle: monthFilter
+                      ? `${monthFilter.month_name} ${monthFilter.year} · مبالغ به تومان`
+                      : "مبالغ به تومان",
+                    columns: [
+                      "تاریخ",
+                      "فروش",
+                      "وصول",
+                      "نقد",
+                      "کارت",
+                      ...shopAccounts.map((account) => account.name),
+                      "اختلاف روزانه",
+                      "اختلاف تجمعی",
+                      "یادداشت",
+                    ],
+                    rows: visibleRows.map((row) => [
+                      row.date_jalali || row.date,
+                      formatAdminPrintNumber(row.sales?.total_sales || 0),
+                      formatAdminPrintNumber(row.sales?.total_collected || 0),
+                      formatAdminPrintNumber(row.sales?.cash_amount || 0),
+                      formatAdminPrintNumber(row.sales?.card_amount || 0),
+                      ...shopAccounts.map((account) => {
+                        const deposit = row.deposits?.account_deposits?.find(
+                          (item) => item.shop_account_id === account.id,
+                        );
+                        return formatAdminPrintNumber(deposit?.amount || 0);
+                      }),
+                      row.daily_discrepancy == null ? "—" : formatAdminPrintNumber(row.daily_discrepancy),
+                      row.cumulative_discrepancy == null ? "—" : formatAdminPrintNumber(row.cumulative_discrepancy),
+                      row.notes || "—",
+                    ]),
+                    landscape: true,
+                  });
+                }}
+              />
               <Paper
                 sx={{
                   display: "flex",

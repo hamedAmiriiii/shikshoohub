@@ -30,6 +30,8 @@ import {
   AccountingTableCell,
   AccountingTableRow,
 } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 function Section({
   title,
@@ -94,14 +96,53 @@ export default function BalanceSheetPage() {
       title="ترازنامه"
       subtitle="دارایی = بدهی + سرمایه + سود جاری. عدد دفتر را با اختلاف نقد عوض نکنید."
       actions={
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={load}
-          sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
-        >
-          بروزرسانی
-        </Button>
+        <>
+          <AdminReportPrintButton
+            disabled={!report || loading}
+            onClick={() => {
+              if (!report) return;
+              const sectionRows = (title: string, total: number, section: typeof report.assets.rows) => [
+                [title, "", formatAccountingMoney(total)],
+                ...section.map((row) => [
+                  title,
+                  `${row.code}${row.name ? ` — ${row.name}` : ""}`,
+                  formatAccountingMoney(row.debit_balance ?? row.credit_balance ?? 0),
+                ]),
+              ];
+              printAdminReport({
+                title: "ترازنامه",
+                subtitle: `تا ${report.as_of || "امروز"} · مبالغ به تومان`,
+                summary: [
+                  { label: "دارایی", value: formatAccountingMoney(report.equation.assets) },
+                  { label: "بدهی‌سرمایه‌سود", value: formatAccountingMoney(report.equation.liabilities_equity_profit) },
+                  { label: report.current_profit_label || "سود جاری", value: formatAccountingMoney(report.current_profit) },
+                ],
+                columns: ["بخش", "حساب", "مانده"],
+                rows: [
+                  ...sectionRows("دارایی‌ها", report.assets.total, report.assets.rows),
+                  ...sectionRows("بدهی‌ها", report.liabilities.total, report.liabilities.rows),
+                  ...sectionRows("سرمایه", report.equity.total, report.equity.rows),
+                  ...report.cash_compare.map((row) => [
+                    "تطبیق نقد",
+                    `${row.code} ${row.name || ""}`.trim(),
+                    `دفتر ${formatAccountingMoney(row.ledger_balance)} · عملیات ${
+                      row.operational_balance == null ? "—" : formatAccountingMoney(row.operational_balance)
+                    } · اختلاف ${row.difference == null ? "—" : formatAccountingMoney(row.difference)}`,
+                  ]),
+                ],
+                landscape: true,
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={load}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            بروزرسانی
+          </Button>
+        </>
       }
     >
       <Box sx={{ maxWidth: 280, mb: 2 }}>

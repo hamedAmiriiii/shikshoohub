@@ -39,6 +39,8 @@ import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { formatAmountNumber, parseAmountInput } from "@/app/lib/amountInput";
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 type ConsumableLot = {
   id: number;
@@ -377,11 +379,50 @@ export default function ConsumablesPage() {
     <Box sx={{ ...adminPageSx, pt: { xs: 1.25, md: 2 }, pb: { xs: "100px", md: 4 } }}>
       <ToastContainer position="top-center" autoClose={2500} rtl />
       <Container maxWidth="xl" sx={{ px: { xs: 1.25, md: 2 } }}>
-        <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 0.75 }}>
+        <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
           <Inventory2Icon sx={{ fontSize: 20, color: "var(--admin-accent)" }} />
-          <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)" }}>
+          <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)", flex: 1 }}>
             انبار مواد مصرفی
           </Typography>
+          <AdminReportPrintButton
+            disabled={loading || (tab === 0 ? materials.length === 0 : history.length === 0)}
+            onClick={() => {
+              if (tab === 1) {
+                printAdminReport({
+                  title: "برداشت مواد مصرفی",
+                  subtitle: "مبالغ به تومان",
+                  summary: [
+                    { label: "تعداد", value: formatAdminPrintNumber(historySummary.count) },
+                    { label: "جمع هزینه", value: formatAdminPrintNumber(historySummary.total_cost) },
+                  ],
+                  columns: ["قلم", "مقدار", "هزینه", "تاریخ", "یادداشت"],
+                  rows: history.map((row) => [
+                    row.material_name || "—",
+                    formatAdminPrintNumber(row.quantity || 0),
+                    formatAdminPrintNumber(row.total_cost || 0),
+                    row.withdrawn_at || "—",
+                    row.note || "—",
+                  ]),
+                });
+                return;
+              }
+              printAdminReport({
+                title: "انبار مواد مصرفی",
+                subtitle: "مبالغ به تومان",
+                summary: [
+                  { label: "تعداد قلم", value: formatAdminPrintNumber(totals.count) },
+                  { label: "ارزش موجودی", value: formatAdminPrintNumber(totals.value) },
+                ],
+                columns: ["نام", "موجودی", "ارزش", "قیمت واحد"],
+                rows: materials.map((row) => [
+                  row.name,
+                  formatAdminPrintNumber(row.stock || 0),
+                  formatAdminPrintNumber(row.stock_value || 0),
+                  row.next_unit_cost == null ? "—" : formatAdminPrintNumber(row.next_unit_cost),
+                ]),
+              });
+            }}
+          />
         </Box>
 
         <Box

@@ -10,6 +10,8 @@ import InstallmentCard from "./installmentCard";
 import BottomSheetModal from "@/app/coponent/BottomSheetModal";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { formatAmountInput, formatAmountNumber, parseAmountInput } from "@/app/lib/amountInput";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { fetchAdminPrintRows, formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 export default function InstallmentsPage() {
     const [filterMode, setFilterMode] = useState<'all' | 'unpaid' | 'paid'>('unpaid');
@@ -233,6 +235,40 @@ export default function InstallmentsPage() {
                     hidePrintAction
                     customActions={
                         <Box sx={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                            <AdminReportPrintButton
+                              onClick={() => {
+                                void fetchAdminPrintRows(buildUrl()).then((list) => {
+                                  printAdminReport({
+                                    title: "لیست اقساط",
+                                    subtitle: "مبالغ به تومان",
+                                    columns: ["شماره قسط", "وضعیت", "مبلغ", "سررسید", "پرداخت", "تلفن"],
+                                    rows: list.map((item) => {
+                                      const row = item as {
+                                        installment_number?: number;
+                                        is_paid?: boolean;
+                                        amount?: number | string;
+                                        due_date_jalali?: string;
+                                        paid_at_jalali?: string;
+                                        purchase?: { phone?: string };
+                                      };
+                                      const amount =
+                                        typeof row.amount === "string"
+                                          ? parseFloat(row.amount.replace(/,/g, ""))
+                                          : Number(row.amount || 0);
+                                      return [
+                                        `قسط ${row.installment_number ?? "—"}`,
+                                        row.is_paid ? "پرداخت شده" : "پرداخت نشده",
+                                        formatAdminPrintNumber(Number.isFinite(amount) ? amount : 0),
+                                        row.due_date_jalali || "—",
+                                        row.paid_at_jalali || "—",
+                                        row.purchase?.phone || "—",
+                                      ];
+                                    }),
+                                    landscape: true,
+                                  });
+                                });
+                              }}
+                            />
                             {hasActiveFilters() && (
                                 <IconButton
                                     onClick={handleClearFilters}

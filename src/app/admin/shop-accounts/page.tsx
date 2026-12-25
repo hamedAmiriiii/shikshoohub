@@ -47,6 +47,8 @@ import { AccountingJalaliDateField } from "@/app/admin/accounting/ui";
 import ShopAccountBalanceAdjustLog from "@/app/admin/ShopAccountBalanceAdjustLog";
 import ShopAccountHistoryDialog from "@/app/admin/ShopAccountHistoryDialog";
 import { adminButtonStartIconSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import DateObject from "react-date-object";
 
 const formatNumber = (num: number) =>
@@ -402,7 +404,23 @@ export default function ShopAccountsPage() {
               </Typography>
             </Box>
           </Box>
-          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+            <AdminReportPrintButton
+              disabled={loading || accounts.length === 0}
+              onClick={() => {
+                printAdminReport({
+                  title: "حساب‌های فروشگاه",
+                  subtitle: "مبالغ به تومان",
+                  columns: ["نام", "نوع", "مانده", "وضعیت"],
+                  rows: accounts.map((account) => [
+                    account.name,
+                    account.type || "—",
+                    formatAdminPrintNumber(account.balance || 0),
+                    account.is_active === false ? "غیرفعال" : "فعال",
+                  ]),
+                });
+              }}
+            />
             <Button
               variant="outlined"
               startIcon={<RefreshIcon />}

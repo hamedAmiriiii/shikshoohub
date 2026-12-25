@@ -25,6 +25,8 @@ import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { formatKg, materialUnitFromCode, type RawMaterialUnit } from "@/app/lib/productionCosting";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 type LowStockKind = "product" | "raw_material";
 
@@ -225,6 +227,32 @@ export default function LowStockPage() {
           )}
         </Box>
 
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+        <AdminReportPrintButton
+          disabled={!report?.has_report || items.length === 0}
+          onClick={() => {
+            printAdminReport({
+              title: "کالاهای رو به اتمام",
+              subtitle: calculatedLabel ? `آخرین محاسبه: ${calculatedLabel}` : undefined,
+              columns: ["ردیف", "نام", "نوع", "خرید", "مصرف", "باقی‌مانده", "درصد مصرف", "وضعیت"],
+              rows: items.map((row, index) => {
+                const unit = materialUnitFromCode(asUnit(row.unit_type));
+                const finished = row.status === "finished" || Number(row.remaining) <= 0;
+                return [
+                  index + 1,
+                  row.name,
+                  kindLabel(row.kind),
+                  `${formatKg(row.purchased)} ${unit}`,
+                  `${formatKg(row.used)} ${unit}`,
+                  `${formatKg(row.remaining)} ${unit}`,
+                  `${percentFa(row.used_ratio)}٪`,
+                  finished ? "تمام شده" : "رو به اتمام",
+                ];
+              }),
+              landscape: true,
+            });
+          }}
+        />
         <Button
           variant="contained"
           startIcon={calculating ? <CircularProgress size={16} color="inherit" /> : <RefreshIcon />}
@@ -238,6 +266,7 @@ export default function LowStockPage() {
         >
           {canCalculate ? "محاسبه" : "امروز محاسبه شده"}
         </Button>
+        </Box>
       </Box>
 
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>

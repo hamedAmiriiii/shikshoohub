@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Box, Typography, Paper, Grid, CircularProgress } from "@mui/material";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { apiRequestError } from "@/app/lib/apiRequestError/client";
 import tokenCode from "@/app/coponent/tokenCode";
 import { toast, ToastContainer } from "react-toastify";
@@ -209,6 +211,36 @@ export default function InventoryPage() {
         </Box>
       ) : goods || materials ? (
         <>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
+            <AdminReportPrintButton
+              onClick={() => {
+                const rows: Array<Array<string>> = [];
+                if (goods) {
+                  rows.push(
+                    ["کالا", "قیمت خرید کل", formatAdminPrintNumber(goods.total_purchase_value)],
+                    ["کالا", "قیمت فروش کل", formatAdminPrintNumber(goods.total_sale_value)],
+                    ["کالا", "سود احتمالی", formatAdminPrintNumber(profitOf(goods))],
+                  );
+                }
+                if (materials) {
+                  rows.push(
+                    ["مواد اولیه", "قیمت خرید کل", formatAdminPrintNumber(materials.total_purchase_value)],
+                    ["مواد اولیه", "قیمت فروش کل", formatAdminPrintNumber(materials.total_sale_value)],
+                    ["مواد اولیه", "سود احتمالی", formatAdminPrintNumber(profitOf(materials))],
+                  );
+                  if (materials.stock_kg != null) {
+                    rows.push(["مواد اولیه", "موجودی", `${formatAdminPrintNumber(materials.stock_kg)} کیلو`]);
+                  }
+                }
+                printAdminReport({
+                  title: "موجودی انبار",
+                  subtitle: "مبالغ به تومان",
+                  columns: ["بخش", "شرح", "مقدار"],
+                  rows,
+                });
+              }}
+            />
+          </Box>
           {goods ? (
             <InventorySection
               title="موجودی انبار کالا"

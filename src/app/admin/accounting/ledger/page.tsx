@@ -36,6 +36,8 @@ import {
   AccountingTableRow,
   accountingFieldSx,
 } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 export default function LedgerPage() {
   const router = useRouter();
@@ -83,15 +85,48 @@ export default function LedgerPage() {
       title="دفتر حساب"
       subtitle="مانده اول دوره، آرتیکل‌ها و مانده پایان. سند برگشت با برچسب جدا مشخص است."
       actions={
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={load}
-          disabled={!account}
-          sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
-        >
-          بروزرسانی
-        </Button>
+        <>
+          <AdminReportPrintButton
+            disabled={!report || loading}
+            onClick={() => {
+              if (!report) return;
+              printAdminReport({
+                title: `دفتر حساب ${report.account.code} — ${report.account.name}`,
+                subtitle: `${report.from || "از ابتدا"} تا ${report.to || "امروز"} · مبالغ به تومان`,
+                summary: [
+                  { label: "مانده اول بدهکار", value: formatAccountingMoney(report.opening.debit_balance) },
+                  { label: "مانده اول بستانکار", value: formatAccountingMoney(report.opening.credit_balance) },
+                  { label: "مانده پایان بدهکار", value: formatAccountingMoney(report.closing.debit_balance) },
+                  { label: "مانده پایان بستانکار", value: formatAccountingMoney(report.closing.credit_balance) },
+                ],
+                columns: ["شماره", "تاریخ", "شرح", "منبع", "بدهکار", "بستانکار", "مانده بدهکار", "مانده بستانکار"],
+                rows: [
+                  ...report.rows.map((row) => [
+                    row.number,
+                    row.date,
+                    `${row.description}${row.line_description ? ` — ${row.line_description}` : ""}${row.is_reversal ? " (برگشت)" : ""}`,
+                    accountingSourceLabel(row.source_type),
+                    formatAccountingMoney(row.debit),
+                    formatAccountingMoney(row.credit),
+                    formatAccountingMoney(row.running_debit),
+                    formatAccountingMoney(row.running_credit),
+                  ]),
+                  ["", "", "جمع دوره", "", formatAccountingMoney(report.period.debit), formatAccountingMoney(report.period.credit), "", ""],
+                ],
+                landscape: true,
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={load}
+            disabled={!account}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            بروزرسانی
+          </Button>
+        </>
       }
     >
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "2fr 1fr 1fr" }, mb: 2 }}>

@@ -59,6 +59,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import UndoIcon from "@mui/icons-material/Undo";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import DatePicker from "react-multi-date-picker";
@@ -1836,6 +1837,120 @@ export default function ProductionCostingPage() {
       <ToastContainer position="top-center" rtl />
 
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1, flexWrap: "wrap", mb: 1.25 }}>
+        {tab === "goods" && canGoods && filteredGoods.length > 0 ? (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintOutlinedIcon sx={{ fontSize: 16 }} />}
+            onClick={() => {
+              printProductionInventory({
+                title: "کالای تولیدی",
+                rows: filteredGoods.map((good) => {
+                  const cost = Number(good.cost_per_kg) || 0;
+                  const sale = Number(good.sale_price) || 0;
+                  const profit = good.profit_per_kg != null ? Number(good.profit_per_kg) : sale - cost;
+                  const percentMode = isPercentSaleMode(good);
+                  const percent = percentMode
+                    ? storedMarkupPercent(good) ?? profitPercentFromSale(cost, sale)
+                    : good.profit_percent != null
+                      ? Number(good.profit_percent)
+                      : profitPercentFromSale(cost, sale);
+                  return {
+                    name: good.name || "—",
+                    stock: `${formatKg(good.stock_kg || 0)} ${materialUnitLabel(good)}`,
+                    cost: formatToman(cost),
+                    sale: sale > 0 ? formatToman(sale) : "—",
+                    profit: sale > 0 || cost > 0 ? formatToman(profit) : "—",
+                    percent:
+                      percentMode || percent
+                        ? `${new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(percent || 0)}٪`
+                        : "—",
+                  };
+                }),
+              });
+            }}
+            sx={{
+              ...adminButtonStartIconSx,
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontSize: 12,
+              minHeight: 28,
+              py: 0.25,
+            }}
+          >
+            پرینت
+          </Button>
+        ) : null}
+        {tab === "waste" && wastes.length > 0 ? (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintOutlinedIcon sx={{ fontSize: 16 }} />}
+            onClick={() => {
+              printAdminReport({
+                title: "گزارش ضایعات",
+                subtitle: wasteSummary
+                  ? `${formatKg(wasteSummary.count)} سند · جمع هزینه ${formatToman(wasteSummary.total_cost)} تومان`
+                  : "مبالغ به تومان",
+                columns: ["تاریخ", "نوع", "قلم", "مقدار", "هزینه", "منبع"],
+                rows: wastes.map((row) => [
+                  (row.wasted_at || row.created_at || "—").replace("T", " ").slice(0, 16),
+                  row.kind === "produced_good" ? "تولیدی" : "ماده",
+                  row.item_name || "—",
+                  `${formatKg(row.quantity_kg)} ${materialUnitLabel(row)}`,
+                  formatToman(row.total_cost),
+                  (row.consumptions || [])
+                    .map((c) => c.source_label || "")
+                    .filter(Boolean)
+                    .join(" · ") || "—",
+                ]),
+                landscape: true,
+              });
+            }}
+            sx={{
+              ...adminButtonStartIconSx,
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontSize: 12,
+              minHeight: 28,
+              py: 0.25,
+            }}
+          >
+            پرینت
+          </Button>
+        ) : null}
+        {tab === "post_sale" && salesCoverRows.length > 0 ? (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintOutlinedIcon sx={{ fontSize: 16 }} />}
+            onClick={() => {
+              printAdminReport({
+                title: "تولید پس از فروش",
+                columns: ["نام", "فروش بازه", "موجودی فعلی", "بدون پوشش"],
+                rows: salesCoverRows.map((row) => {
+                  const unit = materialUnitLabel({ unit_type: row.unit_type });
+                  return [
+                    row.name,
+                    `${formatKg(row.sold_qty)} ${unit}`,
+                    `${formatKg(row.stock_kg)} ${unit}`,
+                    `${formatKg(row.uncovered_qty)} ${unit}`,
+                  ];
+                }),
+              });
+            }}
+            sx={{
+              ...adminButtonStartIconSx,
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontSize: 12,
+              minHeight: 28,
+              py: 0.25,
+            }}
+          >
+            پرینت
+          </Button>
+        ) : null}
         {tab === "stock" && canGoods && goodsKindRows.length > 0 ? (
           <Button
             size="small"

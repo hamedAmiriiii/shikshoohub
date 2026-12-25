@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from 'react';
 import { Box, Typography, Paper, Grid, CircularProgress } from '@mui/material';
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { apiRequestError } from '@/app/lib/apiRequestError/client';
 import tokenCode from '@/app/coponent/tokenCode';
 import { toast, ToastContainer } from 'react-toastify';
@@ -13,7 +15,7 @@ import YearIcon from '@mui/icons-material/CalendarToday';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import ReportPeriodCollectionDetails from "./ReportPeriodCollectionDetails";
-import type { ReportData, ReportPeriod } from "./reportPeriodTypes";
+import { COLLECTION_DETAIL_FIELDS, getPeriodNumber, type ReportData, type ReportPeriod } from "./reportPeriodTypes";
 
 const formatNumber = (num: number) => {
   return new Intl.NumberFormat('fa-IR').format(num);
@@ -234,8 +236,47 @@ export default function ReportsPage() {
   return (
     <Box sx={{ width: "100%", direction: "rtl", padding: "16px", paddingBottom: "100px", minHeight: "100vh", background: "var(--admin-bg-gradient)" }}>
       {/* Header */}
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
-        
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: "16px" }}>
+        <AdminReportPrintButton
+          disabled={!reports || loading}
+          onClick={() => {
+            if (!reports) return;
+            const periods: Array<[string, ReportPeriod]> = [
+              ["امروز", reports.today],
+              ["دیروز", reports.yesterday],
+              ["هفته جاری", reports.week],
+              ["ماه جاری", reports.month],
+              ["ماه گذشته", reports.last_month],
+              ["سال جاری", reports.year],
+            ];
+            printAdminReport({
+              title: "گزارش فروش",
+              subtitle: "مبالغ به تومان",
+              summary: [
+                { label: "فروش ماه جاری", value: formatAdminPrintNumber(reports.month.total_sales) },
+                { label: "سود ماه جاری", value: formatAdminPrintNumber(reports.month.total_profit) },
+                ...(reports.meta?.total_uncollected_installments != null
+                  ? [{
+                      label: "کل طلب اقساطی",
+                      value: formatAdminPrintNumber(reports.meta.total_uncollected_installments),
+                    }]
+                  : []),
+              ],
+              columns: ["دوره", "فروش", "سود", "برگشت", ...COLLECTION_DETAIL_FIELDS.map((field) => field.label)],
+              rows: periods.map(([label, period]) => [
+                label,
+                formatAdminPrintNumber(period.total_sales || 0),
+                formatAdminPrintNumber(period.total_profit || 0),
+                formatAdminPrintNumber(period.total_returns || 0),
+                ...COLLECTION_DETAIL_FIELDS.map((field) => {
+                  const value = getPeriodNumber(period, field.key);
+                  return value == null ? "—" : formatAdminPrintNumber(value);
+                }),
+              ]),
+              landscape: true,
+            });
+          }}
+        />
       </Box>
 
       {/* Summary Cards */}

@@ -1,5 +1,7 @@
 ﻿"use client";
 import { useState, useEffect } from 'react';
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { 
   Box, 
   Container, 
@@ -237,7 +239,21 @@ export default function ManufacturersPage() {
             </Typography>
           </Box>
           
-          <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <AdminReportPrintButton
+              disabled={loading || manufacturers.length === 0}
+              onClick={() => {
+                printAdminReport({
+                  title: "تولیدکنندگان",
+                  columns: ["نام", "تعداد کالا", "تعداد فروش"],
+                  rows: manufacturers.map((item) => [
+                    item.name,
+                    formatAdminPrintNumber(item.products_count || 0),
+                    formatAdminPrintNumber(item.total_sold_quantity || 0),
+                  ]),
+                });
+              }}
+            />
             <Button
               variant="contained"
               startIcon={<AddIcon />}

@@ -32,6 +32,8 @@ import {
   type Beneficiary,
 } from "@/app/lib/beneficiaries";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 /** رنگ اختصاصی بستانکاران (پرداخت / بدهی ما) */
 const CREDITOR_COLOR = "var(--admin-error, #ef4444)";
@@ -87,6 +89,27 @@ export default function BeneficiariesPage() {
         <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: "20px", flex: 1 }}>
           بستانکاران
         </Typography>
+        <AdminReportPrintButton
+          disabled={loading || rows.length === 0}
+          onClick={() => {
+            printAdminReport({
+              title: "بستانکاران",
+              subtitle: "مبالغ به تومان",
+              summary: [
+                { label: "تعداد", value: formatAdminPrintNumber(meta.total_creditors) },
+                { label: "جمع بدهی", value: formatAdminPrintNumber(meta.unpaid_total) },
+              ],
+              columns: ["نام", "شماره", "خرید", "پرداخت‌شده", "بدهی"],
+              rows: rows.map((row) => [
+                row.name || "—",
+                row.phone || "—",
+                formatAdminPrintNumber(row.purchased_total || 0),
+                formatAdminPrintNumber(row.paid_total || 0),
+                formatAdminPrintNumber(row.unpaid_total || 0),
+              ]),
+            });
+          }}
+        />
       </Box>
 
       <Grid container spacing={1.5} sx={{ mb: 2 }}>

@@ -33,9 +33,12 @@ import {
   createAccountingAccount,
   fetchNextAccountCode,
   fetchAccountingAccounts,
+  flattenAccounts,
   updateAccountingAccount,
   type AccountingAccount,
 } from "@/app/lib/accounting";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 import {
   AccountingPageShell,
   accountingButtonSx,
@@ -395,6 +398,23 @@ export default function AccountingAccountsPage() {
               />
             }
             label={<Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>نمایش غیرفعال</Typography>}
+          />
+          <AdminReportPrintButton
+            disabled={loading || tree.length === 0}
+            onClick={() => {
+              const accounts = flattenAccounts(tree);
+              printAdminReport({
+                title: "درخت حساب",
+                columns: ["کد", "نام", "سطح", "ماهیت", "وضعیت"],
+                rows: accounts.map((account) => [
+                  account.code,
+                  account.name,
+                  account.level_label || account.level,
+                  account.nature_label || account.nature,
+                  account.is_active === false ? "غیرفعال" : "فعال",
+                ]),
+              });
+            }}
           />
           <Button
             variant="outlined"

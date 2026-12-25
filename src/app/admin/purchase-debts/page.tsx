@@ -41,6 +41,8 @@ import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import PurchaseDebtCreateDialog from "./PurchaseDebtCreateDialog";
 import PurchaseDebtPayAmountDialog from "./PurchaseDebtPayAmountDialog";
 import PurchaseDebtSettleDialog from "./PurchaseDebtSettleDialog";
@@ -364,6 +366,26 @@ export default function PurchaseDebtsPage() {
         <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: "20px", flex: 1 }}>
           بدهکاران (نسیه)
         </Typography>
+        <AdminReportPrintButton
+          disabled={loading || debtors.length === 0}
+          onClick={() => {
+            printAdminReport({
+              title: "بدهکاران (نسیه)",
+              subtitle: "مبالغ به تومان",
+              summary: [
+                { label: "تعداد بدهکار", value: formatAdminPrintNumber(meta.total_debtors ?? debtors.length) },
+                { label: "جمع بدهی", value: formatAdminPrintNumber(meta.total_debt_amount ?? 0) },
+              ],
+              columns: ["نام", "شماره", "تعداد قرض", "جمع بدهی"],
+              rows: debtors.map((row) => [
+                row.name || row.customer_name || "—",
+                row.phone || "—",
+                formatAdminPrintNumber(row.debt_count || 0),
+                formatAdminPrintNumber(row.total_debt_amount || 0),
+              ]),
+            });
+          }}
+        />
         <Button
           variant="contained"
           onClick={() => setCreateOpen(true)}

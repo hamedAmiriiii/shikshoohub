@@ -31,6 +31,8 @@ import tokenCode from "@/app/coponent/tokenCode";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ShopAccountBalanceAdjustLog from "@/app/admin/ShopAccountBalanceAdjustLog";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { AccountingJalaliDateField } from "@/app/admin/accounting/ui";
 import { jalaliYmd, todayJalaliYmd } from "@/app/lib/accounting";
 import { todayJalaliDateObject } from "@/app/lib/cheques";
@@ -347,7 +349,22 @@ export default function PettyCashPage() {
               </Typography>
             </Box>
           </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <AdminReportPrintButton
+              disabled={loading || pettyAccounts.length === 0}
+              onClick={() => {
+                printAdminReport({
+                  title: "تنخواه",
+                  subtitle: "مبالغ به تومان",
+                  columns: ["نام", "مانده", "وضعیت"],
+                  rows: pettyAccounts.map((account) => [
+                    account.name,
+                    formatAdminPrintNumber(Math.round(account.balance || 0)),
+                    account.is_active === false ? "غیرفعال" : "فعال",
+                  ]),
+                });
+              }}
+            />
             <Button
               variant="outlined"
               startIcon={<RefreshIcon />}

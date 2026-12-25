@@ -37,7 +37,10 @@ import {
   parseAmount,
   type ManualTrade,
   type ManualTradeType,
+  manualTradeTypeLabel,
 } from "@/app/lib/manualTrades";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 export default function ManualTradesPage() {
   const [loading, setLoading] = useState(true);
@@ -141,7 +144,26 @@ export default function ManualTradesPage() {
             ثبت سند
           </Typography>
         </Box>
-        <Box sx={{ display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+          <AdminReportPrintButton
+            disabled={loading || trades.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "ثبت سند",
+                subtitle: "مبالغ به تومان",
+                columns: ["نوع", "عنوان", "مبلغ", "تاریخ", "حساب", "شرح"],
+                rows: trades.map((trade) => [
+                  manualTradeTypeLabel(trade.type),
+                  trade.title || "—",
+                  formatAdminPrintNumber(Math.round(parseAmount(trade.amount))),
+                  trade.date_jalali || trade.date || "—",
+                  trade.shop_account?.name || "—",
+                  trade.description || "—",
+                ]),
+                landscape: true,
+              });
+            }}
+          />
           <IconButton
             onClick={() => setFilterSheetOpen(true)}
             sx={{

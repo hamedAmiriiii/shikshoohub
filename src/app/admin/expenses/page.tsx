@@ -59,6 +59,8 @@ import { DocumentPaymentChips, documentNeedsSettle } from "@/app/admin/DocumentP
 import DocumentPaymentSettleDialog from "@/app/admin/DocumentPaymentSettleDialog";
 import ShopAccountSelect from "@/app/admin/ShopAccountSelect";
 import { CHEQUE_DATE_PICKER_Z, chequeDatePickerBoxSx } from "@/app/admin/cheques/ChequeFormSheet";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import {
   dateObjectToPayload,
   parseAmount,
@@ -769,6 +771,23 @@ export default function ExpensesPage() {
             </IconButton>
           </Box>
           <Box sx={{ display: "flex", gap: 0.75, alignItems: "center" }}>
+            <AdminReportPrintButton
+              disabled={loading || expenses.length === 0}
+              onClick={() => {
+                printAdminReport({
+                  title: "لیست هزینه‌ها",
+                  subtitle: `صفحه ${currentPage} از ${totalPages} · جمع فیلتر ${formatAdminPrintNumber(totalAmount)} تومان`,
+                  columns: ["عنوان", "مبلغ", "نوع", "تاریخ", "ثبت‌کننده"],
+                  rows: expenses.map((expense) => [
+                    expense.title || "—",
+                    formatAdminPrintNumber(Number(expense.amount) || 0),
+                    expense.type || "—",
+                    expense.date || expense.created_at || "—",
+                    expense.user_name || "—",
+                  ]),
+                });
+              }}
+            />
             <Button
               variant="contained"
               size="small"

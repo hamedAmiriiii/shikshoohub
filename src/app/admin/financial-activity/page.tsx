@@ -35,6 +35,8 @@ import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { jalaliYmd } from "@/app/lib/accounting";
 import { todayJalaliDateObject } from "@/app/lib/cheques";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 const StyledTableCell = styled(TableCell)(() => ({
   [`&.${tableCellClasses.head}`]: {
@@ -351,6 +353,33 @@ export default function FinancialActivityPage() {
           </Box>
 
           <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap", alignItems: "center" }}>
+            <AdminReportPrintButton
+              disabled={!report || loading}
+              onClick={() => {
+                if (!report) return;
+                printAdminReport({
+                  title: "رویدادهای مالی",
+                  subtitle: report.meta.from_jalali
+                    ? `${report.meta.from_jalali}${report.meta.to_jalali && report.meta.to_jalali !== report.meta.from_jalali ? ` تا ${report.meta.to_jalali}` : ""} · مبالغ به تومان`
+                    : "مبالغ به تومان",
+                  summary: [
+                    { label: "دریافتی", value: formatAdminPrintNumber(report.summary.inflow.total.amount) },
+                    { label: "پرداختی", value: formatAdminPrintNumber(report.summary.outflow.total.amount) },
+                    { label: "خالص", value: formatAdminPrintNumber(net) },
+                  ],
+                  columns: ["تاریخ", "جهت", "نوع", "عنوان", "طرف", "مبلغ"],
+                  rows: events.map((event) => [
+                    event.at_jalali || event.at || "—",
+                    event.direction === "in" ? "دریافتی" : "پرداختی",
+                    eventTypeLabel(event).text,
+                    event.title,
+                    event.party || "—",
+                    formatAdminPrintNumber(event.amount),
+                  ]),
+                  landscape: true,
+                });
+              }}
+            />
             {FILTERS.map((item) => (
               <Chip
                 key={item.value}

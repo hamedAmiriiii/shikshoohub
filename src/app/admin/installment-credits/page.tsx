@@ -14,6 +14,8 @@ import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { notifySmsQuotaIfExhausted } from "@/app/lib/notifySmsQuota";
 import BottomSheet from "@/app/coponent/BottomSheet";
 import { adminButtonStartIconSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { fetchAdminPrintRows, printAdminReport } from "@/app/lib/adminReportPrint";
 import {
   creditDisplayName,
   formatCreditDateShort,
@@ -221,6 +223,26 @@ export default function InstallmentCreditsPage() {
         }}
       >
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+          <AdminReportPrintButton
+            onClick={() => {
+              void fetchAdminPrintRows("/api/installment-credits").then((list) => {
+                printAdminReport({
+                  title: "اعتبار مشتریان",
+                  subtitle: "مبالغ به تومان",
+                  columns: ["نام", "شماره", "اقساطی", "عادی"],
+                  rows: list.map((item) => {
+                    const row = toCreditRow(item);
+                    return [
+                      row.name || "—",
+                      row.phone || "—",
+                      formatCreditMoney(row.installment_credit),
+                      formatCreditMoney(row.credit),
+                    ];
+                  }),
+                });
+              });
+            }}
+          />
           <Button
             variant="contained"
             startIcon={<AddIcon />}

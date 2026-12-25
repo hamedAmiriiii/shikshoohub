@@ -33,6 +33,8 @@ import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import ShopAccountSelect from "@/app/admin/ShopAccountSelect";
 import {
   chequeBookLabel,
@@ -236,7 +238,24 @@ export default function ChequeBooksPage() {
             بازه شماره برگه‌ها را ثبت کنید؛ موقع پرداخت چکی می‌توانید از برگه آزاد استفاده کنید یا مثل قبل شماره را دستی بزنید.
           </Typography>
         </Box>
-        <Box sx={{ display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+          <AdminReportPrintButton
+            disabled={loading || books.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "دسته چک",
+                columns: ["عنوان", "بانک", "از شماره", "تا شماره", "تعداد برگه", "آزاد"],
+                rows: books.map((book) => [
+                  chequeBookLabel(book),
+                  book.bank_name || "—",
+                  formatAdminPrintNumber(book.start_number),
+                  formatAdminPrintNumber(book.end_number),
+                  formatAdminPrintNumber(book.leaf_count),
+                  formatAdminPrintNumber(chequeBookUnusedCount(book)),
+                ]),
+              });
+            }}
+          />
           <IconButton onClick={() => void loadBooks()} aria-label="بروزرسانی">
             <RefreshIcon />
           </IconButton>

@@ -54,6 +54,8 @@ import ChequeFormSheet, {
   chequeFormFieldSx,
 } from "./ChequeFormSheet";
 import ChequeTransferDialog from "./ChequeTransferDialog";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import {
   CHEQUE_STATUS_OPTIONS,
   CHEQUE_TYPE_OPTIONS,
@@ -350,6 +352,28 @@ export default function ChequesPage() {
             چک
           </Typography>
         </Box>
+        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+        <AdminReportPrintButton
+          disabled={loading || cheques.length === 0}
+          onClick={() => {
+            printAdminReport({
+              title: "لیست چک‌ها",
+              subtitle: `${cheques.length.toLocaleString("fa-IR")} مورد · مبالغ به تومان`,
+              summary: [{ label: "جمع مبلغ", value: formatAdminPrintNumber(Math.round(totalAmount)) }],
+              columns: ["شماره", "نوع", "بانک", "طرف", "مبلغ", "سررسید", "وضعیت"],
+              rows: cheques.map((cheque) => [
+                cheque.cheque_number || "—",
+                chequeTypeLabel(cheque.type),
+                cheque.bank_name || "—",
+                cheque.payee || "—",
+                formatAdminPrintNumber(Math.round(parseAmount(cheque.amount))),
+                cheque.due_date_jalali || "—",
+                chequeStatusLabel(cheque.status),
+              ]),
+              landscape: true,
+            });
+          }}
+        />
         <Button
           variant="contained"
           startIcon={<AddIcon />}
@@ -364,6 +388,7 @@ export default function ChequesPage() {
         >
           ثبت چک
         </Button>
+        </Box>
       </Box>
 
       <Box sx={{ display: "flex", gap: 1, alignItems: "center", mb: 2, flexWrap: "wrap" }}>

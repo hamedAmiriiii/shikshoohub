@@ -12,6 +12,8 @@ import {
   type ProfitLossReport,
 } from "@/app/lib/accounting";
 import { AccountingJalaliDateField, AccountingPageShell } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 function Block({ title, rows }: { title: string; rows: { label: string; value: number; muted?: boolean }[] }) {
   return (
@@ -65,14 +67,38 @@ export default function AccountingProfitLossPage() {
       title="سود و زیان دفتر"
       subtitle="این گزارش از آرتیکل سند است و جایگزین گزارش ماهانه POS نیست."
       actions={
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={load}
-          sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
-        >
-          بروزرسانی
-        </Button>
+        <>
+          <AdminReportPrintButton
+            disabled={!report || loading}
+            onClick={() => {
+              if (!report) return;
+              printAdminReport({
+                title: "سود و زیان دفتر",
+                subtitle: `${report.from || "از ابتدا"} تا ${report.to || "امروز"} · مبالغ به تومان`,
+                columns: ["شرح", "مبلغ"],
+                rows: [
+                  ["درآمد فروش (۴۱۱)", formatAccountingMoney(report.sales)],
+                  ["تخفیفات (۴۱۲)", formatAccountingMoney(report.discounts)],
+                  ["بهای تمام‌شده (۵۱۱)", formatAccountingMoney(report.cogs)],
+                  ["سود ناخالص", formatAccountingMoney(report.gross_profit)],
+                  ["هزینه جاری (۶۱۱)", formatAccountingMoney(report.operating_expense)],
+                  ["حقوق (۶۱۲)", formatAccountingMoney(report.payroll)],
+                  ["اعتبار وفاداری (۶۱۳)", formatAccountingMoney(report.loyalty)],
+                  ["سایر درآمد (۴۳۱)", formatAccountingMoney(report.other_income)],
+                  ["سود خالص", formatAccountingMoney(report.net_profit)],
+                ],
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={load}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            بروزرسانی
+          </Button>
+        </>
       }
     >
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, mb: 2 }}>

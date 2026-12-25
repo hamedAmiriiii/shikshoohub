@@ -38,6 +38,8 @@ import "react-multi-date-picker/styles/layouts/mobile.css";
 import BottomSheet from "@/app/coponent/BottomSheet";
 import FilterListIcon from '@mui/icons-material/FilterList';
 import IconButton from '@mui/material/IconButton';
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 const StyledTableCell = styled(TableCell)(({ theme }) => ({
   [`&.${tableCellClasses.head}`]: {
@@ -245,6 +247,32 @@ export default function ManufacturerReportPage() {
             </Typography>
           </Box>
           
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <AdminReportPrintButton
+            disabled={loading || reports.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "گزارش فروش تولیدکنندگان",
+                subtitle: "مبالغ به تومان",
+                summary: summary
+                  ? [
+                      { label: "تعداد تولیدکننده", value: formatAdminPrintNumber(summary.total_manufacturers) },
+                      { label: "مبلغ فروش", value: formatAdminPrintNumber(summary.total_sales_amount) },
+                      { label: "تعداد فروخته شده", value: formatAdminPrintNumber(summary.total_quantity_sold) },
+                      { label: "تعداد سفارشات", value: formatAdminPrintNumber(summary.total_orders) },
+                    ]
+                  : undefined,
+                columns: ["رتبه", "نام تولیدکننده", "تعداد فروخته شده", "مبلغ فروش", "تعداد سفارشات"],
+                rows: reports.map((report, index) => [
+                  index + 1,
+                  report.name,
+                  formatAdminPrintNumber(report.total_quantity_sold),
+                  formatAdminPrintNumber(report.total_sales_amount),
+                  formatAdminPrintNumber(report.total_orders),
+                ]),
+              });
+            }}
+          />
           <IconButton
             onClick={() => setOpenFilterSheet(true)}
             sx={{
@@ -257,6 +285,7 @@ export default function ManufacturerReportPage() {
           >
             <FilterListIcon />
           </IconButton>
+          </Box>
         </Box>
 
         {/* Summary Cards */}

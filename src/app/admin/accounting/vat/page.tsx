@@ -28,6 +28,8 @@ import {
   AccountingTableCell,
   AccountingTableRow,
 } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 function partyLabel(row: VatReport["rows"][number]): string {
   if (row.party_name && row.party_phone) return `${row.party_name} — ${row.party_phone}`;
@@ -78,14 +80,45 @@ export default function VatReportPage() {
           : "ارزش افزوده پرداخت‌شده در خرید و هزینه"
       }
       actions={
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={load}
-          sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
-        >
-          بروزرسانی
-        </Button>
+        <>
+          <AdminReportPrintButton
+            disabled={!report || loading}
+            onClick={() => {
+              if (!report) return;
+              printAdminReport({
+                title: "گزارش ارزش افزوده",
+                subtitle: `${report.from || "از ابتدا"} تا ${report.to || "امروز"} · مبالغ به تومان`,
+                summary: [
+                  { label: "اعتبار خرید فاکتور", value: formatAccountingMoney(report.totals.input_invoices) },
+                  { label: "اعتبار خرید هزینه", value: formatAccountingMoney(report.totals.input_expenses) },
+                  { label: "خروجی فروش", value: formatAccountingMoney(report.totals.output_ledger) },
+                  { label: "مانده قابل پرداخت", value: formatAccountingMoney(report.totals.net_payable) },
+                ],
+                columns: ["تاریخ", "نوع", "شماره", "طرف معامله", "شرح", "مبلغ پایه", "نرخ", "ارزش افزوده", "وضعیت"],
+                rows: report.rows.map((row) => [
+                  row.date,
+                  row.kind_label,
+                  row.number != null ? `#${row.number}` : `#${row.id}`,
+                  partyLabel(row),
+                  row.title || "—",
+                  formatAccountingMoney(row.base_amount),
+                  vatModeLabel(row.vat_mode, row.vat_percent),
+                  formatAccountingMoney(row.vat_amount),
+                  row.payment_status_label || "—",
+                ]),
+                landscape: true,
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={load}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            بروزرسانی
+          </Button>
+        </>
       }
     >
       <Box

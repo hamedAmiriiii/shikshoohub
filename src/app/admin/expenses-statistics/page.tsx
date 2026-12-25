@@ -18,6 +18,8 @@ import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import "react-multi-date-picker/styles/layouts/mobile.css";
 import BottomSheetModal from "@/app/coponent/BottomSheetModal";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 interface ExpensesByUser {
   user_name: string;
@@ -335,7 +337,30 @@ export default function ExpensesStatisticsPage() {
 
   return (
     <Box sx={{ width: "100%", direction: "rtl", padding: "16px", paddingBottom: "100px", minHeight: "100vh", background: "var(--admin-bg-gradient)" }}>
-     
+      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
+        <AdminReportPrintButton
+          disabled={!data || loading}
+          onClick={() => {
+            if (!data) return;
+            printAdminReport({
+              title: "گزارش هزینه‌ها",
+              subtitle: "مبالغ به تومان",
+              summary: [
+                { label: "کل هزینه‌ها", value: formatAdminPrintNumber(data.total_expenses) },
+                { label: "هزینه‌های جاری", value: formatAdminPrintNumber(data.total_current_expenses) },
+                { label: "هزینه‌های سرمایه", value: formatAdminPrintNumber(data.total_capital_expenses) },
+              ],
+              columns: ["نام کاربر", "هزینه‌های جاری", "هزینه‌های سرمایه", "مجموع"],
+              rows: (data.expenses_by_user || []).map((user) => [
+                user.user_name,
+                formatAdminPrintNumber(user.total_current),
+                formatAdminPrintNumber(user.total_capital),
+                formatAdminPrintNumber(user.total),
+              ]),
+            });
+          }}
+        />
+      </Box>
 
       {loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "50vh" }}>

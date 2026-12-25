@@ -48,6 +48,8 @@ import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { adminButtonStartIconSx, adminPageSx } from "@/app/admin/theme/adminTheme";
 import JalaliMonthPickerField from "./JalaliMonthPickerField";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 import PayrollConfirmDialog from "./PayrollConfirmDialog";
 import PayrollPayslipDialog from "./PayrollPayslipDialog";
 import PayrollItemsDialog from "./PayrollItemsDialog";
@@ -733,6 +735,31 @@ export default function PayrollPage() {
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <AdminReportPrintButton
+            disabled={filteredPayrolls.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "لیست حقوق",
+                subtitle: "مبالغ به تومان",
+                summary: [
+                  { label: "تعداد", value: formatNumber(filteredSummary.count) },
+                  { label: "جمع حقوق", value: formatNumber(filteredSummary.totalSalary) },
+                  { label: "پرداخت‌شده", value: formatNumber(filteredSummary.totalPaid) },
+                  { label: "مانده", value: formatNumber(filteredSummary.totalRemaining) },
+                ],
+                columns: ["کارمند", "ماه", "حقوق", "پرداخت‌شده", "مانده", "وضعیت"],
+                rows: filteredPayrolls.map((p) => [
+                  p.employee_name || p.employee?.name || "—",
+                  formatJalaliYearMonth(getPayrollYear(p), getPayrollMonth(p)),
+                  formatNumber(getPayrollSalary(p)),
+                  formatNumber(getPayrollTotalPaid(p)),
+                  formatNumber(getPayrollRemaining(p)),
+                  payrollStatusLabel(getPayrollStatus(p)),
+                ]),
+                landscape: true,
+              });
+            }}
+          />
           <Button
             size="small"
             variant="contained"

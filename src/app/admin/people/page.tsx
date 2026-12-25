@@ -37,6 +37,8 @@ import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import { formatBeneficiaryAmount } from "@/app/lib/beneficiaries";
 import { gregorianApiDateFromDateObject, parseAccessEndToDateObject } from "@/app/lib/shopAccess";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 type PersonRole = "all" | "buyer" | "beneficiary";
 
@@ -198,12 +200,30 @@ export default function ShopPeoplePage() {
   return (
     <Box sx={{ ...adminPageSx, pt: { xs: 1.25, md: 2 }, pb: { xs: "100px", md: 4 } }}>
       <Container maxWidth="xl" sx={{ px: { xs: 1.25, md: 2 } }}>
-        <Box sx={{ mb: 0.5, display: "flex", alignItems: "center", gap: 0.75 }}>
+        <Box sx={{ mb: 0.5, display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
           <PeopleIcon sx={{ fontSize: 20, color: "var(--admin-accent)" }} />
           <Typography sx={{ fontSize: 16, fontWeight: 700, color: "var(--admin-text)" }}>اشخاص</Typography>
-          <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
+          <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)", flex: 1 }}>
             {total.toLocaleString("fa-IR")} نفر
           </Typography>
+          <AdminReportPrintButton
+            disabled={loading || rows.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "اشخاص",
+                subtitle: `صفحه ${page} · مبالغ به تومان`,
+                columns: ["نام", "شماره", "تعداد خرید", "جمع خرید", "فاکتور", "هزینه"],
+                rows: rows.map((row) => [
+                  row.name || "—",
+                  row.phone || "—",
+                  formatAdminPrintNumber(row.purchase_count || 0),
+                  formatAdminPrintNumber(row.purchase_total || 0),
+                  formatAdminPrintNumber(row.invoice_count || 0),
+                  formatAdminPrintNumber(row.expense_count || 0),
+                ]),
+              });
+            }}
+          />
         </Box>
         <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)", mb: 1.5 }}>
           کسانی که از فروشگاه خرید کرده‌اند، یا فاکتور و هزینه به نامشان ثبت شده است.

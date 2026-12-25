@@ -43,6 +43,8 @@ import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
 import tokenCode from "@/app/coponent/tokenCode";
 import ShopAccountSelect from "@/app/admin/ShopAccountSelect";
 import { gregorianApiDateFromDateObject } from "@/app/lib/shopAccess";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 type Partner = {
   id: number;
@@ -426,7 +428,37 @@ export default function PartnersPage() {
           <Typography sx={{ fontWeight: 700, fontSize: { xs: 18, md: 22 }, color: "var(--admin-text)" }}>
             شرکا و تقسیم سود
           </Typography>
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <AdminReportPrintButton
+              disabled={loading && !preview}
+              onClick={() => {
+                const shareRows = preview?.partners?.length
+                  ? preview.partners.map((row) => [
+                      row.name,
+                      formatAdminPrintNumber(row.capital_amount),
+                      `${formatPercent(row.share_percent)}٪`,
+                      formatAdminPrintNumber(row.share_amount),
+                      formatAdminPrintNumber(row.paid_amount || 0),
+                    ])
+                  : partners.map((partner) => [
+                      partner.name,
+                      formatAdminPrintNumber(partner.capital_amount),
+                      `${formatPercent(partner.share_percent)}٪`,
+                      "—",
+                      "—",
+                    ]);
+                printAdminReport({
+                  title: "شرکا و تقسیم سود",
+                  subtitle: `بازه ${periodLabel} · مبالغ به تومان`,
+                  summary: [
+                    { label: "سود خالص", value: formatAdminPrintNumber(preview?.net_profit || 0) },
+                    { label: "جمع سرمایه", value: formatAdminPrintNumber(preview?.total_capital || totalCapital) },
+                  ],
+                  columns: ["نام", "سرمایه", "درصد", "سهم", "پرداخت‌شده"],
+                  rows: shareRows,
+                });
+              }}
+            />
             <IconButton onClick={() => void loadAll()} sx={{ color: "var(--admin-text)" }}>
               <RefreshIcon />
             </IconButton>

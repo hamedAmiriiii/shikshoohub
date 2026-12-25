@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -34,6 +34,9 @@ import UploadFileIcon from "@mui/icons-material/UploadFile";
 import SaveIcon from "@mui/icons-material/Save";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import DateObject from "react-date-object";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
@@ -69,6 +72,40 @@ type ConsumableRow = {
   unit_type?: string | null;
   stock?: number;
 };
+
+type ProductionSheetDay = {
+  key: string;
+  label: string;
+  date_jalali: string;
+};
+
+type ProductionSheetRow = {
+  id: number;
+  name: string;
+  kind: "final" | "semi";
+  unit_label: string;
+};
+
+const PRODUCTION_DAY_LABELS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+
+function currentProductionWeekDays(): ProductionSheetDay[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysSinceSaturday = (today.getDay() + 1) % 7;
+  const start = new Date(today);
+  start.setDate(today.getDate() - daysSinceSaturday);
+
+  return PRODUCTION_DAY_LABELS.map((label, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const jalali = new DateObject({ date, calendar: persian, locale: persian_fa });
+    return {
+      key: `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`,
+      label,
+      date_jalali: jalali.format("YYYY/MM/DD"),
+    };
+  });
+}
 
 const WAREHOUSE_LABEL: Record<WarehouseKey, string> = {
   raw: "انبار مواد اولیه",
@@ -196,6 +233,10 @@ function printStocktake(input: {
 </body>
 </html>`;
 
+  printHtml(html);
+}
+
+function printHtml(html: string) {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText =
@@ -213,6 +254,80 @@ function printStocktake(input: {
   };
   document.body.appendChild(iframe);
   iframe.srcdoc = html;
+}
+
+function printProductionSheet(days: ProductionSheetDay[], rows: ProductionSheetRow[]) {
+  const dayHeaders = days
+    .map(
+      (day) =>
+        `<th>${escapeHtml(day.label)}<br/><span style="font-weight:500">${escapeHtml(day.date_jalali)}</span></th>`,
+    )
+    .join("");
+  const emptyDays = days.map(() => `<td class="write"></td>`).join("");
+  const sections: Array<{ kind: "final" | "semi"; title: string }> = [
+    { kind: "final", title: "کالای آماده" },
+    { kind: "semi", title: "کالای نیمه‌آماده" },
+  ];
+  const body = sections
+    .map((section) => {
+      const sectionRows = rows.filter((row) => row.kind === section.kind);
+      if (sectionRows.length === 0) return "";
+      const items = sectionRows
+        .map(
+          (row) => `<tr>
+        <td style="text-align:right">${escapeHtml(row.name)}</td>
+        <td>${escapeHtml(new Intl.NumberFormat("fa-IR").format(row.id))}</td>
+        <td>${escapeHtml(row.unit_label)}</td>
+        ${emptyDays}
+      </tr>`,
+        )
+        .join("");
+      return `<tr class="section"><td colspan="${3 + days.length}">${escapeHtml(section.title)}</td></tr>${items}`;
+    })
+    .join("");
+
+  const weekStart = days[0]?.date_jalali || "";
+  const weekEnd = days[days.length - 1]?.date_jalali || "";
+  const html = `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>آمار تولید هفته</title>
+  <style>
+    @page { size: A4 portrait; margin: 8mm; }
+    body { font-family: Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    .meta { font-size: 11px; color: #444; margin-bottom: 10px; line-height: 1.7; }
+    table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    th, td { border: 1px solid #222; padding: 5px 3px; text-align: center; vertical-align: middle; }
+    th { background: #f2f2f2; font-weight: 800; }
+    td.write { height: 22px; }
+    tr.section td { background: #ececec; font-weight: 800; text-align: right; }
+    @media print { body { padding: 0; } thead { display: table-header-group; } }
+  </style>
+</head>
+<body>
+  <h1>آمار تولید کالای آماده و نیمه‌آماده</h1>
+  <div class="meta">
+    هفته: ${escapeHtml(weekStart)} تا ${escapeHtml(weekEnd)}
+    <br/>
+    مقدار تولید هر روز را در خانهٔ همان روز بنویسید.
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>اسم کالا</th>
+        <th>شناسه کالا</th>
+        <th>واحد</th>
+        ${dayHeaders}
+      </tr>
+    </thead>
+    <tbody>${body}</tbody>
+  </table>
+</body>
+</html>`;
+
+  printHtml(html);
 }
 
 export default function WarehouseStocktakePage() {
@@ -241,6 +356,7 @@ export default function WarehouseStocktakePage() {
   const [producedGoods, setProducedGoods] = useState<ProducedGood[]>([]);
   const [consumables, setConsumables] = useState<ConsumableRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [productionPrinting, setProductionPrinting] = useState(false);
 
   useEffect(() => {
     const sync = () => setProducedEnabled(readShopFeatures().produced_goods_enabled);
@@ -322,6 +438,21 @@ export default function WarehouseStocktakePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const productionDays = useMemo(() => currentProductionWeekDays(), []);
+  const productionSheetRows = useMemo(() => {
+    const list: ProductionSheetRow[] = producedGoods.map((item) => ({
+      id: item.id,
+      name: item.name || "—",
+      kind: isFinalProducedGood(item) ? "final" : "semi",
+      unit_label: materialUnitLabel(item),
+    }));
+    list.sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === "final" ? -1 : 1;
+      return a.name.localeCompare(b.name, "fa");
+    });
+    return list;
+  }, [producedGoods]);
 
   const rows = useMemo(() => {
     const list: StockRow[] = [];
@@ -423,6 +554,19 @@ export default function WarehouseStocktakePage() {
 
   const toggleWarehouse = (key: WarehouseKey) => {
     setSelected((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handlePrintProduction = () => {
+    if (productionSheetRows.length === 0) {
+      toast.info("کالای آماده یا نیمه‌آماده‌ای برای گزارش تولید نیست");
+      return;
+    }
+    setProductionPrinting(true);
+    try {
+      printProductionSheet(productionDays, productionSheetRows);
+    } finally {
+      window.setTimeout(() => setProductionPrinting(false), 500);
+    }
   };
 
   const handlePrint = () => {
@@ -684,7 +828,9 @@ export default function WarehouseStocktakePage() {
             variant="outlined"
             startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <RefreshIcon />}
             disabled={loading || applying}
-            onClick={() => void load()}
+            onClick={() => {
+              void load();
+            }}
             sx={{
               color: "var(--admin-text)",
               borderColor: "var(--admin-border)",
@@ -731,6 +877,19 @@ export default function WarehouseStocktakePage() {
             }}
           >
             چاپ گزارش
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={productionPrinting ? <CircularProgress size={16} color="inherit" /> : <PrintIcon />}
+            disabled={productionPrinting || loading || !producedEnabled || productionSheetRows.length === 0}
+            onClick={handlePrintProduction}
+            sx={{
+              color: "var(--admin-text)",
+              borderColor: "var(--admin-border)",
+              fontWeight: 700,
+            }}
+          >
+            چاپ آمار تولید
           </Button>
           <Button
             variant="contained"
@@ -976,6 +1135,99 @@ export default function WarehouseStocktakePage() {
           </Table>
         </TableContainer>
       )}
+
+      {producedEnabled ? (
+        <Paper
+          elevation={0}
+          sx={{
+            mt: 2,
+            p: 2,
+            borderRadius: 2,
+            background: "var(--admin-surface)",
+            border: "1px solid var(--admin-border)",
+          }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
+              mb: 1.5,
+            }}
+          >
+            <Box>
+              <Typography sx={{ color: "var(--admin-text)", fontWeight: 800, fontSize: 15 }}>
+                آمار تولید هفته
+              </Typography>
+              <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12.5, mt: 0.4 }}>
+                برگه چاپ برای نوشتن مقدار تولید هر روز، از شنبه تا جمعه.
+                {` ${productionDays[0]?.date_jalali || ""} تا ${productionDays[productionDays.length - 1]?.date_jalali || ""}`}
+              </Typography>
+            </Box>
+          </Box>
+
+          {productionSheetRows.length === 0 ? (
+            <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13 }}>
+              کالای آماده یا نیمه‌آماده‌ای ثبت نشده است.
+            </Typography>
+          ) : (
+            <TableContainer sx={{ overflowX: "auto", border: "1px solid var(--admin-border)", borderRadius: 1 }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <StyledTableCell align="center">اسم کالا</StyledTableCell>
+                    <StyledTableCell align="center">شناسه کالا</StyledTableCell>
+                    <StyledTableCell align="center">واحد</StyledTableCell>
+                    {productionDays.map((day) => (
+                      <StyledTableCell key={day.key} align="center">
+                        {day.label}
+                        <Typography sx={{ fontSize: 11, fontWeight: 500, color: "var(--admin-text-muted)" }}>
+                          {day.date_jalali}
+                        </Typography>
+                      </StyledTableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {productionSheetRows.map((row, index) => {
+                    const prev = productionSheetRows[index - 1];
+                    const showSection = !prev || prev.kind !== row.kind;
+                    return (
+                      <Fragment key={`${row.kind}-${row.id}`}>
+                        {showSection ? (
+                          <StyledTableRow>
+                            <StyledTableCell
+                              align="right"
+                              colSpan={3 + productionDays.length}
+                              sx={{ fontWeight: 800, backgroundColor: "var(--admin-surface-alt)" }}
+                            >
+                              {row.kind === "final" ? "کالای آماده" : "کالای نیمه‌آماده"}
+                            </StyledTableCell>
+                          </StyledTableRow>
+                        ) : null}
+                        <StyledTableRow>
+                          <StyledTableCell align="center">
+                            <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{row.name}</Typography>
+                          </StyledTableCell>
+                          <StyledTableCell align="center">{row.id}</StyledTableCell>
+                          <StyledTableCell align="center">{row.unit_label}</StyledTableCell>
+                          {productionDays.map((day) => (
+                            <StyledTableCell key={`${row.id}-${day.key}`} align="center" sx={{ minWidth: 72, height: 36 }}>
+                              {" "}
+                            </StyledTableCell>
+                          ))}
+                        </StyledTableRow>
+                      </Fragment>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Paper>
+      ) : null}
 
       <Dialog
         open={previewOpen}

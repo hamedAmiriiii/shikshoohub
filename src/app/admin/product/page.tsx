@@ -31,6 +31,8 @@ import { gregorianApiDateFromDateObject, parseAccessEndToDateObject } from "@/ap
 import { readRoundSalePriceToThousand, roundToTen } from "@/app/lib/salePriceRounding";
 import { isMeasuredProduct, sanitizeQuantityDraft } from "@/app/lib/productUnits";
 import CategoryStockNotifyManage from "@/app/admin/product/CategoryStockNotifyManage";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { fetchAdminPrintRows, formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 
 const PRODUCT_SORT_OPTIONS = [
     { value: "", label: "جدیدترین" },
@@ -1272,9 +1274,38 @@ export default function ListData({ variant = "catalog" }: { variant?: "catalog" 
                   ایمپورت اکسل
                 </Button>
               {variant === "stale" ? (
+                <>
+                <AdminReportPrintButton
+                  onClick={() => {
+                    void fetchAdminPrintRows(productListUrl).then((list) => {
+                      printAdminReport({
+                        title: "کالاهای راکد",
+                        subtitle: "مبالغ به تومان",
+                        columns: ["کالا", "بارکد", "موجودی", "قیمت خرید", "قیمت فروش"],
+                        rows: list.map((item) => {
+                          const row = item as {
+                            name?: string;
+                            barcode?: string;
+                            quantity?: number;
+                            purchase_price?: number;
+                            sale_price?: number;
+                          };
+                          return [
+                            row.name || "—",
+                            row.barcode || "—",
+                            formatAdminPrintNumber(Number(row.quantity) || 0),
+                            formatAdminPrintNumber(Number(row.purchase_price) || 0),
+                            formatAdminPrintNumber(Number(row.sale_price) || 0),
+                          ];
+                        }),
+                      });
+                    });
+                  }}
+                />
                 <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, lineHeight: 1.6 }}>
                   کالاهای موجود که حداقل ۹۰ روز از تاریخ ثبتشان گذشته؛ قدیمی‌ترین‌ها اول
                 </Typography>
+                </>
               ) : (
               <FormControl size="small" sx={{ minWidth: { xs: 120, sm: 160 } }}>
                 <Select

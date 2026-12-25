@@ -26,6 +26,8 @@ import {
   AccountingTableRow,
   accountingPaginationSx,
 } from "@/app/admin/accounting/ui";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { printAdminReport } from "@/app/lib/adminReportPrint";
 
 export default function AccountingAuditLogPage() {
   const router = useRouter();
@@ -76,15 +78,37 @@ export default function AccountingAuditLogPage() {
       title="لاگ حسابرس"
       subtitle={`${new Intl.NumberFormat("fa-IR").format(total)} تغییر — هر سندی که حسابرس زده، اصلاح یا برگشت کرده`}
       actions={
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={load}
-          disabled={loading}
-          sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
-        >
-          بروزرسانی
-        </Button>
+        <>
+          <AdminReportPrintButton
+            disabled={loading || rows.length === 0}
+            onClick={() => {
+              printAdminReport({
+                title: "لاگ حسابرس",
+                subtitle: `صفحه ${page} · تغییرات همین صفحه`,
+                columns: ["زمان", "حسابرس", "کار", "سند جدید", "سند قبلی", "دوره", "دلیل"],
+                rows: rows.map((row) => [
+                  row.created_at || "—",
+                  row.user_name || "—",
+                  row.action_label,
+                  row.voucher_number != null ? String(row.voucher_number) : "—",
+                  row.related_voucher_number != null ? String(row.related_voucher_number) : "—",
+                  row.in_closed_period ? `بسته تا ${row.closed_through || "—"}` : "باز",
+                  row.reason || "—",
+                ]),
+                landscape: true,
+              });
+            }}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={load}
+            disabled={loading}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            بروزرسانی
+          </Button>
+        </>
       }
     >
       <FormControlLabel
