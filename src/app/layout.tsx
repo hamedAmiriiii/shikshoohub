@@ -9,6 +9,7 @@ import queryClient from "./lib/queryClient";
 import ServiceWorkerRegistration from "./components/ServiceWorkerRegistration";
 import PWAHead from "./components/PWAHead";
 import AppShell from "./AppShell";
+import MobileDatePickerAutoConfirm from "./components/MobileDatePickerAutoConfirm";
 import RepairHostRedirect from "./components/RepairHostRedirect";
 import BilliardHostRedirect from "./components/BilliardHostRedirect";
 import ShopHostRedirect from "./components/ShopHostRedirect";
@@ -141,6 +142,7 @@ export default function RootLayout({
         {/* <AuthProvider > */}
         <LanguageProvider>
           <AppShell>{children}</AppShell>
+          <MobileDatePickerAutoConfirm />
           <ServiceWorkerRegistration />
         </LanguageProvider>
           </QueryClientProvider>
