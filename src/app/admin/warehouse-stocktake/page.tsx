@@ -34,9 +34,6 @@ import UploadFileIcon from "@mui/icons-material/UploadFile";
 import SaveIcon from "@mui/icons-material/Save";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import DateObject from "react-date-object";
-import persian from "react-date-object/calendars/persian";
-import persian_fa from "react-date-object/locales/persian_fa";
 import tokenCode from "@/app/coponent/tokenCode";
 import { FetchWithJwtClient } from "@/app/coponent/fetchWithJwtClient";
 import { getApiErrorMessage } from "@/app/lib/apiErrorMessage";
@@ -76,7 +73,6 @@ type ConsumableRow = {
 type ProductionSheetDay = {
   key: string;
   label: string;
-  date_jalali: string;
 };
 
 type ProductionSheetRow = {
@@ -89,22 +85,7 @@ type ProductionSheetRow = {
 const PRODUCTION_DAY_LABELS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 
 function currentProductionWeekDays(): ProductionSheetDay[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const daysSinceSaturday = (today.getDay() + 1) % 7;
-  const start = new Date(today);
-  start.setDate(today.getDate() - daysSinceSaturday);
-
-  return PRODUCTION_DAY_LABELS.map((label, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index);
-    const jalali = new DateObject({ date, calendar: persian, locale: persian_fa });
-    return {
-      key: `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`,
-      label,
-      date_jalali: jalali.format("YYYY/MM/DD"),
-    };
-  });
+  return PRODUCTION_DAY_LABELS.map((label) => ({ key: label, label }));
 }
 
 const WAREHOUSE_LABEL: Record<WarehouseKey, string> = {
@@ -257,12 +238,7 @@ function printHtml(html: string) {
 }
 
 function printProductionSheet(days: ProductionSheetDay[], rows: ProductionSheetRow[]) {
-  const dayHeaders = days
-    .map(
-      (day) =>
-        `<th>${escapeHtml(day.label)}<br/><span style="font-weight:500">${escapeHtml(day.date_jalali)}</span></th>`,
-    )
-    .join("");
+  const dayHeaders = days.map((day) => `<th>${escapeHtml(day.label)}</th>`).join("");
   const emptyDays = days.map(() => `<td class="write"></td>`).join("");
   const sections: Array<{ kind: "final" | "semi"; title: string }> = [
     { kind: "final", title: "کالای آماده" },
@@ -286,8 +262,6 @@ function printProductionSheet(days: ProductionSheetDay[], rows: ProductionSheetR
     })
     .join("");
 
-  const weekStart = days[0]?.date_jalali || "";
-  const weekEnd = days[days.length - 1]?.date_jalali || "";
   const html = `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -309,8 +283,6 @@ function printProductionSheet(days: ProductionSheetDay[], rows: ProductionSheetR
 <body>
   <h1>آمار تولید کالای آماده و نیمه‌آماده</h1>
   <div class="meta">
-    هفته: ${escapeHtml(weekStart)} تا ${escapeHtml(weekEnd)}
-    <br/>
     مقدار تولید هر روز را در خانهٔ همان روز بنویسید.
   </div>
   <table>
@@ -1163,7 +1135,6 @@ export default function WarehouseStocktakePage() {
               </Typography>
               <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12.5, mt: 0.4 }}>
                 برگه چاپ برای نوشتن مقدار تولید هر روز، از شنبه تا جمعه.
-                {` ${productionDays[0]?.date_jalali || ""} تا ${productionDays[productionDays.length - 1]?.date_jalali || ""}`}
               </Typography>
             </Box>
           </Box>
@@ -1183,9 +1154,6 @@ export default function WarehouseStocktakePage() {
                     {productionDays.map((day) => (
                       <StyledTableCell key={day.key} align="center">
                         {day.label}
-                        <Typography sx={{ fontSize: 11, fontWeight: 500, color: "var(--admin-text-muted)" }}>
-                          {day.date_jalali}
-                        </Typography>
                       </StyledTableCell>
                     ))}
                   </TableRow>
