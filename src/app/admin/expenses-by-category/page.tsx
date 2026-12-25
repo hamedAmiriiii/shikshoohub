@@ -6,9 +6,7 @@ import {
   Typography,
   Paper,
   CircularProgress,
-  IconButton,
   Button,
-  Collapse,
   Chip,
   Table,
   TableBody,
@@ -17,8 +15,6 @@ import {
   TableHead,
   TableRow,
 } from "@mui/material";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import PrintIcon from "@mui/icons-material/Print";
@@ -112,6 +108,39 @@ function categoryLabelOf(item: CategoryExpenseItem) {
   return item.accounting_account.name;
 }
 
+function escapePrintHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function printHtml(html: string) {
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.onload = () => {
+    const frameWindow = iframe.contentWindow;
+    if (!frameWindow) return;
+    frameWindow.focus();
+    const cleanup = () => iframe.remove();
+    frameWindow.addEventListener("afterprint", cleanup, { once: true });
+    frameWindow.print();
+    setTimeout(cleanup, 1500);
+  };
+  document.body.appendChild(iframe);
+  iframe.srcdoc = html;
+}
+
+function treeLineColor(kind: string) {
+  return kind === "expense" ? "#c62828" : "#1565c0";
+}
+
 function CategoryTreeNode({
   node,
   depth,
@@ -124,72 +153,95 @@ function CategoryTreeNode({
   onSelect: (node: CategoryNode) => void;
 }) {
   const hasChildren = node.children.length > 0;
-  const [open, setOpen] = useState(depth < 1 || node.amount > 0);
   const selected = selectedId === node.id;
   const color = node.kind === "expense" ? "#e53935" : "#1e88e5";
+  const line = treeLineColor(node.kind);
 
   return (
     <Box>
       <Box
         onClick={() => onSelect(node)}
         sx={{
+          position: "relative",
           display: "flex",
           alignItems: "center",
-          gap: 0.4,
-          py: 0.35,
-          px: 0.6,
-          mr: depth * 0.9,
-          mb: 0.3,
-          borderRadius: "7px",
+          gap: 0.75,
+          py: depth === 0 ? 0.7 : 0.45,
+          px: 0.9,
+          mb: 0.35,
+          borderRadius: "8px",
           cursor: "pointer",
-          bgcolor: selected ? `${color}22` : "transparent",
-          border: selected ? `1px solid ${color}` : "1px solid transparent",
+          bgcolor: selected ? `${color}22` : depth === 0 ? `${color}12` : "var(--admin-surface)",
+          border: selected ? `1px solid ${color}` : "1px solid var(--admin-border)",
+          borderInlineStart: `${depth === 0 ? 4 : 3}px solid ${color}`,
           "&:hover": { bgcolor: `${color}14` },
+          ...(depth > 0
+            ? {
+                "&::before": {
+                  content: '""',
+                  position: "absolute",
+                  insetInlineStart: -15,
+                  top: "50%",
+                  width: 15,
+                  borderTop: `2px solid ${line}`,
+                },
+              }
+            : {}),
         }}
       >
-        {hasChildren ? (
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((v) => !v);
-            }}
-            sx={{ color: "var(--admin-text-muted)", p: 0.1 }}
-          >
-            {open ? <ExpandMoreIcon sx={{ fontSize: 16 }} /> : <ChevronLeftIcon sx={{ fontSize: 16 }} />}
-          </IconButton>
-        ) : (
-          <Box sx={{ width: 22 }} />
-        )}
+        <Typography
+          sx={{
+            color,
+            fontWeight: 700,
+            fontSize: 11,
+            fontFamily: "monospace",
+            bgcolor: `${color}14`,
+            px: 0.6,
+            borderRadius: "5px",
+            direction: "ltr",
+            flexShrink: 0,
+          }}
+        >
+          {node.code}
+        </Typography>
         <Typography
           sx={{
             flex: 1,
             minWidth: 0,
             color: "var(--admin-text)",
-            fontSize: 11.5,
-            fontWeight: selected || depth === 0 ? 700 : 500,
-            lineHeight: 1.3,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            fontSize: depth === 0 ? 13 : 12,
+            fontWeight: selected || depth === 0 ? 800 : hasChildren ? 700 : 500,
+            lineHeight: 1.35,
           }}
           title={`${node.code} ${node.name}`}
         >
           {node.name}
         </Typography>
+        <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, whiteSpace: "nowrap" }}>
+          {formatNumber(node.count)} مورد
+        </Typography>
         <Typography
           sx={{
             color: node.amount > 0 ? color : "var(--admin-text-muted)",
-            fontWeight: 700,
-            fontSize: 11,
+            fontWeight: 800,
+            fontSize: 12,
             whiteSpace: "nowrap",
+            minWidth: 88,
+            textAlign: "left",
           }}
         >
           {formatNumber(node.amount)}
         </Typography>
       </Box>
       {hasChildren && (
-        <Collapse in={open} timeout="auto" unmountOnExit>
+        <Box
+          sx={{
+            marginInlineStart: "16px",
+            paddingInlineStart: "15px",
+            borderInlineStart: `2px solid ${line}`,
+            mb: 0.5,
+          }}
+        >
           {node.children.map((child) => (
             <CategoryTreeNode
               key={child.id}
@@ -199,7 +251,7 @@ function CategoryTreeNode({
               onSelect={onSelect}
             />
           ))}
-        </Collapse>
+        </Box>
       )}
     </Box>
   );
@@ -214,10 +266,10 @@ function printExpenseList(input: {
   const rows = input.items
     .map(
       (item) => `<tr>
-        <td style="text-align:right">${item.date || ""}</td>
-        <td style="text-align:right">${item.title || ""}</td>
-        <td style="text-align:right">${categoryLabelOf(item)}</td>
-        <td style="text-align:right">${item.user_name || "—"}</td>
+        <td style="text-align:right">${escapePrintHtml(item.date || "")}</td>
+        <td style="text-align:right">${escapePrintHtml(item.title || "")}</td>
+        <td style="text-align:right">${escapePrintHtml(categoryLabelOf(item))}</td>
+        <td style="text-align:right">${escapePrintHtml(item.user_name || "—")}</td>
         <td style="text-align:left">${formatNumber(item.amount)}</td>
       </tr>`,
     )
@@ -241,7 +293,7 @@ function printExpenseList(input: {
 </head>
 <body>
   <h1>لیست هزینه‌ها</h1>
-  <div class="meta">بازه: ${input.periodLabel} · ${input.categoryLabel}</div>
+  <div class="meta">بازه: ${escapePrintHtml(input.periodLabel)} · ${escapePrintHtml(input.categoryLabel)}</div>
   <table>
     <thead>
       <tr>
@@ -263,22 +315,69 @@ function printExpenseList(input: {
 </body>
 </html>`;
 
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  iframe.onload = () => {
-    const frameWindow = iframe.contentWindow;
-    if (!frameWindow) return;
-    frameWindow.focus();
-    frameWindow.print();
-    setTimeout(() => iframe.remove(), 1000);
-  };
-  document.body.appendChild(iframe);
-  iframe.srcdoc = html;
+  printHtml(html);
+}
+
+function renderPrintTree(nodes: CategoryNode[], depth = 0): string {
+  return nodes
+    .map((node) => {
+      const color = treeLineColor(node.kind);
+      const children = node.children?.length ? renderPrintTree(node.children, depth + 1) : "";
+      return `<div class="node">
+        <div class="row${depth === 0 ? " root" : ""}" style="border-right-color:${color}">
+          <span class="code">${escapePrintHtml(node.code)}</span>
+          <span class="name">${escapePrintHtml(node.name)}</span>
+          <span class="count">${formatNumber(node.count)} مورد</span>
+          <span class="amount">${formatNumber(node.amount)}</span>
+        </div>
+        ${children ? `<div class="children" style="border-right-color:${color}">${children}</div>` : ""}
+      </div>`;
+    })
+    .join("");
+}
+
+function printCategoryTree(input: {
+  periodLabel: string;
+  totalAmount: number;
+  totalCount: number;
+  tree: CategoryNode[];
+}) {
+  const html = `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>خلاصه هزینه به تفکیک شاخه</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
+    h1 { font-size: 16px; margin: 0 0 6px; }
+    .meta { font-size: 12px; color: #444; margin-bottom: 12px; }
+    .summary { display: flex; justify-content: space-between; gap: 12px; border: 1px solid #bbb; padding: 8px 10px; margin-bottom: 14px; font-size: 13px; font-weight: 700; }
+    .node { position: relative; }
+    .row { display: flex; align-items: center; gap: 8px; position: relative; border: 1px solid #cfcfcf; border-right: 4px solid #c62828; border-radius: 4px; padding: 5px 8px; margin: 0 0 4px; }
+    .row.root { background: #f6f6f6; font-weight: 800; }
+    .code { font-family: Consolas, monospace; direction: ltr; min-width: 52px; font-weight: 700; }
+    .name { flex: 1; }
+    .count { color: #555; font-size: 11px; white-space: nowrap; }
+    .amount { min-width: 90px; text-align: left; font-weight: 800; white-space: nowrap; }
+    .children { margin-right: 16px; padding-right: 14px; border-right: 2px solid #888; }
+    .children > .node > .row::before { content: ""; position: absolute; right: -16px; top: 50%; width: 16px; border-top: 2px solid #888; }
+    @media print { body { padding: 0; } .row { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <h1>خلاصه هزینه به تفکیک شاخه</h1>
+  <div class="meta">بازه: ${escapePrintHtml(input.periodLabel)} · درخت کامل و باز · مبالغ به تومان</div>
+  <div class="summary">
+    <span>جمع کل</span>
+    <span>${formatNumber(input.totalCount)} مورد · ${formatNumber(input.totalAmount)} تومان</span>
+  </div>
+  ${renderPrintTree(input.tree) || `<div>دسته‌ای نیست</div>`}
+</body>
+</html>`;
+
+  printHtml(html);
 }
 
 async function downloadCategoryExcel(input: {
@@ -494,7 +593,7 @@ export default function ExpensesByCategoryPage() {
             هزینه به تفکیک دسته
           </Typography>
         </Box>
-        <Box sx={{ display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
           <Button
             size="small"
             variant="outlined"
@@ -512,7 +611,24 @@ export default function ExpensesByCategoryPage() {
             }}
             sx={{ borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
           >
-            پرینت
+            پرینت لیست
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintIcon />}
+            disabled={!data?.tree?.length || loading}
+            onClick={() =>
+              printCategoryTree({
+                periodLabel,
+                totalAmount: data?.total_amount || 0,
+                totalCount: data?.total_count || 0,
+                tree: data?.tree || [],
+              })
+            }
+            sx={{ borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
+          >
+            پرینت درخت
           </Button>
           <Button
             size="small"
@@ -553,18 +669,10 @@ export default function ExpensesByCategoryPage() {
           border: "1px solid var(--admin-border)",
         }}
       >
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "1fr 280px" },
-            gap: 1.5,
-            alignItems: "start",
-          }}
-        >
-          <Box>
-            <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13, mb: 1 }}>
-              فیلتر زمانی
-            </Typography>
+        <Box>
+          <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13, mb: 1 }}>
+            فیلتر زمانی
+          </Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1.25 }}>
               {FILTER_CHIPS.map((chip) => {
                 const active = filterMode === chip.value && dateRange.length !== 2;
@@ -620,42 +728,65 @@ export default function ExpensesByCategoryPage() {
               بازه: {periodLabel}
               {selectedNode ? ` · دسته: ${selectedNode.name}` : ""}
             </Typography>
-          </Box>
-
-          <Box
-            sx={{
-              border: "1px solid var(--admin-border)",
-              borderRadius: "10px",
-              bgcolor: "var(--admin-surface-alt)",
-              p: 1,
-              maxHeight: { xs: 220, md: 260 },
-              overflow: "auto",
-            }}
-          >
-            <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12, mb: 0.75 }}>
-              دسته‌بندی
-            </Typography>
-            {loading && !data ? (
-              <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
-                <CircularProgress size={20} sx={{ color: "var(--admin-accent)" }} />
-              </Box>
-            ) : !data?.tree?.length ? (
-              <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, textAlign: "center", py: 1 }}>
-                دسته‌ای نیست
-              </Typography>
-            ) : (
-              data.tree.map((node) => (
-                <CategoryTreeNode
-                  key={node.id}
-                  node={node}
-                  depth={0}
-                  selectedId={selectedNode?.id ?? null}
-                  onSelect={handleSelectNode}
-                />
-              ))
-            )}
-          </Box>
         </Box>
+      </Paper>
+
+      <Paper
+        elevation={0}
+        sx={{
+          p: 1.5,
+          mb: 2,
+          borderRadius: "14px",
+          bgcolor: "var(--admin-surface)",
+          border: "1px solid var(--admin-border)",
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1, flexWrap: "wrap" }}>
+          <Box>
+            <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 14 }}>
+              درخت دسته‌ها
+            </Typography>
+            <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11 }}>
+              همه شاخه‌ها باز است · مبلغ هر شاخه جمع خودش و زیرشاخه‌هاست
+            </Typography>
+          </Box>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<PrintIcon />}
+            disabled={!data?.tree?.length || loading}
+            onClick={() =>
+              printCategoryTree({
+                periodLabel,
+                totalAmount: data?.total_amount || 0,
+                totalCount: data?.total_count || 0,
+                tree: data?.tree || [],
+              })
+            }
+            sx={{ borderColor: "var(--admin-border)", color: "var(--admin-text)" }}
+          >
+            پرینت درخت
+          </Button>
+        </Box>
+        {loading && !data ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+            <CircularProgress size={22} sx={{ color: "var(--admin-accent)" }} />
+          </Box>
+        ) : !data?.tree?.length ? (
+          <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12, textAlign: "center", py: 2 }}>
+            دسته‌ای نیست
+          </Typography>
+        ) : (
+          data.tree.map((node) => (
+            <CategoryTreeNode
+              key={node.id}
+              node={node}
+              depth={0}
+              selectedId={selectedNode?.id ?? null}
+              onSelect={handleSelectNode}
+            />
+          ))
+        )}
       </Paper>
 
       {loading && !data ? (
