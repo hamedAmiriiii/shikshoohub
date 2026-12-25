@@ -20,6 +20,8 @@ import { useSearchParams } from "next/navigation";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { adminPageSx } from "@/app/admin/theme/adminTheme";
+import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import {
   fetchSmartCustomers,
   SMART_SEGMENT_LABELS,
@@ -55,15 +57,24 @@ export default function SmartClubCustomersPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchSmartCustomers({
+      const filters = {
         segment: segment || undefined,
         tag: tag || undefined,
         search: search || undefined,
-        per_page: 50,
-      });
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-      setLabels({ ...SMART_SEGMENT_LABELS, ...(res.segment_labels || {}) });
+        per_page: 100,
+      };
+      const first = await fetchSmartCustomers({ ...filters, page: 1 });
+      const all = [...(first.data || [])];
+      const lastPage =
+        first.last_page ||
+        Math.max(1, Math.ceil((first.total || all.length) / 100));
+      for (let page = 2; page <= lastPage; page += 1) {
+        const next = await fetchSmartCustomers({ ...filters, page });
+        all.push(...(next.data || []));
+      }
+      setRows(all);
+      setTotal(first.total || all.length);
+      setLabels({ ...SMART_SEGMENT_LABELS, ...(first.segment_labels || {}) });
     } catch (e) {
       toast.error(getApiErrorMessage(e, "خطا در دریافت مشتریان"));
     } finally {
@@ -99,13 +110,58 @@ export default function SmartClubCustomersPage() {
   return (
     <Box sx={{ ...adminPageSx, p: 1.5, pb: 10 }}>
       <ToastContainer position="top-center" rtl />
-      <Typography sx={{ fontWeight: 800, fontSize: 17, color: "var(--admin-text)", mb: 0.25 }}>
-        لیست مشتریان
-      </Typography>
-      <Typography sx={{ color: "var(--admin-text)", opacity: 0.7, fontSize: 12, mb: 1.5 }}>
-        ببین کی تازه خریده، کی دیر اومده و کی مشتری ثابتته
-        {selectedGroup ? ` · الان: ${selectedGroup}` : ""}
-      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1, flexWrap: "wrap", mb: 1.5 }}>
+        <Box>
+          <Typography sx={{ fontWeight: 800, fontSize: 17, color: "var(--admin-text)", mb: 0.25 }}>
+            لیست مشتریان
+          </Typography>
+          <Typography sx={{ color: "var(--admin-text)", opacity: 0.7, fontSize: 12 }}>
+            همه مشتری‌های فروشگاه؛ ببین کی تازه خریده، کی دیر اومده و کی مشتری ثابتته
+            {selectedGroup ? ` · الان: ${selectedGroup}` : ""}
+          </Typography>
+        </Box>
+        <AdminReportPrintButton
+          disabled={loading || rows.length === 0}
+          onClick={() => {
+            printAdminReport({
+              title: "لیست مشتریان باشگاه هوشمند",
+              subtitle: [
+                selectedGroup || "همه گروه‌ها",
+                tag ? SMART_TAG_LABELS[tag] || tag : "",
+                search.trim() ? `جستجو: ${search.trim()}` : "",
+                `${toFaNum(rows.length)} مشتری`,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              columns: [
+                "ردیف",
+                "نام",
+                "شماره",
+                "گروه",
+                "چند روزه نیومده",
+                "چند بار خریده",
+                "جمع خرید",
+                "معمولاً هر چند روز",
+                "امتیاز خرید",
+              ],
+              rows: rows.map((r, index) => [
+                index + 1,
+                r.name || "—",
+                r.phone,
+                r.segment_label || smartSegmentLabel(r.primary_segment, labels),
+                toFaNum(r.recency_days),
+                toFaNum(r.frequency),
+                formatAdminPrintNumber(r.monetary || 0),
+                r.avg_days_between != null ? toFaNum(r.avg_days_between) : "—",
+                r.rfm_scores
+                  ? `${r.rfm_scores.R || "-"}-${r.rfm_scores.F || "-"}-${r.rfm_scores.M || "-"}`
+                  : "—",
+              ]),
+              landscape: true,
+            });
+          }}
+        />
+      </Box>
       <Box sx={{ display: "flex", gap: 1, mb: 2, flexWrap: "wrap" }}>
         <TextField
           select
@@ -171,7 +227,7 @@ export default function SmartClubCustomersPage() {
         defaultName={campaignName}
       />
       <Typography sx={{ fontSize: 13, color: "var(--admin-text)", mb: 1 }}>
-        {toFaNum(total)} مشتری
+        {toFaNum(rows.length)} از {toFaNum(total)} مشتری
       </Typography>
       {loading ? (
         <CircularProgress />

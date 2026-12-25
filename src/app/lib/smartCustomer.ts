@@ -108,10 +108,13 @@ export function fetchSmartCustomers(params: Record<string, string | number | und
     if (v !== undefined && v !== "") qs.set(k, String(v));
   });
   const q = qs.toString();
-  return api<{ data: SmartCustomerRow[]; total: number; segment_labels: Record<string, string> }>(
-    "GET",
-    `/api/smart-customer/customers${q ? `?${q}` : ""}`,
-  );
+  return api<{
+    data: SmartCustomerRow[];
+    total: number;
+    current_page?: number;
+    last_page?: number;
+    segment_labels: Record<string, string>;
+  }>("GET", `/api/smart-customer/customers${q ? `?${q}` : ""}`);
 }
 
 export function fetchSmartThresholds() {
