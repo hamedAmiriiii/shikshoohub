@@ -72,6 +72,7 @@ import {
   type PurchaseVatFormState,
 } from '@/app/lib/purchaseVat';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import DatePicker from "react-multi-date-picker";
 import DateObject from "react-date-object";
 import persian from "react-date-object/calendars/persian";
@@ -280,6 +281,8 @@ export default function InvoicesPage() {
   const [detailsInvoice, setDetailsInvoice] = useState<Invoice | null>(null);
   const [imageInvoice, setImageInvoice] = useState<Invoice | null>(null);
   const [deletingInvoiceId, setDeletingInvoiceId] = useState<number | null>(null);
+  const [convertingInvoice, setConvertingInvoice] = useState<Invoice | null>(null);
+  const [converting, setConverting] = useState(false);
   
   // Form states
   const [title, setTitle] = useState("");
@@ -1101,6 +1104,17 @@ export default function InvoicesPage() {
                         </IconButton>
                         <IconButton
                           size="small"
+                          title="انتقال به هزینه"
+                          onClick={() => setConvertingInvoice(invoice)}
+                          sx={{
+                            color: 'var(--admin-text-muted)',
+                            '&:hover': { backgroundColor: 'var(--admin-menu-hover)' },
+                          }}
+                        >
+                          <SwapHorizIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                        <IconButton
+                          size="small"
                           onClick={() => openEditDialogHandler(invoice)}
                           sx={{
                             color: 'var(--admin-accent)',
@@ -1792,6 +1806,54 @@ export default function InvoicesPage() {
           onClose={() => setSettleInvoice(null)}
           onSuccess={fetchInvoices}
         />
+
+        <Dialog
+          open={!!convertingInvoice}
+          onClose={() => setConvertingInvoice(null)}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>انتقال به هزینه</DialogTitle>
+          <DialogContent>
+            <Typography sx={{ fontSize: 13 }}>
+              «{convertingInvoice?.title}» به هزینه منتقل شود؟ اگر کالا یا مواد وارد انبار شده باشد و هنوز مصرف نشده باشد، موجودی برمی‌گردد. بعد از انتقال تفصیل ردیف‌ها را در جزئیات هزینه تنظیم کنید.
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button size="small" onClick={() => setConvertingInvoice(null)}>انصراف</Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={converting}
+              onClick={() => {
+                void (async () => {
+                  if (!convertingInvoice) return;
+                  const token = tokenCode();
+                  if (!token) return;
+                  setConverting(true);
+                  try {
+                    const res = await FetchWithJwtClient(
+                      "POST",
+                      `/api/invoices/${convertingInvoice.id}/convert-to-expense`,
+                      token,
+                    );
+                    if (!res || res.hasError) {
+                      toast.error(getApiErrorMessage(res, "انتقال انجام نشد"));
+                      return;
+                    }
+                    toast.success(typeof res.message === "string" ? res.message : "به هزینه منتقل شد");
+                    setConvertingInvoice(null);
+                    await fetchInvoices();
+                  } finally {
+                    setConverting(false);
+                  }
+                })();
+              }}
+            >
+              انتقال
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         <ToastContainer autoClose={3000} position="bottom-right" />
       </Container>

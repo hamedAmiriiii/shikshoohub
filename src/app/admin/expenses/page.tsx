@@ -102,6 +102,17 @@ import {
   type ExpenseCreditSource,
 } from "@/app/lib/expenseCreditSource";
 import type { ExpenseType } from "@/app/lib/cheques";
+import ExpenseDetailsDialog, {
+  expenseShopNumber,
+  type ExpenseCreateDraft,
+  type ExpenseRecord,
+} from "@/app/admin/expenses/ExpenseDetailsDialog";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
+import {
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+} from "@mui/material";
 
 const FORM_EXPENSE_TYPE_OPTIONS = [
   ["جاری", "هزینه"],
@@ -156,7 +167,7 @@ const fieldSx = {
   "& .MuiInputBase-input": { py: "8px", fontSize: 13 },
 } as const;
 
-type Expense = DocumentPaymentInfo & {
+type Expense = ExpenseRecord & DocumentPaymentInfo & {
   id: number;
   title: string;
   amount: number | string;
@@ -274,8 +285,8 @@ const stickyActionsSx = {
   position: "sticky",
   left: 0,
   zIndex: 3,
-  minWidth: 108,
-  width: 108,
+  minWidth: 168,
+  width: 168,
   backgroundColor: "var(--admin-surface)",
   boxShadow: "6px 0 10px rgba(0,0,0,0.14)",
   borderLeft: "1px solid var(--admin-border)",
@@ -291,8 +302,8 @@ const stickyActionsHeadSx = {
   position: "sticky",
   left: 0,
   zIndex: 4,
-  minWidth: 108,
-  width: 108,
+  minWidth: 168,
+  width: 168,
   backgroundColor: "var(--admin-surface-alt)",
   boxShadow: "6px 0 10px rgba(0,0,0,0.14)",
   borderLeft: "1px solid var(--admin-border)",
@@ -365,6 +376,11 @@ export default function ExpensesPage() {
 
   const [openForm, setOpenForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [expenseKind, setExpenseKind] = useState<"overall" | "detailed">("overall");
+  const [detailsExpense, setDetailsExpense] = useState<Expense | null>(null);
+  const [createDetailsOpen, setCreateDetailsOpen] = useState(false);
+  const [createHeader, setCreateHeader] = useState<ExpenseCreateDraft | null>(null);
+  const [convertingExpense, setConvertingExpense] = useState<Expense | null>(null);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [openFilterSheet, setOpenFilterSheet] = useState(false);
@@ -556,6 +572,7 @@ export default function ExpensesPage() {
     setBeneficiaryId("");
     setBeneficiaryOption(null);
     setEditingExpense(null);
+    setExpenseKind("overall");
     try {
       const user = JSON.parse(localStorage.getItem("user") || "{}");
       setUserName(user.name || "");
@@ -635,6 +652,25 @@ export default function ExpensesPage() {
   }, []);
 
   const handleSave = async () => {
+    if (!editingExpense && expenseKind === "detailed") {
+      if (!title.trim()) {
+        toast.error("لطفاً عنوان را وارد کنید");
+        return;
+      }
+      const date = dateObjectToPayload(formExpenseDate) ?? dateObjectToPayload(todayJalaliDateObject());
+      const dateText = date
+        ? `${date.year}/${String(date.month).padStart(2, "0")}/${String(date.day).padStart(2, "0")}`
+        : undefined;
+      setCreateHeader({
+        title: title.trim(),
+        date: dateText,
+        beneficiary_id: beneficiaryId,
+        beneficiary_label: beneficiaryOption?.name || "",
+      });
+      setOpenForm(false);
+      setCreateDetailsOpen(true);
+      return;
+    }
     if (!title.trim() || !amount.trim()) {
       toast.error("لطفاً عنوان و مبلغ را وارد کنید");
       return;
@@ -926,7 +962,7 @@ export default function ExpensesPage() {
                     <StyledTableRow key={expense.id}>
                       <StyledTableCell align="right">
                         <Typography sx={{ fontWeight: 700, color: "var(--admin-text)", fontVariantNumeric: "tabular-nums" }}>
-                          {formatNumber(expense.id)}
+                          {formatNumber(expenseShopNumber(expense) || expense.id)}
                         </Typography>
                       </StyledTableCell>
                       <StyledTableCell align="right" sx={{ minWidth: 160, maxWidth: 220 }}>
@@ -1125,6 +1161,22 @@ export default function ExpensesPage() {
                             ) : null}
                             {mutable ? (
                           <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25, alignItems: "center", flexWrap: "nowrap" }}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              onClick={() => setDetailsExpense(expense)}
+                              sx={{
+                                color: "var(--admin-text)",
+                                borderColor: "var(--admin-border)",
+                                borderRadius: "6px",
+                                fontSize: 11,
+                                py: 0,
+                                minHeight: 26,
+                                px: 1,
+                              }}
+                            >
+                              جزئیات
+                            </Button>
                             {documentNeedsSettle(expense) ? (
                               <Button
                                 size="small"
@@ -1145,6 +1197,14 @@ export default function ExpensesPage() {
                             ) : null}
                             <IconButton size="small" onClick={() => openEdit(expense)} sx={{ color: "var(--admin-accent)" }}>
                               <EditIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                            <IconButton
+                              size="small"
+                              title="انتقال به فاکتور"
+                              onClick={() => setConvertingExpense(expense)}
+                              sx={{ color: "var(--admin-text-muted)" }}
+                            >
+                              <SwapHorizIcon sx={{ fontSize: 16 }} />
                             </IconButton>
                             <IconButton
                               size="small"
@@ -1210,6 +1270,26 @@ export default function ExpensesPage() {
           </DialogTitle>
           <DialogContent>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 0.5 }}>
+              {!editingExpense ? (
+                <RadioGroup
+                  row
+                  value={expenseKind}
+                  onChange={(e) => setExpenseKind(e.target.value as "overall" | "detailed")}
+                >
+                  <FormControlLabel
+                    value="overall"
+                    control={<Radio size="small" sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }} />}
+                    label="هزینه کلی"
+                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 13, color: "var(--admin-text)" } }}
+                  />
+                  <FormControlLabel
+                    value="detailed"
+                    control={<Radio size="small" sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }} />}
+                    label="با جزئیات"
+                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 13, color: "var(--admin-text)" } }}
+                  />
+                </RadioGroup>
+              ) : null}
               <Box
                 sx={{
                   display: "grid",
@@ -1252,6 +1332,8 @@ export default function ExpensesPage() {
                   />
                 </Box>
               </Box>
+              {(editingExpense || expenseKind === "overall") ? (
+              <>
               <FilterChipRow
                 label="نوع"
                 value={formExpenseType}
@@ -1378,6 +1460,12 @@ export default function ExpensesPage() {
                   vatEnabled ? vatForm : emptyPurchaseVatForm(),
                 )}
               />
+              </>
+              ) : (
+                <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
+                  بعد از ادامه، ردیف‌ها را با فی، تعداد و تفصیل وارد می‌کنید.
+                </Typography>
+              )}
               <BeneficiarySelect
                 value={beneficiaryId}
                 initialOption={beneficiaryOption}
@@ -1421,7 +1509,7 @@ export default function ExpensesPage() {
                 "&:hover": { backgroundColor: "var(--admin-accent-hover)" },
               }}
             >
-              {saving ? "..." : editingExpense ? "ذخیره" : "ثبت"}
+              {saving ? "..." : editingExpense ? "ذخیره" : expenseKind === "detailed" ? "ادامه" : "ثبت"}
             </Button>
           </DialogActions>
         </Dialog>
@@ -1806,6 +1894,72 @@ export default function ExpensesPage() {
             void fetchExpenses();
           }}
         />
+
+        <ExpenseDetailsDialog
+          open={!!detailsExpense || createDetailsOpen}
+          expense={detailsExpense}
+          createDraft={detailsExpense ? null : createHeader}
+          onClose={() => {
+            if (createDetailsOpen) {
+              setCreateDetailsOpen(false);
+              setCreateHeader(null);
+              resetForm();
+              return;
+            }
+            setDetailsExpense(null);
+          }}
+          onSaved={() => {
+            void fetchExpenses();
+          }}
+        />
+
+        <Dialog
+          open={!!convertingExpense}
+          onClose={() => setConvertingExpense(null)}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle sx={{ fontSize: 15, fontWeight: 700 }}>انتقال به فاکتور</DialogTitle>
+          <DialogContent>
+            <Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>
+              «{convertingExpense?.title}» به فاکتور خرید منتقل شود؟ ردیف‌ها به‌صورت هزینه یا سرمایه می‌مانند و وارد انبار نمی‌شوند.
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button size="small" onClick={() => setConvertingExpense(null)}>انصراف</Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={saving}
+              onClick={() => {
+                void (async () => {
+                  if (!convertingExpense) return;
+                  const token = tokenCode();
+                  if (!token) return;
+                  setSaving(true);
+                  try {
+                    const res = await FetchWithJwtClient(
+                      "POST",
+                      `/api/expenses/${convertingExpense.id}/convert-to-invoice`,
+                      token,
+                    );
+                    if (!res || res.hasError) {
+                      toast.error(getApiErrorMessage(res, "انتقال انجام نشد"));
+                      return;
+                    }
+                    toast.success(typeof res.message === "string" ? res.message : "به فاکتور منتقل شد");
+                    setConvertingExpense(null);
+                    await fetchExpenses();
+                  } finally {
+                    setSaving(false);
+                  }
+                })();
+              }}
+            >
+              انتقال
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         <ToastContainer autoClose={3000} position="bottom-right" />
       </Container>
