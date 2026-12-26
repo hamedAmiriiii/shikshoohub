@@ -473,6 +473,10 @@ function salesCoverNeedsProduce(row: Pick<SalesCoverRow, "uncovered_qty">): bool
   return (Number(row.uncovered_qty) || 0) > 0;
 }
 
+function roundSalesCoverQty(value: number): number {
+  return Math.round((Number(value) || 0) * 1000) / 1000;
+}
+
 function salesCoverShortageTooltip(row: SalesCoverRow): string {
   const shortages = row.shortages || [];
   const nested = shortages.filter(isNestedShortage);
@@ -742,7 +746,9 @@ export default function ProductionCostingPage() {
         setSalesCoverRows([]);
         return;
       }
-      const list = extractList<SalesCoverRow>(res);
+      const list = extractList<SalesCoverRow>(res).filter(
+        (row) => (Number(row.sold_qty) || 0) > 0 && salesCoverNeedsProduce(row),
+      );
       setSalesCoverRows(list);
       const nextQty: Record<number, string> = {};
       for (const row of list) {
@@ -803,10 +809,25 @@ export default function ProductionCostingPage() {
           ? `تولید ثبت شد و ${formatKg(covered)} از فروش‌های بدون پوشش تخصیص یافت`
           : "تولید ثبت شد",
       );
-      await Promise.all([loadSalesCover(), loadAll()]);
+      applySalesCoverProductProduce(row, kg, res);
     } finally {
       setSalesCoverProducingId(null);
     }
+  };
+
+  const applySalesCoverPreview = (goodId: number, preview: ProducedGood, needsProduce: boolean) => {
+    setSalesCoverRows((prev) =>
+      prev.map((row) =>
+        row.produced_good_id === goodId
+          ? {
+              ...row,
+              stock_kg: Number(preview.stock_kg) || 0,
+              stock_sufficient: !needsProduce || preview.stock_sufficient !== false,
+              shortages: needsProduce ? preview.shortages || [] : [],
+            }
+          : row,
+      ),
+    );
   };
 
   const refreshSalesCoverRow = async (goodId: number, qty: number) => {
@@ -815,18 +836,52 @@ export default function ProductionCostingPage() {
     const res = await FetchWithJwtClient("GET", `/api/produced-goods/${goodId}`, token, { quantity_kg: qty });
     const preview = asProducedGood(res);
     if (!preview) return;
-    setSalesCoverRows((prev) =>
-      prev.map((row) =>
-        row.produced_good_id === goodId
-          ? {
-              ...row,
-              stock_kg: Number(preview.stock_kg) || 0,
-              stock_sufficient: preview.stock_sufficient !== false,
-              shortages: preview.shortages || [],
-            }
-          : row,
-      ),
+    const current = salesCoverRows.find((row) => row.produced_good_id === goodId);
+    applySalesCoverPreview(goodId, preview, current ? salesCoverNeedsProduce(current) : true);
+  };
+
+  const refreshSalesCoverRowsQuiet = async (goodIds: number[]) => {
+    const uniqueIds = Array.from(new Set(goodIds.filter((id) => id > 0)));
+    await Promise.all(
+      uniqueIds.map(async (goodId) => {
+        const row = salesCoverRows.find((item) => item.produced_good_id === goodId);
+        if (!row || !salesCoverNeedsProduce(row)) return;
+        const qty = parseAmount(
+          salesCoverQty[goodId] ?? String(row.uncovered_qty || row.suggested_qty || 0),
+        );
+        if (qty <= 0) return;
+        await refreshSalesCoverRow(goodId, qty);
+      }),
     );
+  };
+
+  const applySalesCoverProductProduce = (row: SalesCoverRow, kg: number, res: unknown) => {
+    const covered = Number((res as { covered_uncovered_sales_kg?: number })?.covered_uncovered_sales_kg || 0);
+    const record = asProductionRecord(res);
+    const remaining = record != null ? Number(record.remaining_kg) || 0 : Math.max(0, kg - covered);
+    const nextUncovered = roundSalesCoverQty(Math.max(0, (Number(row.uncovered_qty) || 0) - covered));
+    const nextStock = roundSalesCoverQty((Number(row.stock_kg) || 0) + remaining);
+    const stillNeeds = nextUncovered > 0;
+    setSalesCoverRows((prev) =>
+      prev.flatMap((item) => {
+        if (item.produced_good_id !== row.produced_good_id) return [item];
+        if (!stillNeeds) return [];
+        return [
+          {
+            ...item,
+            uncovered_qty: nextUncovered,
+            suggested_qty: nextUncovered,
+            stock_kg: nextStock,
+            stock_sufficient: item.stock_sufficient !== false,
+            shortages: item.shortages,
+          },
+        ];
+      }),
+    );
+    setSalesCoverQty((prev) => ({
+      ...prev,
+      [row.produced_good_id]: stillNeeds ? String(nextUncovered) : "0",
+    }));
   };
 
   const produceNestedGoodForShortage = async (
@@ -926,21 +981,31 @@ export default function ProductionCostingPage() {
         }
         return;
       }
+      const producedNestedIds: number[] = [];
       for (const item of nested) {
         const qty = shortageProduceQty(item);
         const name = String(item.name || "ماده کمبودی").trim() || "ماده کمبودی";
         const unit = materialUnitLabel({ unit_type: item.unit_type });
-        await produceNestedGoodForShortage(Number(item.ingredient_produced_good_id), qty, token);
+        const nestedId = Number(item.ingredient_produced_good_id);
+        await produceNestedGoodForShortage(nestedId, qty, token);
+        producedNestedIds.push(nestedId);
         toast.success(`${name} به مقدار ${formatKg(qty)} ${unit} تولید شد`);
       }
       if (others.length) {
         const name = String(others[0].name || "ماده اولیه").trim() || "ماده اولیه";
         toast.info(`${name} هنوز کم است؛ اول انبار را شارژ کنید`);
       }
-      await Promise.all([loadSalesCover(), loadAll()]);
+      const relatedIds = salesCoverRows
+        .filter((item) =>
+          (item.shortages || []).some((shortage) =>
+            producedNestedIds.includes(Number(shortage.ingredient_produced_good_id) || 0),
+          ),
+        )
+        .map((item) => item.produced_good_id);
+      await refreshSalesCoverRowsQuiet([row.produced_good_id, ...relatedIds]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تولید ماده کمبودی انجام نشد");
-      await Promise.all([loadSalesCover(), loadAll()]);
+      await refreshSalesCoverRowsQuiet([row.produced_good_id]);
     } finally {
       setSalesCoverProducingId(null);
     }
@@ -2100,7 +2165,7 @@ export default function ProductionCostingPage() {
               printAdminReport({
                 title: "تولید پس از فروش",
                 columns: ["نام", "فروش بازه", "موجودی فعلی", "بدون پوشش"],
-                rows: salesCoverRows.map((row) => {
+                rows: salesCoverRows.filter(salesCoverNeedsProduce).map((row) => {
                   const unit = materialUnitLabel({ unit_type: row.unit_type });
                   return [
                     row.name,
@@ -2885,8 +2950,8 @@ export default function ProductionCostingPage() {
             </Box>
           ) : salesCoverRows.length === 0 ? (
             <EmptyHint
-              title="فروشی در این بازه نیست"
-              text="بازه یا جستجو را عوض کنید. فقط کالاهای تولیدی فروش‌رفته اینجا می‌آیند."
+              title="کالایی برای تولید نیست"
+              text="فقط کالاهایی می‌آیند که در این بازه فروش بدون پوشش دارند و هنوز باید تولید شوند."
             />
           ) : (
             <TableContainer component={Paper} sx={tableWrapSx}>
@@ -2902,7 +2967,7 @@ export default function ProductionCostingPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {salesCoverRows.map((row) => {
+                  {salesCoverRows.filter(salesCoverNeedsProduce).map((row) => {
                     const unit = materialUnitLabel({ unit_type: row.unit_type });
                     const producing = salesCoverProducingId === row.produced_good_id;
                     const needsProduce = salesCoverNeedsProduce(row);
