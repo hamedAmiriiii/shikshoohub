@@ -21,6 +21,7 @@ export type AdminReportPrintInput = {
   rows: Array<Array<string | number | null | undefined>>;
   landscape?: boolean;
   emptyText?: string;
+  afterTableHtml?: string;
 };
 
 function cellText(value: string | number | null | undefined) {
@@ -79,7 +80,11 @@ export function printAdminReport(input: AdminReportPrintInput) {
     th, td { border: 1px solid #bbb; padding: 5px 6px; text-align: center; word-wrap: break-word; }
     th { background: #f0f2f5; font-weight: 700; }
     td:nth-child(2), th:nth-child(2) { text-align: right; }
-    @media print { body { padding: 0; } }
+    .print-chart { margin-top: 14px; border: 1px solid #bbb; border-radius: 6px; padding: 10px 12px; page-break-inside: avoid; break-inside: avoid; }
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { padding: 0; }
+    }
   </style>
 </head>
 <body>
@@ -90,6 +95,7 @@ export function printAdminReport(input: AdminReportPrintInput) {
     <thead><tr>${head}</tr></thead>
     <tbody>${body}</tbody>
   </table>
+  ${input.afterTableHtml || ""}
 </body>
 </html>`;
 
