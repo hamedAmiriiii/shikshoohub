@@ -181,6 +181,14 @@ export type LedgerReport = {
   };
 };
 
+export type ProfitLossDetail = {
+  account_id: number;
+  code: string;
+  name: string;
+  bucket: string;
+  amount: number;
+};
+
 export type ProfitLossReport = {
   from: string | null;
   to: string | null;
@@ -193,6 +201,8 @@ export type ProfitLossReport = {
   loyalty: number;
   other_income: number;
   net_profit: number;
+  income_details: ProfitLossDetail[];
+  expense_details: ProfitLossDetail[];
   note: string;
 };
 
@@ -578,7 +588,7 @@ export async function fetchExpenseAccounts(): Promise<ExpenseAccountOption[]> {
       const bucket: ExpenseAccountBucket =
         bucketRaw === "capex" || bucketRaw === "opex"
           ? bucketRaw
-          : code.startsWith("121")
+          : kind === "asset"
             ? "capex"
             : "opex";
       return { id, code, name: asString(obj.name), kind: kind || undefined, bucket };
@@ -1027,8 +1037,24 @@ export async function fetchProfitLoss(options?: {
     loyalty: asNumber(obj.loyalty),
     other_income: asNumber(obj.other_income),
     net_profit: asNumber(obj.net_profit),
+    income_details: parseProfitLossDetails(obj.income_details),
+    expense_details: parseProfitLossDetails(obj.expense_details),
     note: asString(obj.note),
   };
+}
+
+function parseProfitLossDetails(raw: unknown): ProfitLossDetail[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((row) => {
+    const item = asRecord(row) ?? {};
+    return {
+      account_id: asNumber(item.account_id),
+      code: asString(item.code),
+      name: asString(item.name),
+      bucket: asString(item.bucket),
+      amount: asNumber(item.amount),
+    };
+  });
 }
 
 function parseBalanceSection(raw: unknown): { rows: BalanceSheetRow[]; total: number } {
@@ -1349,6 +1375,8 @@ function parsePeriodPreview(raw: unknown): PeriodClosePreview | null {
       loyalty: asNumber(pnl.loyalty),
       other_income: asNumber(pnl.other_income),
       net_profit: asNumber(pnl.net_profit),
+      income_details: parseProfitLossDetails(pnl.income_details),
+      expense_details: parseProfitLossDetails(pnl.expense_details),
       note: asString(pnl.note),
     },
     lines,

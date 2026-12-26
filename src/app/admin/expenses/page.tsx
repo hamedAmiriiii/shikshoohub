@@ -673,12 +673,11 @@ export default function ExpensesPage() {
   const openEdit = (expense: Expense) => {
     setEditingExpense(expense);
     const linkedId = expense.accounting_account_id ?? expense.accounting_account?.id ?? null;
-    const linkedCode = expense.accounting_account?.code || "";
     const linkedAccount = expenseAccounts.find((item) => Number(item.id) === Number(linkedId));
     const inferredType: ExpenseType =
       expense.type === "سرمایه" || expense.type === "جاری"
         ? expense.type
-        : linkedAccount?.bucket === "capex" || linkedCode.startsWith("121")
+        : linkedAccount?.bucket === "capex" || linkedAccount?.kind === "asset"
           ? "سرمایه"
           : "جاری";
     setFormExpenseType(inferredType);

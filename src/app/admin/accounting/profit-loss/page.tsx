@@ -9,6 +9,7 @@ import {
   fetchProfitLoss,
   formatAccountingMoney,
   jalaliYmd,
+  type ProfitLossDetail,
   type ProfitLossReport,
 } from "@/app/lib/accounting";
 import { AccountingJalaliDateField, AccountingPageShell } from "@/app/admin/accounting/ui";
@@ -33,6 +34,16 @@ function Block({ title, rows }: { title: string; rows: { label: string; value: n
       </CardContent>
     </Card>
   );
+}
+
+function detailRows(details: ProfitLossDetail[], buckets: string[]) {
+  return details
+    .filter((row) => buckets.includes(row.bucket))
+    .map((row) => ({
+      label: `${row.code} ${row.name}`,
+      value: row.amount,
+      muted: true,
+    }));
 }
 
 export default function AccountingProfitLossPage() {
@@ -62,6 +73,16 @@ export default function AccountingProfitLossPage() {
     load();
   }, [load]);
 
+  const incomeDetails = report?.income_details ?? [];
+  const expenseDetails = report?.expense_details ?? [];
+  const operatingDetails = detailRows(expenseDetails, ["operating_expense"]);
+  const payrollDetails = detailRows(expenseDetails, ["payroll"]);
+  const loyaltyDetails = detailRows(expenseDetails, ["loyalty"]);
+  const salesDetails = detailRows(incomeDetails, ["sales"]);
+  const discountDetails = detailRows(incomeDetails, ["discount"]);
+  const otherIncomeDetails = detailRows(incomeDetails, ["other_income"]);
+  const cogsDetails = detailRows(expenseDetails, ["cogs"]);
+
   return (
     <AccountingPageShell
       title="سود و زیان دفتر"
@@ -77,14 +98,21 @@ export default function AccountingProfitLossPage() {
                 subtitle: `${report.from || "از ابتدا"} تا ${report.to || "امروز"} · مبالغ به تومان`,
                 columns: ["شرح", "مبلغ"],
                 rows: [
-                  ["درآمد فروش (۴۱۱)", formatAccountingMoney(report.sales)],
-                  ["تخفیفات (۴۱۲)", formatAccountingMoney(report.discounts)],
-                  ["بهای تمام‌شده (۵۱۱)", formatAccountingMoney(report.cogs)],
+                  ["درآمد فروش", formatAccountingMoney(report.sales)],
+                  ...salesDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
+                  ["تخفیفات و برگشت", formatAccountingMoney(report.discounts)],
+                  ...discountDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
+                  ["بهای تمام‌شده", formatAccountingMoney(report.cogs)],
+                  ...cogsDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
                   ["سود ناخالص", formatAccountingMoney(report.gross_profit)],
-                  ["هزینه جاری (۶۱۱)", formatAccountingMoney(report.operating_expense)],
-                  ["حقوق (۶۱۲)", formatAccountingMoney(report.payroll)],
-                  ["اعتبار وفاداری (۶۱۳)", formatAccountingMoney(report.loyalty)],
-                  ["سایر درآمد (۴۳۱)", formatAccountingMoney(report.other_income)],
+                  ["هزینه جاری", formatAccountingMoney(report.operating_expense)],
+                  ...operatingDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
+                  ["حقوق", formatAccountingMoney(report.payroll)],
+                  ...payrollDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
+                  ["اعتبار وفاداری", formatAccountingMoney(report.loyalty)],
+                  ...loyaltyDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
+                  ["سایر درآمد", formatAccountingMoney(report.other_income)],
+                  ...otherIncomeDetails.map((row) => [row.label, formatAccountingMoney(row.value)]),
                   ["سود خالص", formatAccountingMoney(report.net_profit)],
                 ],
               });
@@ -126,23 +154,29 @@ export default function AccountingProfitLossPage() {
             <Block
               title="فروش و بهای تمام‌شده"
               rows={[
-                { label: "درآمد فروش (۴۱۱)", value: report.sales },
-                { label: "تخفیفات (۴۱۲)", value: report.discounts },
-                { label: "بهای تمام‌شده (۵۱۱)", value: report.cogs },
+                { label: "درآمد فروش", value: report.sales },
+                ...salesDetails,
+                { label: "تخفیفات و برگشت", value: report.discounts },
+                ...discountDetails,
+                { label: "بهای تمام‌شده", value: report.cogs },
+                ...cogsDetails,
                 { label: "سود ناخالص", value: report.gross_profit },
               ]}
             />
             <Block
               title="هزینه‌های عملیاتی"
               rows={[
-                { label: "هزینه جاری (۶۱۱)", value: report.operating_expense },
-                { label: "حقوق (۶۱۲)", value: report.payroll },
-                { label: "اعتبار وفاداری (۶۱۳)", value: report.loyalty },
+                { label: "هزینه جاری", value: report.operating_expense },
+                ...operatingDetails,
+                { label: "حقوق", value: report.payroll },
+                ...payrollDetails,
+                { label: "اعتبار وفاداری", value: report.loyalty },
+                ...loyaltyDetails,
               ]}
             />
             <Block
               title="سایر درآمد"
-              rows={[{ label: "سایر درآمد (۴۳۱)", value: report.other_income }]}
+              rows={[{ label: "سایر درآمد", value: report.other_income }, ...otherIncomeDetails]}
             />
             <Block
               title="نتیجه"
