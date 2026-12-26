@@ -23,10 +23,12 @@ import {
   TableRow,
   Paper,
   TextField,
+  Tooltip,
   Typography,
   FormControlLabel,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -119,6 +121,8 @@ type PayTarget =
   | { mode: "all" }
   | { mode: "partner"; partner: ProfitShare };
 
+type CapitalEditMode = "add" | "subtract" | "set";
+
 const formatNumber = (num: number) =>
   new Intl.NumberFormat("fa-IR").format(Math.round(num || 0));
 
@@ -168,6 +172,8 @@ export default function PartnersPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [capitalInput, setCapitalInput] = useState("");
+  const [capitalMode, setCapitalMode] = useState<CapitalEditMode>("set");
+  const [capitalAdjustInput, setCapitalAdjustInput] = useState("");
   const [notes, setNotes] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [capitalAccountId, setCapitalAccountId] = useState<number | "">("");
@@ -248,6 +254,8 @@ export default function PartnersPage() {
     setName("");
     setPhone("");
     setCapitalInput("");
+    setCapitalMode("set");
+    setCapitalAdjustInput("");
     setNotes("");
     setIsActive(true);
     setCapitalAccountId("");
@@ -255,11 +263,13 @@ export default function PartnersPage() {
     setFormOpen(true);
   };
 
-  const openEdit = (partner: Partner) => {
+  const openEdit = (partner: Partner, mode: CapitalEditMode = "set") => {
     setEditing(partner);
     setName(partner.name);
     setPhone(partner.phone || "");
     setCapitalInput(formatAmountInput(String(Math.round(partner.capital_amount || 0))));
+    setCapitalMode(mode);
+    setCapitalAdjustInput("");
     setNotes(partner.notes || "");
     setIsActive(partner.is_active);
     setCapitalAccountId("");
@@ -267,15 +277,33 @@ export default function PartnersPage() {
     setFormOpen(true);
   };
 
-  const nextCapital = parseAmount(capitalInput);
   const previousCapital = editing ? Math.round(editing.capital_amount || 0) : 0;
+  const adjustAmount = parseAmount(capitalAdjustInput);
+  const subtractExceeds = Boolean(editing && capitalMode === "subtract" && adjustAmount > previousCapital);
+  const nextCapital =
+    !editing || capitalMode === "set"
+      ? parseAmount(capitalInput)
+      : capitalMode === "add"
+        ? previousCapital + adjustAmount
+        : Math.max(0, previousCapital - adjustAmount);
   const capitalDelta = nextCapital - previousCapital;
   const capitalChanged = Math.abs(capitalDelta) >= 1;
   const recordCapitalCash = capitalChanged && !capitalNumberOnly;
 
+  const switchCapitalMode = (nextMode: CapitalEditMode) => {
+    if (nextMode === "set" && capitalMode !== "set") {
+      setCapitalInput(formatAmountInput(String(nextCapital)));
+    }
+    setCapitalMode(nextMode);
+  };
+
   const savePartner = async () => {
     if (!name.trim()) {
       toast.error("نام شریک را وارد کنید");
+      return;
+    }
+    if (subtractExceeds) {
+      toast.error("مبلغ کاهش نمی‌تواند بیشتر از سرمایه فعلی باشد");
       return;
     }
     if (recordCapitalCash && capitalAccountId === "") {
@@ -638,13 +666,27 @@ export default function PartnersPage() {
                           color={partner.is_active ? "success" : "default"}
                         />
                       </TableCell>
-                      <TableCell align="right">
-                        <IconButton size="small" onClick={() => openEdit(partner)}>
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton size="small" color="error" onClick={() => void deletePartner(partner)}>
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        <Tooltip title="افزایش سرمایه">
+                          <IconButton size="small" color="success" onClick={() => openEdit(partner, "add")}>
+                            <AddIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="کاهش سرمایه">
+                          <IconButton size="small" color="warning" onClick={() => openEdit(partner, "subtract")}>
+                            <RemoveIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="ویرایش">
+                          <IconButton size="small" onClick={() => openEdit(partner, "set")}>
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="حذف">
+                          <IconButton size="small" color="error" onClick={() => void deletePartner(partner)}>
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -760,16 +802,133 @@ export default function PartnersPage() {
       </Container>
 
       <Dialog open={formOpen} onClose={() => setFormOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{editing ? "ویرایش شریک" : "ثبت شریک"}</DialogTitle>
+        <DialogTitle>
+          {!editing
+            ? "ثبت شریک"
+            : capitalMode === "add"
+              ? `افزایش سرمایه — ${editing.name}`
+              : capitalMode === "subtract"
+                ? `کاهش سرمایه — ${editing.name}`
+                : "ویرایش شریک"}
+        </DialogTitle>
         <DialogContent sx={{ display: "grid", gap: 1.5, pt: "12px !important" }}>
-          <TextField label="نام" value={name} onChange={(e) => setName(e.target.value)} fullWidth />
-          <TextField label="موبایل (اختیاری)" value={phone} onChange={(e) => setPhone(e.target.value)} fullWidth />
-          <TextField
-            label="مبلغ سرمایه"
-            value={capitalInput}
-            onChange={(e) => setCapitalInput(formatAmountInput(e.target.value))}
-            fullWidth
-          />
+          {editing ? (
+            <Box
+              sx={{
+                display: "grid",
+                gap: 1.25,
+                p: 1.25,
+                borderRadius: "10px",
+                bgcolor: "var(--admin-surface-alt)",
+                border: "1px solid var(--admin-border)",
+              }}
+            >
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+                <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
+                  سرمایه فعلی
+                </Typography>
+                <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13 }}>
+                  {formatNumber(previousCapital)} تومان
+                </Typography>
+              </Box>
+              <Box sx={{ display: "flex", gap: 0.75 }}>
+                <Button
+                  size="small"
+                  fullWidth
+                  variant={capitalMode === "add" ? "contained" : "outlined"}
+                  color="success"
+                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => switchCapitalMode("add")}
+                  sx={{ fontSize: 12, gap: 0.5, "& .MuiButton-startIcon": { m: 0 } }}
+                >
+                  افزایش
+                </Button>
+                <Button
+                  size="small"
+                  fullWidth
+                  variant={capitalMode === "subtract" ? "contained" : "outlined"}
+                  color="warning"
+                  startIcon={<RemoveIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => switchCapitalMode("subtract")}
+                  sx={{ fontSize: 12, gap: 0.5, "& .MuiButton-startIcon": { m: 0 } }}
+                >
+                  کاهش
+                </Button>
+                <Button
+                  size="small"
+                  fullWidth
+                  variant={capitalMode === "set" ? "contained" : "outlined"}
+                  onClick={() => switchCapitalMode("set")}
+                  sx={{ fontSize: 12 }}
+                >
+                  مبلغ کل
+                </Button>
+              </Box>
+              {capitalMode === "set" ? (
+                <TextField
+                  size="small"
+                  label="مبلغ کل سرمایه"
+                  inputMode="numeric"
+                  value={capitalInput}
+                  onChange={(e) => setCapitalInput(formatAmountInput(e.target.value))}
+                  fullWidth
+                />
+              ) : (
+                <>
+                  <TextField
+                    size="small"
+                    autoFocus
+                    inputMode="numeric"
+                    label={capitalMode === "add" ? "مبلغ افزایش (تومان)" : "مبلغ کاهش (تومان)"}
+                    placeholder="مثلاً ۵٬۰۰۰٬۰۰۰"
+                    value={capitalAdjustInput}
+                    onChange={(e) => setCapitalAdjustInput(formatAmountInput(e.target.value))}
+                    error={subtractExceeds}
+                    helperText={
+                      subtractExceeds ? "مبلغ کاهش نمی‌تواند بیشتر از سرمایه فعلی باشد" : undefined
+                    }
+                    fullWidth
+                  />
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      pt: 0.5,
+                      borderTop: "1px dashed var(--admin-border)",
+                    }}
+                  >
+                    <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
+                      مبلغ کل جدید
+                    </Typography>
+                    <Typography
+                      sx={{
+                        color: subtractExceeds ? "var(--admin-error, #ef4444)" : "var(--admin-accent)",
+                        fontWeight: 800,
+                        fontSize: 14,
+                      }}
+                    >
+                      {formatNumber(nextCapital)} تومان
+                    </Typography>
+                  </Box>
+                </>
+              )}
+            </Box>
+          ) : null}
+          {!editing ? (
+            <>
+              <TextField size="small" label="نام" value={name} onChange={(e) => setName(e.target.value)} fullWidth />
+              <TextField size="small" label="موبایل (اختیاری)" value={phone} onChange={(e) => setPhone(e.target.value)} fullWidth />
+              <TextField
+                size="small"
+                label="مبلغ سرمایه"
+                inputMode="numeric"
+                value={capitalInput}
+                onChange={(e) => setCapitalInput(formatAmountInput(e.target.value))}
+                fullWidth
+              />
+            </>
+          ) : null}
           {capitalChanged ? (
             <>
               <Typography sx={{ color: "var(--admin-text-secondary)", fontSize: 13 }}>
@@ -799,7 +958,14 @@ export default function PartnersPage() {
               ) : null}
             </>
           ) : null}
+          {editing ? (
+            <>
+              <TextField size="small" label="نام" value={name} onChange={(e) => setName(e.target.value)} fullWidth />
+              <TextField size="small" label="موبایل (اختیاری)" value={phone} onChange={(e) => setPhone(e.target.value)} fullWidth />
+            </>
+          ) : null}
           <TextField
+            size="small"
             label="یادداشت"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -814,7 +980,7 @@ export default function PartnersPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFormOpen(false)}>انصراف</Button>
-          <Button variant="contained" disabled={saving} onClick={() => void savePartner()}>
+          <Button variant="contained" disabled={saving || subtractExceeds} onClick={() => void savePartner()}>
             {saving ? "..." : "ذخیره"}
           </Button>
         </DialogActions>
