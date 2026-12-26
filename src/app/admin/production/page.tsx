@@ -59,6 +59,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import UndoIcon from "@mui/icons-material/Undo";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { printAdminReport } from "@/app/lib/adminReportPrint";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -130,6 +131,7 @@ import {
   type InventoryWasteSummary,
   asInventoryWaste,
   extractWasteList,
+  type MaterialShortage,
 } from "@/app/lib/productionCosting";
 import { formatAmountInput } from "@/app/lib/amountInput";
 import { useShopPermissionGate } from "@/app/lib/shopPermissions";
@@ -278,12 +280,7 @@ type SalesCoverRow = {
   uncovered_qty: number;
   stock_kg: number;
   stock_sufficient?: boolean;
-  shortages?: Array<{
-    name?: string | null;
-    needed_kg?: number;
-    shortage_kg?: number;
-    unit_type?: string | null;
-  }>;
+  shortages?: MaterialShortage[];
 };
 
 function defaultSalesCoverRange(): DateObject[] {
@@ -460,6 +457,38 @@ function formatShortageLines(
     .filter(Boolean);
   const unique = Array.from(new Set(lines));
   return unique.length ? unique.join(" · ") : "کمبود مواد";
+}
+
+function isNestedShortage(row: MaterialShortage): boolean {
+  return Number(row.ingredient_produced_good_id) > 0 && (Number(row.shortage_kg) || 0) > 0;
+}
+
+function shortageProduceQty(row: MaterialShortage): number {
+  const short = Number(row.shortage_kg) || 0;
+  if (short <= 0) return 0;
+  return isPieceMaterial({ unit_type: row.unit_type }) ? Math.ceil(short) : short;
+}
+
+function salesCoverNeedsProduce(row: Pick<SalesCoverRow, "uncovered_qty">): boolean {
+  return (Number(row.uncovered_qty) || 0) > 0;
+}
+
+function salesCoverShortageTooltip(row: SalesCoverRow): string {
+  const shortages = row.shortages || [];
+  const nested = shortages.filter(isNestedShortage);
+  const others = shortages.filter((item) => !isNestedShortage(item) && (Number(item.shortage_kg) || 0) > 0);
+  const parts: string[] = [];
+  for (const item of nested) {
+    const name = String(item.name || "این ماده").trim() || "این ماده";
+    const qty = shortageProduceQty(item);
+    const unit = materialUnitLabel({ unit_type: item.unit_type || row.unit_type });
+    parts.push(`${name} کم است — کلیک کنید تا ${formatKg(qty)} ${unit} تولید شود`);
+  }
+  for (const item of others) {
+    const name = String(item.name || "این ماده").trim() || "این ماده";
+    parts.push(`${name} کم است`);
+  }
+  return parts.length ? parts.join(" · ") : "این ماده کم است";
 }
 
 /** عکس نمایشی کالا: کلی، وگرنه اولین لایهٔ ماده */
@@ -717,7 +746,9 @@ export default function ProductionCostingPage() {
       setSalesCoverRows(list);
       const nextQty: Record<number, string> = {};
       for (const row of list) {
-        nextQty[row.produced_good_id] = String(row.suggested_qty ?? row.sold_qty ?? 0);
+        nextQty[row.produced_good_id] = String(
+          salesCoverNeedsProduce(row) ? row.uncovered_qty || row.suggested_qty || 0 : 0,
+        );
       }
       setSalesCoverQty(nextQty);
     } finally {
@@ -726,7 +757,11 @@ export default function ProductionCostingPage() {
   }, [salesCoverRange, salesCoverSearch]);
 
   const produceSalesCoverRow = async (row: SalesCoverRow) => {
-    const raw = salesCoverQty[row.produced_good_id] ?? String(row.suggested_qty || 0);
+    if (!salesCoverNeedsProduce(row)) {
+      toast.info("فروش این کالا پوشش داده شده؛ تولید دیگری لازم نیست");
+      return;
+    }
+    const raw = salesCoverQty[row.produced_good_id] ?? String(row.uncovered_qty || row.suggested_qty || 0);
     const kg = parseAmount(raw);
     if (kg <= 0) {
       toast.error("مقدار تولید را وارد کنید");
@@ -768,6 +803,143 @@ export default function ProductionCostingPage() {
           ? `تولید ثبت شد و ${formatKg(covered)} از فروش‌های بدون پوشش تخصیص یافت`
           : "تولید ثبت شد",
       );
+      await Promise.all([loadSalesCover(), loadAll()]);
+    } finally {
+      setSalesCoverProducingId(null);
+    }
+  };
+
+  const refreshSalesCoverRow = async (goodId: number, qty: number) => {
+    const token = tokenCode();
+    if (!token || qty <= 0) return;
+    const res = await FetchWithJwtClient("GET", `/api/produced-goods/${goodId}`, token, { quantity_kg: qty });
+    const preview = asProducedGood(res);
+    if (!preview) return;
+    setSalesCoverRows((prev) =>
+      prev.map((row) =>
+        row.produced_good_id === goodId
+          ? {
+              ...row,
+              stock_kg: Number(preview.stock_kg) || 0,
+              stock_sufficient: preview.stock_sufficient !== false,
+              shortages: preview.shortages || [],
+            }
+          : row,
+      ),
+    );
+  };
+
+  const produceNestedGoodForShortage = async (
+    goodId: number,
+    qty: number,
+    token: string,
+    depth = 0,
+  ): Promise<void> => {
+    if (depth > 6) {
+      throw new Error("زنجیره تولید تو در تو بیش از حد طولانی است");
+    }
+    if (qty <= 0) return;
+    const previewRes = await FetchWithJwtClient("GET", `/api/produced-goods/${goodId}`, token, {
+      quantity_kg: qty,
+    });
+    if (previewRes?.hasError) {
+      throw new Error(getApiErrorMessage(previewRes, "پیش‌نمایش ماده کمبودی ناموفق بود"));
+    }
+    const preview = asProducedGood(previewRes);
+    if (preview?.stock_sufficient === false) {
+      const nested = (preview.shortages || []).filter(isNestedShortage);
+      const others = (preview.shortages || []).filter(
+        (item) => !isNestedShortage(item) && (Number(item.shortage_kg) || 0) > 0,
+      );
+      for (const item of nested) {
+        await produceNestedGoodForShortage(
+          Number(item.ingredient_produced_good_id),
+          shortageProduceQty(item),
+          token,
+          depth + 1,
+        );
+      }
+      if (others.length) {
+        const first = others[0];
+        const name = String(first.name || "ماده اولیه").trim() || "ماده اولیه";
+        throw new Error(`${name} کم است؛ اول انبار را شارژ کنید`);
+      }
+      const againRes = await FetchWithJwtClient("GET", `/api/produced-goods/${goodId}`, token, {
+        quantity_kg: qty,
+      });
+      const again = asProducedGood(againRes);
+      if (again?.stock_sufficient === false) {
+        throw new Error(
+          `موجودی برای تولید ${preview.name || "این ماده"} کافی نیست — ${formatShortageLines(again.shortages, again.unit_type)}`,
+        );
+      }
+    }
+    const res = await FetchWithJwtClient(
+      "POST",
+      `/api/produced-goods/${goodId}/produce`,
+      token,
+      {},
+      {
+        body: JSON.stringify({
+          quantity_kg: qty,
+          note: "تولید ماده کمبود پس از فروش",
+        }),
+      },
+    );
+    if (res?.hasError) {
+      throw new Error(getApiErrorMessage(res, "تولید ماده کمبودی ثبت نشد"));
+    }
+  };
+
+  const produceSalesCoverShortages = async (row: SalesCoverRow) => {
+    if (!salesCoverNeedsProduce(row)) return;
+    const token = tokenCode();
+    if (!token) return;
+    const rawQty = salesCoverQty[row.produced_good_id] ?? String(row.uncovered_qty || row.suggested_qty || 0);
+    const produceQty = parseAmount(rawQty);
+    const checkQty = produceQty > 0 ? produceQty : Number(row.uncovered_qty) || Number(row.suggested_qty) || 1;
+    setSalesCoverProducingId(row.produced_good_id);
+    try {
+      const previewRes = await FetchWithJwtClient(
+        "GET",
+        `/api/produced-goods/${row.produced_good_id}`,
+        token,
+        { quantity_kg: checkQty },
+      );
+      if (previewRes?.hasError) {
+        toast.error(getApiErrorMessage(previewRes, "بررسی کمبود مواد ناموفق بود"));
+        return;
+      }
+      const preview = asProducedGood(previewRes);
+      const shortages = preview?.shortages || row.shortages || [];
+      const nested = shortages.filter(isNestedShortage);
+      const others = shortages.filter(
+        (item) => !isNestedShortage(item) && (Number(item.shortage_kg) || 0) > 0,
+      );
+      if (!nested.length) {
+        const first = others[0];
+        const name = String(first?.name || "این ماده").trim() || "این ماده";
+        toast.error(`${name} کم است؛ اول انبار را شارژ کنید`);
+        if (canMaterials && name) {
+          setSearchQuery(name);
+          setTab("materials");
+        }
+        return;
+      }
+      for (const item of nested) {
+        const qty = shortageProduceQty(item);
+        const name = String(item.name || "ماده کمبودی").trim() || "ماده کمبودی";
+        const unit = materialUnitLabel({ unit_type: item.unit_type });
+        await produceNestedGoodForShortage(Number(item.ingredient_produced_good_id), qty, token);
+        toast.success(`${name} به مقدار ${formatKg(qty)} ${unit} تولید شد`);
+      }
+      if (others.length) {
+        const name = String(others[0].name || "ماده اولیه").trim() || "ماده اولیه";
+        toast.info(`${name} هنوز کم است؛ اول انبار را شارژ کنید`);
+      }
+      await Promise.all([loadSalesCover(), loadAll()]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تولید ماده کمبودی انجام نشد");
       await Promise.all([loadSalesCover(), loadAll()]);
     } finally {
       setSalesCoverProducingId(null);
@@ -2733,23 +2905,33 @@ export default function ProductionCostingPage() {
                   {salesCoverRows.map((row) => {
                     const unit = materialUnitLabel({ unit_type: row.unit_type });
                     const producing = salesCoverProducingId === row.produced_good_id;
+                    const needsProduce = salesCoverNeedsProduce(row);
+                    const produceBlocked = !needsProduce || row.stock_sufficient === false;
                     return (
                       <StyledTableRow key={row.produced_good_id}>
                         <StyledTableCell align="center">
-                          <Typography sx={{ fontWeight: 700 }}>{row.name}</Typography>
-                          {row.stock_sufficient === false ? (
-                            <Box sx={{ mt: 0.35, textAlign: "center" }}>
-                              <Typography sx={{ fontSize: 11, color: "#ef5350", fontWeight: 800 }}>
-                                کمبود مواد — تولید مجاز نیست
-                              </Typography>
-                              <Typography sx={{ fontSize: 10.5, color: "#ef5350", mt: 0.15, lineHeight: 1.45 }}>
-                                {formatShortageLines(row.shortages, row.unit_type)}
-                              </Typography>
-                              <Typography sx={{ fontSize: 10, color: "var(--admin-text-muted)", mt: 0.2 }}>
-                                فروش صندوق قطع نمی‌شود؛ اول انبار را شارژ کنید
-                              </Typography>
-                            </Box>
-                          ) : null}
+                          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.35 }}>
+                            <Typography sx={{ fontWeight: 700 }}>{row.name}</Typography>
+                            {needsProduce && row.stock_sufficient === false ? (
+                              <Tooltip title={salesCoverShortageTooltip(row)}>
+                                <span>
+                                  <IconButton
+                                    size="small"
+                                    disabled={producing || salesCoverProducingId != null}
+                                    onClick={() => void produceSalesCoverShortages(row)}
+                                    aria-label={salesCoverShortageTooltip(row)}
+                                    sx={{ color: "#ef5350", p: 0.25 }}
+                                  >
+                                    {producing ? (
+                                      <CircularProgress size={16} sx={{ color: "#ef5350" }} />
+                                    ) : (
+                                      <WarningAmberIcon sx={{ fontSize: 20 }} />
+                                    )}
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                            ) : null}
+                          </Box>
                         </StyledTableCell>
                         <StyledTableCell align="center">
                           {formatKg(row.sold_qty)} {unit}
@@ -2776,39 +2958,53 @@ export default function ProductionCostingPage() {
                                 [row.produced_good_id]: e.target.value,
                               }))
                             }
-                            disabled={row.stock_sufficient === false}
+                            onBlur={(e) => {
+                              const qty = parseAmount(e.target.value);
+                              if (qty > 0) void refreshSalesCoverRow(row.produced_good_id, qty);
+                            }}
+                            disabled={!needsProduce}
                             sx={{ ...fieldSx, maxWidth: 110 }}
                             inputProps={{ inputMode: "decimal" }}
                           />
                         </StyledTableCell>
                         <StyledTableCell align="center">
-                          <Button
-                            size="small"
-                            variant="contained"
-                            disabled={
-                              producing ||
-                              salesCoverProducingId != null ||
-                              row.stock_sufficient === false
+                          <Tooltip
+                            title={
+                              !needsProduce
+                                ? "فروش این کالا پوشش داده شده"
+                                : row.stock_sufficient === false
+                                  ? salesCoverShortageTooltip(row)
+                                  : "ثبت تولید"
                             }
-                            onClick={() => void produceSalesCoverRow(row)}
-                            startIcon={
-                              producing ? <CircularProgress size={14} color="inherit" /> : <PrecisionManufacturingIcon />
-                            }
-                            sx={{
-                              ...adminButtonStartIconSx,
-                              background:
-                                row.stock_sufficient === false ? "var(--admin-text-muted)" : "var(--admin-accent)",
-                              "&:hover": {
-                                background:
-                                  row.stock_sufficient === false
-                                    ? "var(--admin-text-muted)"
-                                    : "var(--admin-accent-hover)",
-                              },
-                              fontWeight: 700,
-                            }}
                           >
-                            {row.stock_sufficient === false ? "کمبود مواد" : "ثبت تولید"}
-                          </Button>
+                            <span>
+                              <Button
+                                size="small"
+                                variant="contained"
+                                disabled={
+                                  producing ||
+                                  salesCoverProducingId != null ||
+                                  produceBlocked
+                                }
+                                onClick={() => void produceSalesCoverRow(row)}
+                                startIcon={
+                                  producing ? <CircularProgress size={14} color="inherit" /> : <PrecisionManufacturingIcon />
+                                }
+                                sx={{
+                                  ...adminButtonStartIconSx,
+                                  background: produceBlocked ? "var(--admin-text-muted)" : "var(--admin-accent)",
+                                  "&:hover": {
+                                    background: produceBlocked
+                                      ? "var(--admin-text-muted)"
+                                      : "var(--admin-accent-hover)",
+                                  },
+                                  fontWeight: 700,
+                                }}
+                              >
+                                ثبت تولید
+                              </Button>
+                            </span>
+                          </Tooltip>
                         </StyledTableCell>
                       </StyledTableRow>
                     );
