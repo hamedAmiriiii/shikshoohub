@@ -42,6 +42,8 @@ interface CategoryNode {
   count: number;
   direct_amount: number;
   direct_count: number;
+  outside_total?: boolean;
+  note?: string;
   children: CategoryNode[];
 }
 
@@ -204,19 +206,24 @@ function CategoryTreeNode({
         >
           {node.code}
         </Typography>
-        <Typography
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            color: "var(--admin-text)",
-            fontSize: depth === 0 ? 13 : 12,
-            fontWeight: selected || depth === 0 ? 800 : hasChildren ? 700 : 500,
-            lineHeight: 1.35,
-          }}
-          title={`${node.code} ${node.name}`}
-        >
-          {node.name}
-        </Typography>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography
+            sx={{
+              color: "var(--admin-text)",
+              fontSize: depth === 0 ? 13 : 12,
+              fontWeight: selected || depth === 0 ? 800 : hasChildren ? 700 : 500,
+              lineHeight: 1.35,
+            }}
+            title={`${node.code} ${node.name}`}
+          >
+            {node.name}
+          </Typography>
+          {node.note ? (
+            <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 10, lineHeight: 1.4, mt: 0.2 }}>
+              {node.note}
+            </Typography>
+          ) : null}
+        </Box>
         <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, whiteSpace: "nowrap" }}>
           {formatNumber(node.count)} مورد
         </Typography>
@@ -326,7 +333,7 @@ function renderPrintTree(nodes: CategoryNode[], depth = 0): string {
       return `<div class="node">
         <div class="row${depth === 0 ? " root" : ""}" style="border-right-color:${color}">
           <span class="code">${escapePrintHtml(node.code)}</span>
-          <span class="name">${escapePrintHtml(node.name)}</span>
+          <span class="name">${escapePrintHtml(node.name)}${node.note ? `<div style="font-size:10px;color:#555;font-weight:500">${escapePrintHtml(node.note)}</div>` : ""}</span>
           <span class="count">${formatNumber(node.count)} مورد</span>
           <span class="amount">${formatNumber(node.amount)}</span>
         </div>
@@ -400,7 +407,12 @@ async function downloadCategoryExcel(input: {
     ["کد", "نام دسته", "تعداد", "مبلغ (تومان)"],
   ];
   for (const row of input.treeRows) {
-    summaryRows.push([row.code, `${"  ".repeat(row.depth)}${row.name}`, row.count, Math.round(row.amount)]);
+    summaryRows.push([
+      row.code,
+      `${"  ".repeat(row.depth)}${row.name}${row.note ? ` — ${row.note}` : ""}`,
+      row.count,
+      Math.round(row.amount),
+    ]);
   }
 
   const itemRows: Array<Array<string | number>> = [
@@ -747,7 +759,7 @@ export default function ExpensesByCategoryPage() {
               درخت دسته‌ها
             </Typography>
             <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11 }}>
-              همه شاخه‌ها باز است · مبلغ هر شاخه جمع خودش و زیرشاخه‌هاست
+              همه شاخه‌ها باز است · مبلغ هر شاخه جمع خودش و زیرشاخه‌هاست · ۶۱۳ مصرف اعتبار وفاداری است و داخل جمع کل نیست
             </Typography>
           </Box>
           <Button
@@ -814,7 +826,11 @@ export default function ExpensesByCategoryPage() {
               </Box>
               <Box>
                 <Typography sx={{ color: "#fff", fontSize: 12, opacity: 0.9 }}>
-                  {selectedNode ? `جمع ${selectedNode.name}` : "جمع کل هزینه‌ها"}
+                  {selectedNode?.outside_total
+                    ? `جمع ${selectedNode.name} · جدا از جمع هزینه‌ها`
+                    : selectedNode
+                      ? `جمع ${selectedNode.name}`
+                      : "جمع کل هزینه‌ها"}
                 </Typography>
                 <Typography sx={{ color: "#fff", fontSize: 20, fontWeight: 800 }}>
                   {formatNumber(reportTotalAmount)}
