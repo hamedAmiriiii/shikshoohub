@@ -33,6 +33,12 @@ import {
 import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
 import { printAdminReport } from "@/app/lib/adminReportPrint";
 
+function rowBalance(row: BalanceSheetRow): number {
+  const debit = Number(row.debit_balance ?? 0);
+  const credit = Number(row.credit_balance ?? 0);
+  return Math.abs(debit) >= 0.01 ? debit : credit;
+}
+
 function Section({
   title,
   total,
@@ -60,7 +66,7 @@ function Section({
                 {row.code} {row.name ? `— ${row.name}` : ""}
               </Typography>
               <Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>
-                {formatAccountingMoney(row.debit_balance ?? row.credit_balance ?? 0)}
+                {formatAccountingMoney(rowBalance(row))}
               </Typography>
             </Box>
           ))
@@ -106,7 +112,7 @@ export default function BalanceSheetPage() {
                 ...section.map((row) => [
                   title,
                   `${row.code}${row.name ? ` — ${row.name}` : ""}`,
-                  formatAccountingMoney(row.debit_balance ?? row.credit_balance ?? 0),
+                  formatAccountingMoney(rowBalance(row)),
                 ]),
               ];
               printAdminReport({
