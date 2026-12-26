@@ -61,6 +61,7 @@ export function printAdminReport(input: AdminReportPrintInput) {
 
   const pageSize = input.landscape ? "A4 landscape" : "A4 portrait";
   const printedAt = new Date().toLocaleDateString("fa-IR");
+  const fontUrl = `${window.location.origin}/fonts/Iranian%20Sans.ttf`;
 
   const html = `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -68,8 +69,16 @@ export function printAdminReport(input: AdminReportPrintInput) {
   <meta charset="utf-8" />
   <title>${escapePrintHtml(input.title)}</title>
   <style>
+    @font-face {
+      font-family: "IRANSans";
+      src: url("${fontUrl}") format("truetype");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
     @page { size: ${pageSize}; margin: 10mm; }
-    body { font-family: Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
+    body { font-family: "IRANSans", "Iranian Sans", Tahoma, Arial, sans-serif; color: #111; padding: 8px; }
+    svg, svg text { font-family: "IRANSans", "Iranian Sans", Tahoma, Arial, sans-serif; }
     h1 { font-size: 16px; margin: 0 0 4px; }
     .meta { font-size: 11px; color: #555; margin-bottom: 10px; }
     .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-bottom: 12px; }
@@ -104,7 +113,10 @@ export function printAdminReport(input: AdminReportPrintInput) {
   iframe.style.cssText =
     "position:fixed;left:0;top:0;width:0;height:0;border:0;opacity:0;pointer-events:none;z-index:-1";
   const cleanup = () => window.setTimeout(() => iframe.remove(), 400);
+  let started = false;
   iframe.onload = () => {
+    if (started) return;
+    started = true;
     const frameWindow = iframe.contentWindow;
     if (!frameWindow) {
       cleanup();
@@ -114,10 +126,21 @@ export function printAdminReport(input: AdminReportPrintInput) {
       frameWindow.removeEventListener("afterprint", done);
       cleanup();
     };
-    frameWindow.addEventListener("afterprint", done);
-    frameWindow.focus();
-    frameWindow.print();
-    window.setTimeout(cleanup, 60_000);
+    const triggerPrint = () => {
+      frameWindow.addEventListener("afterprint", done);
+      frameWindow.focus();
+      frameWindow.print();
+      window.setTimeout(cleanup, 60_000);
+    };
+    const fontsReady = frameWindow.document?.fonts?.ready;
+    if (fontsReady) {
+      void Promise.race([
+        fontsReady,
+        new Promise((resolve) => window.setTimeout(resolve, 600)),
+      ]).then(triggerPrint);
+    } else {
+      triggerPrint();
+    }
   };
   document.body.appendChild(iframe);
   const doc = iframe.contentDocument;

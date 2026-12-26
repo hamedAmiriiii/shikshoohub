@@ -67,7 +67,7 @@ const toFaDigits = (value: string | number) =>
 
 const formatNumber = (num: number) => new Intl.NumberFormat("fa-IR").format(num || 0);
 
-const formatJalali = (value?: string) => (value ? value.replace(/-/g, "/") : "");
+const formatJalali = (value?: string) => (value ? toFaDigits(value.replace(/-/g, "/")) : "");
 
 const escapeHtml = (value: string) =>
   value
