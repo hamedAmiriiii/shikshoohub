@@ -48,6 +48,7 @@ const getPageTitle = (pathname: string | null): string | undefined => {
     '/admin/cheque-books': 'دسته چک',
     '/admin/inventory': 'موجودی انبار',
     '/admin/reports': 'گزارشات',
+    '/admin/reports/daily': 'فروش و سود روزانه',
     '/admin/customers': 'خریداران',
     '/admin/customer-club': 'باشگاه مشتریان',
     '/admin/smart-club': 'داشبورد هوشمند',
@@ -141,6 +142,9 @@ const getPageTitle = (pathname: string | null): string | undefined => {
 
 // Check if page should show back button
 const getAdminBackUrl = (pathname: string | null): string => {
+  if (pathname === "/admin/reports/daily") {
+    return "/admin/reports";
+  }
   if (pathname && /^\/admin\/beneficiaries\/\d+$/.test(pathname)) {
     return "/admin/beneficiaries";
   }

@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from 'react';
-import { Box, Typography, Paper, Grid, CircularProgress } from '@mui/material';
+import { Box, Typography, Paper, Grid, CircularProgress, Button } from '@mui/material';
+import { useRouter } from 'next/navigation';
 import AdminReportPrintButton from "@/app/admin/AdminReportPrintButton";
+import { adminButtonStartIconSx } from "@/app/admin/theme/adminTheme";
+import CalendarViewDayIcon from '@mui/icons-material/CalendarViewDay';
 import { formatAdminPrintNumber, printAdminReport } from "@/app/lib/adminReportPrint";
 import { apiRequestError } from '@/app/lib/apiRequestError/client';
 import tokenCode from '@/app/coponent/tokenCode';
@@ -22,6 +25,7 @@ const formatNumber = (num: number) => {
 };
 
 export default function ReportsPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<ReportData | null>(null);
 
@@ -236,7 +240,23 @@ export default function ReportsPage() {
   return (
     <Box sx={{ width: "100%", direction: "rtl", padding: "16px", paddingBottom: "100px", minHeight: "100vh", background: "var(--admin-bg-gradient)" }}>
       {/* Header */}
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: "16px" }}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1, marginBottom: "16px" }}>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<CalendarViewDayIcon sx={{ fontSize: 16 }} />}
+          onClick={() => router.push("/admin/reports/daily")}
+          sx={{
+            ...adminButtonStartIconSx,
+            color: "var(--admin-text)",
+            borderColor: "var(--admin-border)",
+            fontSize: 12,
+            minHeight: 32,
+            whiteSpace: "nowrap",
+          }}
+        >
+          فروش روزانه
+        </Button>
         <AdminReportPrintButton
           disabled={!reports || loading}
           onClick={() => {
