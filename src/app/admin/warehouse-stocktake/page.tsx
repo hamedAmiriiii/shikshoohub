@@ -13,6 +13,7 @@ import {
   DialogTitle,
   FormControlLabel,
   FormGroup,
+  InputAdornment,
   Paper,
   Switch,
   Table,
@@ -27,6 +28,7 @@ import {
 import { styled } from "@mui/material/styles";
 import { tableCellClasses } from "@mui/material/TableCell";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import SearchIcon from "@mui/icons-material/Search";
 import PrintIcon from "@mui/icons-material/Print";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -1133,23 +1135,32 @@ export default function WarehouseStocktakePage() {
               </Typography>
             }
           />
-          <TextField
-            size="small"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو نام یا شناسه"
-            sx={{
-              minWidth: { xs: "100%", sm: 240 },
-              "& .MuiOutlinedInput-root": {
-                background: "var(--admin-surface-alt)",
-                color: "var(--admin-text)",
-                "& fieldset": { borderColor: "var(--admin-border)" },
-              },
-              "& .MuiInputBase-input": { fontSize: 13 },
-            }}
-          />
         </Box>
       </Paper>
+
+      <TextField
+        size="small"
+        fullWidth
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="جستجو نام یا شناسه"
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon sx={{ color: "var(--admin-text)", opacity: 0.55, fontSize: 20 }} />
+            </InputAdornment>
+          ),
+        }}
+        sx={{
+          mb: 1.5,
+          "& .MuiOutlinedInput-root": {
+            background: "var(--admin-surface)",
+            color: "var(--admin-text)",
+            "& fieldset": { borderColor: "var(--admin-border)" },
+          },
+          "& .MuiInputBase-input": { fontSize: 13 },
+        }}
+      />
 
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
         <Chip
