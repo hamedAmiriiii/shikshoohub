@@ -645,11 +645,87 @@ export default function ExpenseDetailsDialog({
                             </StyledTableCell>
                             <StyledTableCell sx={{ minWidth: 190 }}>
                               <Autocomplete
+                                size="small"
+                                openOnFocus
+                                autoHighlight
                                 options={accounts}
                                 value={selected}
                                 onChange={(_e, option) => updateDraft(row.key, { accountId: option?.id ?? null })}
                                 getOptionLabel={(option) => (option.code ? `${option.code} — ${option.name}` : option.name)}
                                 isOptionEqualToValue={(option, value) => Number(option.id) === Number(value.id)}
+                                slotProps={{
+                                  popper: {
+                                    placement: "bottom-start",
+                                    modifiers: [
+                                      { name: "flip", enabled: true },
+                                      { name: "preventOverflow", enabled: true, options: { padding: 8, altAxis: true } },
+                                      { name: "offset", options: { offset: [0, 4] } },
+                                    ],
+                                    sx: { zIndex: 1700, direction: "rtl", maxWidth: "calc(100vw - 24px)" },
+                                  },
+                                  paper: {
+                                    elevation: 6,
+                                    sx: {
+                                      bgcolor: "var(--admin-surface)",
+                                      color: "var(--admin-text)",
+                                      border: "1px solid var(--admin-border)",
+                                      borderRadius: "10px",
+                                      boxShadow: "0 10px 26px rgba(0, 0, 0, 0.28)",
+                                      overflow: "hidden",
+                                    },
+                                  },
+                                  listbox: {
+                                    sx: {
+                                      maxHeight: 200,
+                                      py: 0.5,
+                                      px: 0.5,
+                                      "& .MuiAutocomplete-option": {
+                                        minHeight: 32,
+                                        py: 0.45,
+                                        px: 1,
+                                        borderRadius: "7px",
+                                        fontSize: 12,
+                                        color: "var(--admin-text)",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        gap: 1,
+                                        '&[aria-selected="true"]': { bgcolor: "var(--admin-menu-hover)", fontWeight: 600 },
+                                        "&.Mui-focused": { bgcolor: "var(--admin-menu-hover)" },
+                                      },
+                                    },
+                                  },
+                                }}
+                                renderOption={(props, option) => {
+                                  const { key, ...optionProps } = props;
+                                  return (
+                                    <li key={option.id ?? key} {...optionProps}>
+                                      <Typography noWrap sx={{ fontSize: 12, color: "var(--admin-text)", flex: 1, minWidth: 0, textAlign: "right" }}>
+                                        {option.name}
+                                      </Typography>
+                                      {option.code ? (
+                                        <Typography
+                                          component="span"
+                                          sx={{
+                                            fontSize: 10.5,
+                                            color: "var(--admin-text-muted)",
+                                            bgcolor: "var(--admin-surface-alt)",
+                                            border: "1px solid var(--admin-border)",
+                                            borderRadius: "5px",
+                                            px: 0.65,
+                                            py: 0.1,
+                                            lineHeight: 1.4,
+                                            direction: "ltr",
+                                            flexShrink: 0,
+                                            fontVariantNumeric: "tabular-nums",
+                                          }}
+                                        >
+                                          {option.code}
+                                        </Typography>
+                                      ) : null}
+                                    </li>
+                                  );
+                                }}
                                 renderInput={(params) => <TextField {...params} size="small" placeholder="تفصیل" sx={fieldSx} />}
                               />
                             </StyledTableCell>

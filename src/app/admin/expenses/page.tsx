@@ -167,6 +167,75 @@ const fieldSx = {
   "& .MuiInputBase-input": { py: "8px", fontSize: 13 },
 } as const;
 
+const compactDialogFieldSx = {
+  ...fieldSx,
+  "& .MuiOutlinedInput-root": {
+    ...fieldSx["& .MuiOutlinedInput-root"],
+    borderRadius: "8px",
+    fontSize: 12.5,
+    minHeight: 36,
+  },
+  "& .MuiInputLabel-root": { color: "var(--admin-text-muted)", fontSize: 12 },
+  "& .MuiInputBase-input": { py: "6.5px", fontSize: 12.5 },
+  "& .MuiAutocomplete-inputRoot": {
+    py: "2px !important",
+    fontSize: 12.5,
+  },
+} as const;
+
+const accountAutocompleteSlotProps = {
+  popper: {
+    placement: "bottom-start" as const,
+    modifiers: [
+      { name: "flip", enabled: true },
+      { name: "preventOverflow", enabled: true, options: { padding: 8, altAxis: true } },
+      { name: "offset", options: { offset: [0, 4] } },
+    ],
+    sx: {
+      zIndex: 1700,
+      direction: "rtl",
+      maxWidth: "calc(100vw - 24px)",
+    },
+  },
+  paper: {
+    elevation: 6,
+    sx: {
+      bgcolor: "var(--admin-surface)",
+      color: "var(--admin-text)",
+      border: "1px solid var(--admin-border)",
+      borderRadius: "10px",
+      boxShadow: "0 10px 26px rgba(0, 0, 0, 0.28)",
+      overflow: "hidden",
+    },
+  },
+  listbox: {
+    sx: {
+      maxHeight: 200,
+      py: 0.5,
+      px: 0.5,
+      "& .MuiAutocomplete-option": {
+        minHeight: 32,
+        py: 0.45,
+        px: 1,
+        borderRadius: "7px",
+        fontSize: 12,
+        color: "var(--admin-text)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1,
+        '&[aria-selected="true"]': {
+          bgcolor: "var(--admin-menu-hover)",
+          fontWeight: 600,
+        },
+        "&.Mui-focused": {
+          bgcolor: "var(--admin-menu-hover)",
+        },
+      },
+    },
+  },
+};
+
 type Expense = ExpenseRecord & DocumentPaymentInfo & {
   id: number;
   title: string;
@@ -388,6 +457,7 @@ export default function ExpensesPage() {
   const [expenseAccounts, setExpenseAccounts] = useState<ExpenseAccountOption[]>([]);
   const [formExpenseType, setFormExpenseType] = useState<ExpenseType | "">("");
   const [accountingAccountId, setAccountingAccountId] = useState<number | null>(null);
+  const [accountChangedInForm, setAccountChangedInForm] = useState(false);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [formExpenseDate, setFormExpenseDate] = useState<DateObject | null>(() => todayJalaliDateObject());
@@ -564,6 +634,7 @@ export default function ExpensesPage() {
   const resetForm = () => {
     setFormExpenseType("");
     setAccountingAccountId(null);
+    setAccountChangedInForm(false);
     setTitle("");
     setAmount("");
     setFormExpenseDate(todayJalaliDateObject());
@@ -612,6 +683,7 @@ export default function ExpensesPage() {
           : "جاری";
     setFormExpenseType(inferredType);
     setAccountingAccountId(linkedId != null ? Number(linkedId) : null);
+    setAccountChangedInForm(false);
     setTitle(expense.title || "");
     setAmount(formatNumber(expenseAmount(expense)));
     setFormExpenseDate(
@@ -706,6 +778,9 @@ export default function ExpensesPage() {
     }
     if (accountingEnabled) {
       payload.accounting_account_id = Number(accountingAccountId);
+      if (editingExpense && accountChangedInForm) {
+        payload.sync_items_account = true;
+      }
     }
     Object.assign(payload, beneficiaryPayload(beneficiaryId));
     Object.assign(payload, buildPurchaseVatPayload(amountNum, vatForm, vatEnabled));
@@ -1259,51 +1334,71 @@ export default function ExpensesPage() {
           fullWidth
           PaperProps={{
             sx: {
+              maxWidth: 480,
               backgroundColor: "var(--admin-surface)",
               borderRadius: "12px",
               border: "1px solid var(--admin-border)",
             },
           }}
         >
-          <DialogTitle sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 15, py: 1.5 }}>
+          <DialogTitle
+            sx={{
+              color: "var(--admin-text)",
+              fontWeight: 700,
+              fontSize: 14,
+              py: 1.1,
+              px: 2,
+              borderBottom: "1px solid var(--admin-border)",
+            }}
+          >
             {editingExpense ? "ویرایش هزینه" : "ثبت هزینه"}
           </DialogTitle>
-          <DialogContent>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 0.5 }}>
+          <DialogContent sx={{ px: 2, py: "12px !important" }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.1 }}>
               {!editingExpense ? (
                 <RadioGroup
                   row
                   value={expenseKind}
                   onChange={(e) => setExpenseKind(e.target.value as "overall" | "detailed")}
+                  sx={{ "& .MuiFormControlLabel-root": { mr: 1.5, ml: 0 } }}
                 >
                   <FormControlLabel
                     value="overall"
-                    control={<Radio size="small" sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }} />}
+                    control={<Radio size="small" sx={{ py: 0.25, color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }} />}
                     label="هزینه کلی"
-                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 13, color: "var(--admin-text)" } }}
+                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 12.5, color: "var(--admin-text)" } }}
                   />
                   <FormControlLabel
                     value="detailed"
-                    control={<Radio size="small" sx={{ color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }} />}
+                    control={<Radio size="small" sx={{ py: 0.25, color: "var(--admin-accent)", "&.Mui-checked": { color: "var(--admin-accent)" } }} />}
                     label="با جزئیات"
-                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 13, color: "var(--admin-text)" } }}
+                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 12.5, color: "var(--admin-text)" } }}
                   />
                 </RadioGroup>
               ) : null}
               <Box
                 sx={{
                   display: "grid",
-                  gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-                  gap: 1.5,
-                  alignItems: "start",
+                  gridTemplateColumns: { xs: "1fr", sm: "1.35fr 0.65fr" },
+                  gap: 1,
+                  alignItems: "center",
                 }}
               >
-                <TextField size="small" label="عنوان" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth sx={fieldSx} />
+                <TextField
+                  size="small"
+                  label="عنوان"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  fullWidth
+                  sx={compactDialogFieldSx}
+                />
                 <Box
                   sx={{
                     ...chequeDatePickerBoxSx,
                     "& .rmdp-input": {
                       ...chequeDatePickerBoxSx["& .rmdp-input"],
+                      height: "36px",
+                      fontSize: "12.5px",
                       textAlign: "right",
                       direction: "rtl",
                     },
@@ -1324,7 +1419,7 @@ export default function ExpensesPage() {
                     containerStyle={{ width: "100%" }}
                     style={{
                       width: "100%",
-                      height: 40,
+                      height: 36,
                       borderRadius: 8,
                       textAlign: "right",
                       direction: "rtl",
@@ -1334,27 +1429,72 @@ export default function ExpensesPage() {
               </Box>
               {(editingExpense || expenseKind === "overall") ? (
               <>
-              <FilterChipRow
-                label="نوع"
-                value={formExpenseType}
-                options={FORM_EXPENSE_TYPE_OPTIONS}
-                onChange={(value) => {
-                  const next = value as ExpenseType;
-                  setFormExpenseType(next);
-                  const nextBucket = next === "سرمایه" ? "capex" : "opex";
-                  const stillValid =
-                    accountingAccountId != null &&
-                    expenseAccounts.some(
-                      (item) =>
-                        Number(item.id) === Number(accountingAccountId) &&
-                        (item.bucket || "opex") === nextBucket,
-                    );
-                  if (!stillValid) setAccountingAccountId(null);
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "1fr auto" },
+                  gap: 1,
+                  alignItems: "center",
                 }}
-              />
+              >
+                <TextField
+                  size="small"
+                  label="مبلغ (بدون ارزش افزوده)"
+                  type="text"
+                  inputMode="numeric"
+                  value={amount}
+                  onChange={(e) => setAmount(formatAmountInput(e.target.value))}
+                  fullWidth
+                  sx={compactDialogFieldSx}
+                />
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+                  <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11.5, whiteSpace: "nowrap" }}>
+                    نوع:
+                  </Typography>
+                  {FORM_EXPENSE_TYPE_OPTIONS.map(([optionValue, optionLabel]) => {
+                    const selected = formExpenseType === optionValue;
+                    return (
+                      <Chip
+                        key={optionValue}
+                        size="small"
+                        label={optionLabel}
+                        onClick={() => {
+                          const next = optionValue as ExpenseType;
+                          setFormExpenseType(next);
+                          const nextBucket = next === "سرمایه" ? "capex" : "opex";
+                          const stillValid =
+                            accountingAccountId != null &&
+                            expenseAccounts.some(
+                              (item) =>
+                                Number(item.id) === Number(accountingAccountId) &&
+                                (item.bucket || "opex") === nextBucket,
+                            );
+                          if (!stillValid) setAccountingAccountId(null);
+                        }}
+                        sx={{
+                          height: 28,
+                          fontSize: 12,
+                          fontWeight: selected ? 700 : 500,
+                          bgcolor: selected ? "var(--admin-accent)" : "var(--admin-surface-alt)",
+                          color: selected ? "var(--admin-on-accent)" : "var(--admin-text-muted)",
+                          border: "1px solid",
+                          borderColor: selected ? "var(--admin-accent)" : "var(--admin-border)",
+                          "&:hover": {
+                            bgcolor: selected ? "var(--admin-accent-hover)" : "var(--admin-menu-hover)",
+                          },
+                        }}
+                      />
+                    );
+                  })}
+                </Box>
+              </Box>
               {readShopFeatures().accounting_enabled ? (
                 formExpenseType ? (
                   <Autocomplete
+                    size="small"
+                    fullWidth
+                    openOnFocus
+                    autoHighlight
                     options={(() => {
                       const extra =
                         accountingAccountId &&
@@ -1401,9 +1541,10 @@ export default function ExpensesPage() {
                         return null;
                       })()
                     }
-                    onChange={(_event, option) =>
-                      setAccountingAccountId(option?.id != null ? Number(option.id) : null)
-                    }
+                    onChange={(_event, option) => {
+                      setAccountingAccountId(option?.id != null ? Number(option.id) : null);
+                      setAccountChangedInForm(true);
+                    }}
                     getOptionLabel={(option) =>
                       option.code ? `${option.code} — ${option.name}` : option.name
                     }
@@ -1415,42 +1556,73 @@ export default function ExpensesPage() {
                           ? "حساب سرمایه‌ای در درخت نیست"
                           : "حساب هزینه‌ای در درخت نیست"
                     }
+                    slotProps={accountAutocompleteSlotProps}
+                    renderOption={(props, option) => {
+                      const { key, ...optionProps } = props;
+                      return (
+                        <li key={option.id ?? key} {...optionProps}>
+                          <Typography
+                            noWrap
+                            sx={{
+                              fontSize: 12,
+                              color: "var(--admin-text)",
+                              flex: 1,
+                              minWidth: 0,
+                              textAlign: "right",
+                            }}
+                          >
+                            {option.name}
+                          </Typography>
+                          {option.code ? (
+                            <Typography
+                              component="span"
+                              sx={{
+                                fontSize: 10.5,
+                                color: "var(--admin-text-muted)",
+                                bgcolor: "var(--admin-surface-alt)",
+                                border: "1px solid var(--admin-border)",
+                                borderRadius: "5px",
+                                px: 0.65,
+                                py: 0.1,
+                                lineHeight: 1.4,
+                                direction: "ltr",
+                                flexShrink: 0,
+                                fontVariantNumeric: "tabular-nums",
+                              }}
+                            >
+                              {option.code}
+                            </Typography>
+                          ) : null}
+                        </li>
+                      );
+                    }}
                     renderInput={(params) => (
                       <TextField
                         {...params}
                         size="small"
                         required
                         label="حساب درخت"
-                        helperText={
+                        placeholder={
                           formExpenseType === "سرمایه"
-                            ? "زیرمجموعه‌های اموال و تجهیزات / دارایی سرمایه‌ای"
-                            : "زیرمجموعه‌های هزینه جاری، حقوق و ..."
+                            ? "انتخاب حساب سرمایه‌ای / اموال..."
+                            : "انتخاب حساب هزینه جاری..."
                         }
-                        sx={fieldSx}
+                        sx={compactDialogFieldSx}
                       />
                     )}
                   />
                 ) : (
-                  <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
+                  <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11.5 }}>
                     ابتدا هزینه یا سرمایه را انتخاب کنید تا زیرمجموعه‌های درخت نمایش داده شود
                   </Typography>
                 )
               ) : null}
-              <TextField
-                size="small"
-                label="مبلغ (بدون ارزش افزوده)"
-                type="text"
-                inputMode="numeric"
-                value={amount}
-                onChange={(e) => setAmount(formatAmountInput(e.target.value))}
-                fullWidth
-                sx={fieldSx}
-              />
               <DocumentVatFields
                 enabled={vatEnabled}
                 value={vatForm}
                 onChange={setVatForm}
                 baseAmount={parseAmountInput(amount) || 0}
+                compact
               />
               <DocumentPaymentFields
                 value={paymentForm}
@@ -1459,6 +1631,7 @@ export default function ExpensesPage() {
                   parseAmountInput(amount) || 0,
                   vatEnabled ? vatForm : emptyPurchaseVatForm(),
                 )}
+                compact
               />
               </>
               ) : (
@@ -1466,27 +1639,44 @@ export default function ExpensesPage() {
                   بعد از ادامه، ردیف‌ها را با فی، تعداد و تفصیل وارد می‌کنید.
                 </Typography>
               )}
-              <BeneficiarySelect
-                value={beneficiaryId}
-                initialOption={beneficiaryOption}
-                onChange={(id, option) => {
-                  setBeneficiaryId(id);
-                  setBeneficiaryOption(option);
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: editingExpense ? "1.35fr 0.65fr" : "1fr" },
+                  gap: 1,
+                  alignItems: "start",
                 }}
-              />
-              {editingExpense ? (
-                <TextField
-                  size="small"
-                  label="نام ثبت‌کننده"
-                  value={userName}
-                  onChange={(e) => setUserName(e.target.value)}
-                  fullWidth
-                  sx={fieldSx}
+              >
+                <BeneficiarySelect
+                  value={beneficiaryId}
+                  initialOption={beneficiaryOption}
+                  compact={Boolean(editingExpense)}
+                  onChange={(id, option) => {
+                    setBeneficiaryId(id);
+                    setBeneficiaryOption(option);
+                  }}
                 />
-              ) : null}
+                {editingExpense ? (
+                  <TextField
+                    size="small"
+                    label="نام ثبت‌کننده"
+                    value={userName}
+                    onChange={(e) => setUserName(e.target.value)}
+                    fullWidth
+                    sx={compactDialogFieldSx}
+                  />
+                ) : null}
+              </Box>
             </Box>
           </DialogContent>
-          <DialogActions sx={{ px: 2, pb: 1.5 }}>
+          <DialogActions
+            sx={{
+              px: 2,
+              py: 1,
+              borderTop: "1px solid var(--admin-border)",
+              gap: 0.75,
+            }}
+          >
             <Button
               size="small"
               onClick={() => {
@@ -1506,6 +1696,7 @@ export default function ExpensesPage() {
               sx={{
                 backgroundColor: "var(--admin-accent)",
                 fontSize: 12,
+                px: 2,
                 "&:hover": { backgroundColor: "var(--admin-accent-hover)" },
               }}
             >

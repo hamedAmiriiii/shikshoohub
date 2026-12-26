@@ -332,15 +332,14 @@ export default function InvoicesPage() {
   }, []);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === searchQuery) return;
     const timer = window.setTimeout(() => {
-      setSearchQuery((prev) => {
-        if (prev === searchInput) return prev;
-        setCurrentPage(1);
-        return searchInput;
-      });
-    }, 320);
+      setCurrentPage(1);
+      setSearchQuery(trimmed);
+    }, 2000);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, searchQuery]);
 
   useEffect(() => {
     const id = Number(searchParams.get("beneficiary_id"));
@@ -928,6 +927,15 @@ export default function InvoicesPage() {
           fullWidth
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              const trimmed = searchInput.trim();
+              if (trimmed !== searchQuery) {
+                setCurrentPage(1);
+                setSearchQuery(trimmed);
+              }
+            }
+          }}
           placeholder="جستجو (عنوان، توضیح، کاربر، شماره فاکتور، اقلام)"
           InputProps={{
             startAdornment: (
