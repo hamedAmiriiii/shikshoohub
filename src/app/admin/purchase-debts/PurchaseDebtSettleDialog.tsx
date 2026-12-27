@@ -64,7 +64,8 @@ type Props = {
   onSuccess?: () => void;
 };
 
-function paymentMethodLabel(card: number, cash: number, cheque = 0): string {
+function paymentMethodLabel(card: number, cash: number, cheque = 0, payrollDeduction = 0): string {
+  if (payrollDeduction > 0 && card <= 0 && cash <= 0 && cheque <= 0) return "کسر از حقوق";
   if (cheque > 0 && card <= 0 && cash <= 0) return "چک";
   if (card > 0 && cash > 0) return "ترکیبی";
   if (card > 0) return "کارت";
@@ -552,6 +553,7 @@ export default function PurchaseDebtSettleDialog({
                       Number(payment.card_amount || 0),
                       Number(payment.cash_amount || 0),
                       Number(payment.cheque_amount || 0),
+                      Number(payment.payroll_deduction_amount || 0),
                     )}
                     {payment.shop_account_name ? ` — ${payment.shop_account_name}` : ""}
                     {payment.cheque_number ? ` — چک ${payment.cheque_number}` : ""}

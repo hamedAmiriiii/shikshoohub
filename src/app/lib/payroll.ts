@@ -32,6 +32,23 @@ export type PayrollItem = {
   sort_order?: number;
 };
 
+export type EmployeeUnpaidDebtPurchase = {
+  id: number;
+  created_at_jalali?: string | null;
+  total_amount: number;
+  paid_amount: number;
+  outstanding_amount: number;
+  items_summary?: string;
+};
+
+export type EmployeeUnpaidDebtsSummary = {
+  employee_id: number;
+  phone?: string | null;
+  debt_count: number;
+  total_debt_amount: number;
+  purchases: EmployeeUnpaidDebtPurchase[];
+};
+
 export const PAYROLL_ITEM_TYPE_OPTIONS: Array<{ value: PayrollItemType; label: string }> = [
   { value: "bonus", label: "پاداش" },
   { value: "allowance", label: "مزایا / بن" },
@@ -117,6 +134,7 @@ export type Payroll = {
   items?: PayrollItem[];
   total_paid?: number | string;
   remaining?: number | string;
+  salary_calculated?: boolean;
   payments?: PayrollPayment[];
   status?: PayrollStatus;
   paid_at?: string | null;
@@ -302,18 +320,29 @@ export function getPayrollTotalPaid(p: Payroll): number {
 }
 
 export function getPayrollRemaining(p: Payroll): number {
-  if (p.remaining != null && p.remaining !== "") {
-    return parseAmount(p.remaining);
-  }
-  return Math.max(0, getPayrollSalary(p) - getPayrollTotalPaid(p));
+  const raw =
+    p.remaining != null && p.remaining !== ""
+      ? parseAmount(p.remaining)
+      : Math.max(0, getPayrollSalary(p) - getPayrollTotalPaid(p));
+  return raw < 1 ? 0 : raw;
 }
 
 export function getPayrollStatus(p: Payroll): PayrollStatus {
-  if (p.status) return p.status;
   const remaining = getPayrollRemaining(p);
   const paid = getPayrollTotalPaid(p);
+  const salary = getPayrollSalary(p);
+  if (
+    p.status === "partial" &&
+    p.salary_calculated !== false &&
+    paid > 0 &&
+    salary > 0 &&
+    remaining <= 0
+  ) {
+    return "paid";
+  }
+  if (p.status) return p.status;
   if (paid > 0 && remaining > 0) return "partial";
-  if (remaining <= 0 && getPayrollSalary(p) > 0) return "paid";
+  if (remaining <= 0 && salary > 0) return "paid";
   return "pending";
 }
 
@@ -423,9 +452,9 @@ export function buildPayrollBody(
   employeeId: number,
   year: number,
   month: number,
-  input: { hours?: number; days?: number; overtimeHours?: number },
-): Record<string, number> {
-  const body: Record<string, number> = {
+  input: { hours?: number; days?: number; overtimeHours?: number; deductShopDebt?: boolean },
+): Record<string, number | boolean> {
+  const body: Record<string, number | boolean> = {
     shop_employee_id: employeeId,
     payroll_year: year,
     payroll_month: month,
@@ -439,6 +468,9 @@ export function buildPayrollBody(
     if (input.overtimeHours != null && input.overtimeHours > 0) {
       body.overtime_hours = Number(input.overtimeHours) || 0;
     }
+  }
+  if (input.deductShopDebt) {
+    body.deduct_shop_debt = true;
   }
   return body;
 }

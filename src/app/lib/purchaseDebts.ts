@@ -14,6 +14,8 @@ export type PurchaseDebtPayment = {
   card_amount?: number;
   cash_amount?: number;
   cheque_amount?: number;
+  payroll_deduction_amount?: number;
+  employee_payroll_item_id?: number | null;
   cheque_id?: number | null;
   cheque_number?: string | null;
   amount?: number;
@@ -30,6 +32,7 @@ export type PurchaseDebtPaymentBatch = {
   card_amount?: number;
   cash_amount?: number;
   cheque_amount?: number;
+  payroll_deduction_amount?: number;
   amount?: number;
   note?: string | null;
   shop_account_id?: number | null;
@@ -172,6 +175,7 @@ export function extractDebtPaymentBatches(res: unknown): PurchaseDebtPaymentBatc
         card_amount: Number(row.card_amount || 0),
         cash_amount: Number(row.cash_amount || 0),
         cheque_amount: Number(row.cheque_amount || 0),
+        payroll_deduction_amount: Number(row.payroll_deduction_amount || 0),
         amount: Number(row.amount || 0),
         note: typeof row.note === "string" ? row.note : null,
         shop_account_id: row.shop_account_id != null ? Number(row.shop_account_id) : null,
@@ -185,7 +189,8 @@ export function extractDebtPaymentBatches(res: unknown): PurchaseDebtPaymentBatc
     .filter((row): row is PurchaseDebtPaymentBatch => row != null);
 }
 
-export function paymentMethodLabel(card = 0, cash = 0, cheque = 0): string {
+export function paymentMethodLabel(card = 0, cash = 0, cheque = 0, payrollDeduction = 0): string {
+  if (payrollDeduction > 0 && card <= 0 && cash <= 0 && cheque <= 0) return "کسر از حقوق";
   if (cheque > 0 && card <= 0 && cash <= 0) return "چک";
   if (card > 0 && cash > 0) return "ترکیبی";
   if (card > 0) return "کارت";

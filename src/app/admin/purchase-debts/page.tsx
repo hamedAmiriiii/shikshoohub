@@ -584,6 +584,7 @@ export default function PurchaseDebtsPage() {
                   Number(batch.card_amount || 0),
                   Number(batch.cash_amount || 0),
                   Number(batch.cheque_amount || 0),
+                  Number(batch.payroll_deduction_amount || 0),
                 );
                 const invoiceCount = batch.invoice_count ?? batch.purchase_ids?.length ?? 0;
                 return (
@@ -750,6 +751,31 @@ export default function PurchaseDebtsPage() {
                                 </Typography>
                               </Box>
                             ))
+                          )}
+                          {(invoice.debt_payments?.length ?? 0) > 0 && (
+                            <Box sx={{ mt: 1, pt: 1, borderTop: "1px dotted var(--admin-border)" }}>
+                              <Typography sx={{ fontSize: "11.5px", color: "var(--admin-text-muted)", mb: 0.5 }}>
+                                سوابق پرداخت / تسویه:
+                              </Typography>
+                              {(invoice.debt_payments ?? []).map((payment, pIdx) => (
+                                <Typography
+                                  key={payment.id ?? `${id}-pay-${pIdx}`}
+                                  sx={{ fontSize: "12px", color: "var(--admin-text-secondary)" }}
+                                >
+                                  • {formatNumber(Number(payment.amount || 0))} تومان —{" "}
+                                  {paymentMethodLabel(
+                                    Number(payment.card_amount || 0),
+                                    Number(payment.cash_amount || 0),
+                                    Number(payment.cheque_amount || 0),
+                                    Number(payment.payroll_deduction_amount || 0),
+                                  )}
+                                  {payment.shop_account_name ? ` — ${payment.shop_account_name}` : ""}
+                                  {payment.cheque_number ? ` — چک ${payment.cheque_number}` : ""}
+                                  {payment.note ? ` — ${payment.note}` : ""}
+                                  {payment.paid_at ? ` (${formatDate(payment.paid_at)})` : ""}
+                                </Typography>
+                              ))}
+                            </Box>
                           )}
                         </Box>
                       </Collapse>

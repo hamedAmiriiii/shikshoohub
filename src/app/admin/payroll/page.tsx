@@ -6,12 +6,14 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   Grid,
   IconButton,
   InputAdornment,
@@ -93,6 +95,7 @@ import {
   requiresHoursWorked,
   salaryTypeLabel,
   type Employee,
+  type EmployeeUnpaidDebtsSummary,
   type Payroll,
   type PayrollPayment,
   type PayrollPayslip,
@@ -135,6 +138,9 @@ export default function PayrollPage() {
   const [hoursWorked, setHoursWorked] = useState<string>("");
   const [daysWorked, setDaysWorked] = useState<string>("");
   const [overtimeHours, setOvertimeHours] = useState<string>("");
+  const [employeeDebts, setEmployeeDebts] = useState<EmployeeUnpaidDebtsSummary | null>(null);
+  const [employeeDebtsLoading, setEmployeeDebtsLoading] = useState(false);
+  const [deductShopDebt, setDeductShopDebt] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmState, setConfirmState] = useState<PayrollConfirmState | null>(null);
 
@@ -298,6 +304,53 @@ export default function PayrollPage() {
     loadPayrolls(filterYear, filterMonth);
   }, [filterYear, filterMonth, loadPayrolls]);
 
+  useEffect(() => {
+    if (!payrollDialogOpen || !payrollEmployeeId) {
+      setEmployeeDebts(null);
+      setEmployeeDebtsLoading(false);
+      setDeductShopDebt(false);
+      return;
+    }
+    let active = true;
+    const token = tokenCode();
+    if (!token) {
+      setEmployeeDebts(null);
+      return;
+    }
+    setEmployeeDebts(null);
+    setDeductShopDebt(false);
+    setEmployeeDebtsLoading(true);
+    void (async () => {
+      try {
+        const res = await FetchWithJwtClient(
+          "GET",
+          `/api/shop-employees/${payrollEmployeeId}/unpaid-debts`,
+          token,
+        );
+        if (!active) return;
+        if (!res?.hasError && res && typeof res === "object") {
+          const data = res as Partial<EmployeeUnpaidDebtsSummary>;
+          setEmployeeDebts({
+            employee_id: Number(data.employee_id) || Number(payrollEmployeeId),
+            phone: data.phone ?? null,
+            debt_count: Number(data.debt_count) || 0,
+            total_debt_amount: Number(data.total_debt_amount) || 0,
+            purchases: Array.isArray(data.purchases) ? data.purchases : [],
+          });
+        } else {
+          setEmployeeDebts(null);
+        }
+      } catch {
+        if (active) setEmployeeDebts(null);
+      } finally {
+        if (active) setEmployeeDebtsLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [payrollDialogOpen, payrollEmployeeId]);
+
   const clearFilters = () => {
     const jalali = getCurrentJalaliYearMonth();
     setFilterYear(jalali.year);
@@ -313,6 +366,8 @@ export default function PayrollPage() {
     setHoursWorked("");
     setDaysWorked("");
     setOvertimeHours("");
+    setEmployeeDebts(null);
+    setDeductShopDebt(false);
     setPayrollDialogOpen(true);
   };
 
@@ -329,6 +384,8 @@ export default function PayrollPage() {
     setHoursWorked(String(item.hours_worked || ""));
     setDaysWorked(String(item.days_worked || ""));
     setOvertimeHours(String(item.overtime_hours || item.salary_breakdown?.overtime_hours || ""));
+    setEmployeeDebts(null);
+    setDeductShopDebt(false);
     setPayrollDialogOpen(true);
   };
 
@@ -449,11 +506,15 @@ export default function PayrollPage() {
     setSaving(true);
     try {
       const token = tokenCode();
+      const shouldDeductDebt =
+        deductShopDebt && Boolean(employeeDebts && employeeDebts.total_debt_amount > 0);
       const body = buildPayrollBody(
         payrollEmployeeId,
         jalali.year,
         jalali.month,
-        daily ? { days, overtimeHours: ot } : { hours: hours || 0, overtimeHours: ot },
+        daily
+          ? { days, overtimeHours: ot, deductShopDebt: shouldDeductDebt }
+          : { hours: hours || 0, overtimeHours: ot, deductShopDebt: shouldDeductDebt },
       );
       const res = editingPayroll
         ? await FetchWithJwtClient(
@@ -474,10 +535,24 @@ export default function PayrollPage() {
         toast.error(getApiErrorMessage(res, editingPayroll ? "خطا در ویرایش کارکرد" : "خطا در ثبت کارکرد"));
         return;
       }
-      toast.success(editingPayroll ? "کارکرد ویرایش شد" : "کارکرد ماهانه ثبت شد");
+      const debtDeducted = Number(
+        (res as { debt_deduction?: { deducted_amount?: number } | null })?.debt_deduction
+          ?.deducted_amount || 0,
+      );
+      if (debtDeducted > 0) {
+        toast.success(
+          editingPayroll
+            ? `کارکرد ویرایش شد و ${formatNumber(debtDeducted)} تومان بابت نسیه از حقوق کسر شد`
+            : `کارکرد ماهانه ثبت شد و ${formatNumber(debtDeducted)} تومان بابت نسیه از حقوق کسر شد`,
+        );
+      } else {
+        toast.success(editingPayroll ? "کارکرد ویرایش شد" : "کارکرد ماهانه ثبت شد");
+      }
       setPayrollDialogOpen(false);
       setEditingPayroll(null);
       setHoursWorked("");
+      setEmployeeDebts(null);
+      setDeductShopDebt(false);
       await loadPayrolls(filterYear, filterMonth);
     } finally {
       setSaving(false);
@@ -1199,13 +1274,104 @@ export default function PayrollPage() {
                 برای این نوع حقوق، ورود ساعت/روز الزامی نیست؛ با ثبت فیش مبلغ پایه محاسبه می‌شود.
               </Typography>
             )}
+            {employeeDebtsLoading ? (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.5 }}>
+                <CircularProgress size={16} />
+                <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
+                  در حال بررسی خریدهای نسیه کارمند از فروشگاه...
+                </Typography>
+              </Box>
+            ) : employeeDebts && employeeDebts.total_debt_amount > 0 ? (
+              <Box
+                sx={{
+                  p: 1.5,
+                  borderRadius: 1.5,
+                  border: "1px solid var(--admin-warning, #ed6c02)",
+                  backgroundColor: "rgba(237, 108, 2, 0.08)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 0.75,
+                }}
+              >
+                <Typography sx={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text)" }}>
+                  نسیه تسویه‌نشده کارمند در فروشگاه:{" "}
+                  {formatNumber(employeeDebts.total_debt_amount)} تومان
+                  {employeeDebts.debt_count > 0
+                    ? ` (${formatNumber(employeeDebts.debt_count)} فاکتور)`
+                    : ""}
+                </Typography>
+                {employeeDebts.purchases.length > 0 ? (
+                  <Box sx={{ display: "flex", flexDirection: "column", gap: 0.35 }}>
+                    {employeeDebts.purchases.slice(0, 4).map((p) => (
+                      <Typography
+                        key={p.id}
+                        sx={{ fontSize: 12, color: "var(--admin-text-secondary)" }}
+                      >
+                        • فاکتور #{formatNumber(p.id)}
+                        {p.created_at_jalali ? ` (${p.created_at_jalali})` : ""}
+                        {p.items_summary ? ` — ${p.items_summary}` : ""} —{" "}
+                        {formatNumber(p.outstanding_amount)} تومان
+                      </Typography>
+                    ))}
+                    {employeeDebts.purchases.length > 4 ? (
+                      <Typography sx={{ fontSize: 11, color: "var(--admin-text-muted)" }}>
+                        و {formatNumber(employeeDebts.purchases.length - 4)} فاکتور نسیه دیگر...
+                      </Typography>
+                    ) : null}
+                  </Box>
+                ) : null}
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={deductShopDebt}
+                      onChange={(e) => setDeductShopDebt(e.target.checked)}
+                    />
+                  }
+                  label={
+                    <Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>
+                      کسر از حقوق و ثبت به‌عنوان ردیف کسورات فیش
+                    </Typography>
+                  }
+                  sx={{ m: 0, mt: 0.25 }}
+                />
+                {deductShopDebt &&
+                estimatedSalary > 0 &&
+                employeeDebts.total_debt_amount > estimatedSalary ? (
+                  <Typography sx={{ fontSize: 11.5, color: "var(--admin-text-muted)" }}>
+                    حداکثر به اندازه حقوق ({formatNumber(estimatedSalary)} تومان) از این فیش کسر
+                    می‌شود و مابقی{" "}
+                    {formatNumber(employeeDebts.total_debt_amount - estimatedSalary)} تومان در حساب
+                    نسیه کارمند باقی می‌ماند.
+                  </Typography>
+                ) : null}
+              </Box>
+            ) : null}
             {estimatedSalary > 0 ? (
-              <Typography sx={{ color: "var(--admin-text-secondary)", fontSize: 13 }}>
-                برآورد حقوق: {formatNumber(estimatedSalary)} تومان
-                {estimatedOvertime > 0
-                  ? ` (اضافه‌کار ${formatNumber(estimatedOvertime)} ساعت)`
-                  : ""}
-              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}>
+                <Typography sx={{ color: "var(--admin-text-secondary)", fontSize: 13 }}>
+                  برآورد حقوق: {formatNumber(estimatedSalary)} تومان
+                  {estimatedOvertime > 0
+                    ? ` (اضافه‌کار ${formatNumber(estimatedOvertime)} ساعت)`
+                    : ""}
+                </Typography>
+                {deductShopDebt && employeeDebts && employeeDebts.total_debt_amount > 0 ? (
+                  <>
+                    <Typography sx={{ color: "var(--admin-danger, #d32f2f)", fontSize: 12.5 }}>
+                      کسر بابت نسیه فروشگاه:{" "}
+                      {formatNumber(Math.min(employeeDebts.total_debt_amount, estimatedSalary))}-
+                      {" "}تومان
+                    </Typography>
+                    <Typography sx={{ color: "var(--admin-text)", fontSize: 13, fontWeight: 700 }}>
+                      برآورد خالص پس از کسر نسیه:{" "}
+                      {formatNumber(
+                        Math.max(0, estimatedSalary - employeeDebts.total_debt_amount),
+                      )}{" "}
+                      تومان
+                    </Typography>
+                  </>
+                ) : null}
+              </Box>
             ) : null}
           </Box>
         </DialogContent>
@@ -1214,6 +1380,8 @@ export default function PayrollPage() {
             onClick={() => {
               setPayrollDialogOpen(false);
               setEditingPayroll(null);
+              setEmployeeDebts(null);
+              setDeductShopDebt(false);
             }}
             disabled={saving}
           >

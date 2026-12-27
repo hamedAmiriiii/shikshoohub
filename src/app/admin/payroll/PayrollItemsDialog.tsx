@@ -233,6 +233,11 @@ export default function PayrollItemsDialog({ payroll, onClose, onChanged }: Prop
                     <Typography sx={{ fontSize: 12, fontWeight: 700 }}>
                       {formatNumber(parseAmount(item.amount))} تومان
                     </Typography>
+                    {item.note?.startsWith("debt_offset:") ? (
+                      <Typography sx={{ fontSize: 11, color: "var(--admin-text-muted)" }}>
+                        تسویه نسیه فروشگاه — با حذف این ردیف، بدهی به حساب کارمند برمی‌گردد
+                      </Typography>
+                    ) : null}
                   </Box>
                   <IconButton size="small" disabled={saving} onClick={() => void removeItem(item)}>
                     <DeleteOutlineIcon fontSize="small" />
