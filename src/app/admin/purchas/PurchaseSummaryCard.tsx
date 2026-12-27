@@ -47,12 +47,13 @@ export default function PurchaseSummaryCard({
   const isInstallment = data?.payment_type === "installment";
   const isCheque = data?.payment_type === "cheque";
   const hasReturns = purchaseHasReturns(data);
-  const fullyReturned = Boolean(data?.is_fully_returned) || (hasReturns && Number(data?.total_amount || 0) <= 0.02);
+  const remainingAmount = Number(data?.remaining_amount ?? data?.total_amount ?? 0);
+  const fullyReturned = Boolean(data?.is_fully_returned) || (hasReturns && remainingAmount <= 0.02);
   const showDailyTicket = Boolean(readAdminPosSettings().showDailyTicketNumber);
   const dailyTicket = showDailyTicket ? dailyTicketFromRecord(data) : null;
   const displayAmount = fullyReturned
-    ? Number(data?.returned_sale_total || 0)
-    : Number(data?.total_amount || 0);
+    ? Number(data?.original_total_amount || data?.returned_sale_total || 0)
+    : Number(data?.original_total_amount || data?.total_amount || 0);
 
   return (
     <Box

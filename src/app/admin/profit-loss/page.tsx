@@ -43,6 +43,8 @@ interface MonthlyReport {
   month: number;
   month_name: string;
   total_sales: number;
+  total_gross_sales?: number;
+  total_returns?: number;
   total_purchases: number;
   total_manual_sales?: number;
   total_manual_purchases?: number;
@@ -84,6 +86,8 @@ interface FinancialReportResponse {
   };
   totals: {
     total_sales: number;
+    total_gross_sales?: number;
+    total_returns?: number;
     total_purchases: number;
     total_manual_sales?: number;
     total_manual_purchases?: number;
@@ -430,7 +434,9 @@ const monthNames = [
 
 const MONTHLY_COLUMNS: MonthlyColumn[] = [
   { key: "label", label: "ماه" },
-  { key: "total_sales", label: "فروش" },
+  { key: "total_gross_sales", label: "فروش ناخالص" },
+  { key: "total_returns", label: "برگشت از فروش" },
+  { key: "total_sales", label: "فروش خالص" },
   { key: "total_manual_sales", label: "سند فروش", color: () => "var(--admin-accent)" },
   { key: "total_purchases", label: "بهای تمام‌شده" },
   { key: "total_manual_purchases", label: "سند خرید", color: () => "var(--admin-warning)" },
@@ -655,7 +661,7 @@ export default function ProfitLossPage() {
               }}
             >
               <KpiCard
-                label="فروش"
+                label="فروش خالص"
                 amount={data.totals.total_sales}
                 color="var(--admin-text)"
                 tint="rgba(148,163,184,0.12)"
@@ -782,7 +788,9 @@ export default function ProfitLossPage() {
               }}
             >
               <DetailBlock title="سود و زیان">
-                <AmountLine label="کل فروش" amount={data.totals.total_sales} hint="فروش تعهدی همین دوره؛ شامل نسیه وصول‌نشده هم هست" />
+                <AmountLine label="فروش ناخالص" amount={data.totals.total_gross_sales ?? data.totals.total_sales} hint="فروش روز فاکتور؛ برگشت بعدی این عدد را عوض نمی‌کند" />
+                <AmountLine label="برگشت از فروش" amount={data.totals.total_returns ?? 0} hint="مرجوعی‌هایی که در همین دوره ثبت شده‌اند" />
+                <AmountLine label="فروش خالص" amount={data.totals.total_sales} hint="ناخالص منهای برگشت همین دوره؛ شامل نسیه وصول‌نشده هم هست" />
                 <AmountLine label="سند فروش دستی" amount={data.totals.total_manual_sales ?? 0} color="var(--admin-accent)" />
                 <AmountLine
                   label="بهای کالای فروش‌رفته"

@@ -753,7 +753,7 @@ export default function purchas(props: any) {
             {isInstallment && data?.installment_amount && (
               <PurchaseInfoRow label="مبلغ پرداخت شده" value={`${formatNumber(data.paid_amount)} تومان`} />
             )}
-            {(data?.is_fully_returned || (Number(data?.item_returns_count || 0) > 0 && Number(data?.total_amount || 0) <= 0.02)) && (
+            {(data?.is_fully_returned || (Number(data?.item_returns_count || 0) > 0 && Number(data?.remaining_amount ?? data?.total_amount ?? 0) <= 0.02)) && (
               <PurchaseInfoRow
                 label="وضعیت"
                 value={`برگشت کامل${data?.last_return_user_name ? ` — توسط ${data.last_return_user_name}` : ""}${data?.last_return_at ? ` — ${data.last_return_at}` : ""}`}

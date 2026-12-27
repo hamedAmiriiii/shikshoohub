@@ -106,6 +106,8 @@ function stickyRightSx(
 
 interface SalesSnapshot {
   total_sales: number;
+  gross_sales?: number;
+  total_returns?: number;
   card_amount: number;
   cash_amount: number;
   installments_collected: number;
@@ -120,6 +122,8 @@ interface DailySalesApiResponse {
   date: string;
   date_jalali?: string;
   total_sales: number;
+  gross_sales?: number;
+  total_returns?: number;
   cash_amount: number;
   card_amount: number;
   installments_collected: number;
@@ -367,6 +371,8 @@ function salesSnapshotFromRecord(source: Record<string, unknown>): SalesSnapshot
       : {};
   return {
     total_sales: salesField(source, nested, "total_sales"),
+    gross_sales: salesField(source, nested, "gross_sales"),
+    total_returns: salesField(source, nested, "total_returns"),
     cash_amount: salesField(source, nested, "cash_amount"),
     card_amount: salesField(source, nested, "card_amount"),
     installments_collected: salesField(source, nested, "installments_collected"),
@@ -1761,7 +1767,8 @@ export default function DailyReconciliationPage() {
                         mb: 1.5,
                       }}
                     >
-                      <MobileStat label="فروش" value={sales?.total_sales ?? 0} />
+                      <MobileStat label="فروش خالص" value={sales?.total_sales ?? 0} />
+                      <MobileStat label="برگشت" value={sales?.total_returns ?? 0} />
                       <MobileStat label="نقد" value={sales?.cash_amount ?? 0} />
                       <MobileStat label="کارت" value={sales?.card_amount ?? 0} />
                       <MobileStat label="اقساط" value={sales?.installments_collected ?? 0} />

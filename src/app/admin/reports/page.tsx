@@ -103,6 +103,8 @@ export default function ReportsPage() {
     icon: React.ReactNode;
   }) => {
     const sales = period.total_sales;
+    const grossSales = Number(period.gross_sales ?? period.total_sales) || 0;
+    const returns = Number(period.total_returns) || 0;
     const profit = period.total_profit;
     const profitPercentage = sales > 0 ? ((profit / sales) * 100).toFixed(1) : 0;
 
@@ -178,7 +180,7 @@ export default function ReportsPage() {
             <Box sx={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}>
               <AttachMoneyIcon sx={{ color: gradientCardText, fontSize: "13px", opacity: 0.95 }} />
               <Typography sx={{ color: gradientCardMuted, fontSize: "9px", fontWeight: "500" }}>
-                فروش کل
+                فروش خالص
               </Typography>
             </Box>
             <Typography sx={{ color: gradientCardText, fontSize: "18px", fontWeight: "700", textShadow: "0 1px 3px rgba(0,0,0,0.25)" }}>
@@ -186,6 +188,9 @@ export default function ReportsPage() {
             </Typography>
             <Typography sx={{ color: gradientCardMuted, fontSize: "8px", marginTop: "1px" }}>
               تومان
+            </Typography>
+            <Typography sx={{ color: gradientCardMuted, fontSize: "9px", marginTop: "4px" }}>
+              ناخالص {formatNumber(grossSales)} · برگشت {formatNumber(returns)}
             </Typography>
           </Box>
 
@@ -273,7 +278,8 @@ export default function ReportsPage() {
               title: "گزارش فروش",
               subtitle: "مبالغ به تومان",
               summary: [
-                { label: "فروش ماه جاری", value: formatAdminPrintNumber(reports.month.total_sales) },
+                { label: "فروش خالص ماه جاری", value: formatAdminPrintNumber(reports.month.total_sales) },
+                { label: "برگشت ماه جاری", value: formatAdminPrintNumber(reports.month.total_returns) },
                 { label: "سود ماه جاری", value: formatAdminPrintNumber(reports.month.total_profit) },
                 ...(reports.meta?.total_uncollected_installments != null
                   ? [{
@@ -282,12 +288,13 @@ export default function ReportsPage() {
                     }]
                   : []),
               ],
-              columns: ["دوره", "فروش", "سود", "برگشت", ...COLLECTION_DETAIL_FIELDS.map((field) => field.label)],
+              columns: ["دوره", "فروش ناخالص", "برگشت", "فروش خالص", "سود", ...COLLECTION_DETAIL_FIELDS.map((field) => field.label)],
               rows: periods.map(([label, period]) => [
                 label,
+                formatAdminPrintNumber(period.gross_sales || period.total_sales || 0),
+                formatAdminPrintNumber(period.total_returns || 0),
                 formatAdminPrintNumber(period.total_sales || 0),
                 formatAdminPrintNumber(period.total_profit || 0),
-                formatAdminPrintNumber(period.total_returns || 0),
                 ...COLLECTION_DETAIL_FIELDS.map((field) => {
                   const value = getPeriodNumber(period, field.key);
                   return value == null ? "—" : formatAdminPrintNumber(value);
@@ -318,7 +325,7 @@ export default function ReportsPage() {
                 }}
               >
                 <Typography sx={{ fontSize: "14px", color: gradientCardMuted, marginBottom: "8px" }}>
-                  مجموع فروش
+                  فروش خالص ماه جاری
                 </Typography>
                 <Typography sx={{ fontSize: "32px", fontWeight: "700", color: gradientCardText }}>
                   {formatNumber(reports.month.total_sales)} تومان

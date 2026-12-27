@@ -199,12 +199,13 @@ export default function ListPurches() {
             {
                 label: "مبلغ",
                 field: (item: any) => {
+                    const remainingAmount = Number(item?.remaining_amount ?? item?.total_amount ?? 0);
                     const fullyReturned =
                         Boolean(item?.is_fully_returned) ||
-                        (Number(item?.item_returns_count || 0) > 0 && Number(item?.total_amount || 0) <= 0.02);
+                        (Number(item?.item_returns_count || 0) > 0 && remainingAmount <= 0.02);
                     const amount = fullyReturned
-                        ? Number(item?.returned_sale_total || item?.total_amount || 0)
-                        : item?.total_amount;
+                        ? Number(item?.original_total_amount || item?.returned_sale_total || item?.total_amount || 0)
+                        : Number(item?.original_total_amount || item?.total_amount || 0);
                     if (amount == null) return "—";
                     return (
                         <Box
@@ -223,9 +224,10 @@ export default function ListPurches() {
             {
                 label: "وضعیت",
                 field: (item: any) => {
+                    const remainingAmount = Number(item?.remaining_amount ?? item?.total_amount ?? 0);
                     const fullyReturned =
                         Boolean(item?.is_fully_returned) ||
-                        (Number(item?.item_returns_count || 0) > 0 && Number(item?.total_amount || 0) <= 0.02);
+                        (Number(item?.item_returns_count || 0) > 0 && remainingAmount <= 0.02);
                     const hasReturns = Number(item?.item_returns_count || 0) > 0;
                     if (fullyReturned) {
                         return (

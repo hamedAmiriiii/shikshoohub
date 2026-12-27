@@ -2,6 +2,7 @@ export interface ReportPeriod {
   total_sales: number;
   total_profit: number;
   total_returns: number;
+  gross_sales?: number;
   card_amount?: number;
   cash_amount?: number;
   cash_and_card_total?: number;

@@ -41,6 +41,8 @@ type DailyRow = {
   date_jalali: string;
   weekday?: string;
   sales: number;
+  gross_sales?: number;
+  returns?: number;
   profit: number;
   purchases_count?: number;
 };
@@ -49,6 +51,8 @@ type DailyReport = {
   from_date_jalali: string;
   to_date_jalali: string;
   total_sales: number;
+  total_gross_sales?: number;
+  total_returns?: number;
   total_profit: number;
   daily: DailyRow[];
 };
@@ -885,6 +889,8 @@ export default function DailySalesReportPage() {
         from_date_jalali: res.from_date_jalali,
         to_date_jalali: res.to_date_jalali,
         total_sales: Number(res.total_sales || 0),
+        total_gross_sales: Number(res.total_gross_sales || 0),
+        total_returns: Number(res.total_returns || 0),
         total_profit: Number(res.total_profit || 0),
         daily: Array.isArray(res.daily) ? res.daily : [],
       });
@@ -963,13 +969,17 @@ export default function DailySalesReportPage() {
               title: "فروش و سود روزانه",
               subtitle: `${rangeLabel} · مبالغ به تومان`,
               summary: [
-                { label: "جمع فروش", value: formatAdminPrintNumber(data.total_sales) },
+                { label: "فروش ناخالص", value: formatAdminPrintNumber(data.total_gross_sales || 0) },
+                { label: "برگشت از فروش", value: formatAdminPrintNumber(data.total_returns || 0) },
+                { label: "فروش خالص", value: formatAdminPrintNumber(data.total_sales) },
                 { label: "جمع سود", value: formatAdminPrintNumber(data.total_profit) },
               ],
-              columns: ["تاریخ", "روز", "فروش", "سود", "تعداد فاکتور"],
+              columns: ["تاریخ", "روز", "ناخالص", "برگشت", "خالص", "سود", "تعداد فاکتور"],
               rows: data.daily.map((row) => [
                 formatJalali(row.date_jalali),
                 row.weekday || "—",
+                formatAdminPrintNumber(row.gross_sales || 0),
+                formatAdminPrintNumber(row.returns || 0),
                 formatAdminPrintNumber(row.sales || 0),
                 formatAdminPrintNumber(row.profit || 0),
                 formatAdminPrintNumber(row.purchases_count || 0),
@@ -1062,8 +1072,11 @@ export default function DailySalesReportPage() {
                 color: "#fff",
               }}
             >
-              <Typography sx={{ fontSize: 13, opacity: 0.85, mb: 0.5 }}>جمع فروش بازه</Typography>
+              <Typography sx={{ fontSize: 13, opacity: 0.85, mb: 0.5 }}>فروش خالص بازه</Typography>
               <Typography sx={{ fontSize: 24, fontWeight: 700 }}>{formatNumber(data.total_sales)} تومان</Typography>
+              <Typography sx={{ fontSize: 12, opacity: 0.85, mt: 0.5 }}>
+                ناخالص {formatNumber(data.total_gross_sales || 0)} · برگشت {formatNumber(data.total_returns || 0)}
+              </Typography>
             </Paper>
           </Grid>
           <Grid item xs={12} sm={6}>
@@ -1110,7 +1123,13 @@ export default function DailySalesReportPage() {
                     <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12 }}>تاریخ</TableCell>
                     <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12 }}>روز</TableCell>
                     <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12 }}>
-                      فروش
+                      ناخالص
+                    </TableCell>
+                    <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12 }}>
+                      برگشت
+                    </TableCell>
+                    <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12 }}>
+                      خالص
                     </TableCell>
                     <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 12 }}>
                       سود
@@ -1128,6 +1147,12 @@ export default function DailySalesReportPage() {
                       </TableCell>
                       <TableCell sx={{ color: "var(--admin-text-secondary)", fontSize: 12 }}>
                         {row.weekday || "—"}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: "var(--admin-text)", fontSize: 13, fontWeight: 600 }}>
+                        {formatNumber(row.gross_sales || 0)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: "var(--admin-text)", fontSize: 13 }}>
+                        {formatNumber(row.returns || 0)}
                       </TableCell>
                       <TableCell align="right" sx={{ color: "var(--admin-text)", fontSize: 13, fontWeight: 600 }}>
                         {formatNumber(row.sales)}
@@ -1150,6 +1175,12 @@ export default function DailySalesReportPage() {
                   <TableRow>
                     <TableCell sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13 }}>جمع</TableCell>
                     <TableCell />
+                    <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13 }}>
+                      {formatNumber(data.total_gross_sales || 0)}
+                    </TableCell>
+                    <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13 }}>
+                      {formatNumber(data.total_returns || 0)}
+                    </TableCell>
                     <TableCell align="right" sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 13 }}>
                       {formatNumber(data.total_sales)}
                     </TableCell>
