@@ -34,7 +34,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import DateObject from "react-date-object";
 import { toast } from "react-toastify";
 import {
-  fetchAccountingVouchers,
+  fetchAccountingOpeningStatus,
   jalaliYmd,
   postAccountingOpening,
   todayJalaliYmd,
@@ -76,6 +76,7 @@ const LINKS = [
 export default function AccountingHomePage() {
   const router = useRouter();
   const [openingPosted, setOpeningPosted] = useState(false);
+  const [cashMatches, setCashMatches] = useState(false);
   const [checkingOpening, setCheckingOpening] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [openingDate, setOpeningDate] = useState<DateObject | null>(() => todayJalaliDateObject());
@@ -84,10 +85,12 @@ export default function AccountingHomePage() {
   const checkOpening = useCallback(async () => {
     setCheckingOpening(true);
     try {
-      const list = await fetchAccountingVouchers({ sourceType: "opening", perPage: 1 });
-      setOpeningPosted(list.total > 0 || list.data.length > 0);
+      const status = await fetchAccountingOpeningStatus();
+      setOpeningPosted(status.posted);
+      setCashMatches(status.cash_matches);
     } catch {
       setOpeningPosted(false);
+      setCashMatches(false);
     } finally {
       setCheckingOpening(false);
     }
@@ -102,7 +105,8 @@ export default function AccountingHomePage() {
     try {
       const result = await postAccountingOpening(jalaliYmd(openingDate) || todayJalaliYmd());
       toast.success(result.message);
-      setOpeningPosted(true);
+      setOpeningPosted(Boolean(result.data?.id) || result.already_posted);
+      setCashMatches(true);
       setDialogOpen(false);
       if (result.data?.id) router.push(`/admin/accounting/vouchers/${result.data.id}`);
     } catch (e) {
@@ -119,7 +123,7 @@ export default function AccountingHomePage() {
       actions={
         checkingOpening ? (
           <CircularProgress size={22} sx={{ color: "var(--admin-accent)" }} />
-        ) : openingPosted ? null : (
+        ) : openingPosted || cashMatches ? null : (
           <Button
             variant="contained"
             startIcon={<PlayArrowIcon />}
@@ -134,6 +138,10 @@ export default function AccountingHomePage() {
       {openingPosted ? (
         <Alert severity="info" sx={{ mb: 2 }}>
           سند افتتاحیه قبلاً ثبت شده است. رویدادهای بعدی خودشان سند می‌سازند.
+        </Alert>
+      ) : cashMatches ? (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          مانده نقد دفتر با حساب‌های فروشگاه یکی است. سند افتتاحیه لازم نیست.
         </Alert>
       ) : (
         <Alert severity="warning" sx={{ mb: 2 }}>

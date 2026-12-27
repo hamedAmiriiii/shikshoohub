@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Alert, Box, Button, Tab, Tabs, Typography } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SendIcon from "@mui/icons-material/Send";
@@ -39,7 +40,14 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
 }
 
 export default function MoadianPage() {
-  const [tab, setTab] = useState(0);
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const [tab, setTab] = useState(tabParam === "stuff" ? 1 : tabParam === "settings" ? 2 : 0);
+
+  useEffect(() => {
+    if (tabParam === "stuff") setTab(1);
+    if (tabParam === "settings") setTab(2);
+  }, [tabParam]);
   const [summary, setSummary] = useState<MoadianSummary | null>(null);
   const [running, setRunning] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);

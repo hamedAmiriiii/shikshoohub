@@ -207,6 +207,52 @@ export function mapPurchaseLines(purchase: any): FormalInvoiceLine[] {
   });
 }
 
+export async function fetchFormalSeller(): Promise<FormalParty> {
+  const { FetchWithJwtClient } = await import("@/app/coponent/fetchWithJwtClient");
+  const { default: tokenCode } = await import("@/app/coponent/tokenCode");
+  const { getApiErrorMessage } = await import("@/app/lib/apiErrorMessage");
+  const res = await FetchWithJwtClient("GET", "/api/formal-invoice/seller", tokenCode() || "");
+  const obj = res && typeof res === "object" ? (res as Record<string, unknown>) : {};
+  if (obj.hasError) throw new Error(getApiErrorMessage(res, "خطا در دریافت مشخصات فروشنده"));
+  const seller = obj.seller && typeof obj.seller === "object" ? (obj.seller as Record<string, unknown>) : {};
+  const next = emptySeller();
+  (Object.keys(next) as (keyof FormalParty)[]).forEach((key) => {
+    const value = seller[key as string];
+    if (value == null) return;
+    next[key] = String(value);
+  });
+  return next;
+}
+
+export async function saveFormalSeller(seller: FormalParty): Promise<void> {
+  const { FetchWithJwtClient } = await import("@/app/coponent/fetchWithJwtClient");
+  const { default: tokenCode } = await import("@/app/coponent/tokenCode");
+  const { getApiErrorMessage } = await import("@/app/lib/apiErrorMessage");
+  const res = await FetchWithJwtClient(
+    "PUT",
+    "/api/formal-invoice/seller",
+    tokenCode() || "",
+    {},
+    {
+      body: JSON.stringify({
+        legal_name: seller.legal_name || null,
+        brand_name: seller.brand_name || null,
+        province: seller.province || null,
+        city: seller.city || null,
+        address: seller.address || null,
+        postal_code: seller.postal_code || null,
+        phone: seller.phone || null,
+        economic_code: seller.economic_code || null,
+        national_id: seller.national_id || null,
+        registration_number: seller.registration_number || null,
+        fixed_notes: seller.fixed_notes || null,
+      }),
+    },
+  );
+  const obj = res && typeof res === "object" ? (res as Record<string, unknown>) : {};
+  if (obj.hasError) throw new Error(getApiErrorMessage(res, "خطا در ذخیره مشخصات فروشنده"));
+}
+
 export const FORMAL_INVOICE_PURCHASE_KEY = "formal_invoice_purchase_id";
 
 export function openFormalInvoicePrint(

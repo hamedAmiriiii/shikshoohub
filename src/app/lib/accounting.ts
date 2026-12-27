@@ -1450,6 +1450,22 @@ export async function fetchBalanceSheet(options?: {
   };
 }
 
+export type OpeningStatus = {
+  posted: boolean;
+  cash_matches: boolean;
+  settled: boolean;
+};
+
+export async function fetchAccountingOpeningStatus(): Promise<OpeningStatus> {
+  const res = await FetchWithJwtClient("GET", "/api/accounting/opening", authToken());
+  const obj = asRecord(unwrapData(res)) ?? {};
+  return {
+    posted: asBool(obj.posted),
+    cash_matches: asBool(obj.cash_matches),
+    settled: asBool(obj.settled),
+  };
+}
+
 export async function postAccountingOpening(date?: string): Promise<OpeningResult> {
   const res = await FetchWithJwtClient(
     "POST",

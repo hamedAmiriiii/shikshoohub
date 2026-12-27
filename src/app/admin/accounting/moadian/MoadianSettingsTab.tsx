@@ -33,6 +33,7 @@ import {
   testMoadianConnection,
   type MoadianSettings,
 } from "@/app/lib/moadian";
+import { emptySeller, fetchFormalSeller, saveFormalSeller, type FormalParty } from "@/app/lib/formalInvoice";
 
 type Form = {
   enabled: boolean;
@@ -120,12 +121,15 @@ export default function MoadianSettingsTab({ onSaved }: { onSaved: () => void })
   const [keyDialog, setKeyDialog] = useState(false);
   const [keyForm, setKeyForm] = useState({ common_name: "", serial_number: "", organization: "Non-Governmental", replace: false });
   const [generated, setGenerated] = useState<{ public_key: string; csr: string } | null>(null);
+  const [sellerForm, setSellerForm] = useState<FormalParty>(emptySeller());
+  const [savingSeller, setSavingSeller] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const s = await fetchMoadianSettings();
       setSettings(s);
       setForm(toForm(s));
+      setSellerForm(await fetchFormalSeller());
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "خطا در دریافت تنظیمات");
     }
@@ -206,8 +210,25 @@ export default function MoadianSettingsTab({ onSaved }: { onSaved: () => void })
     }
   };
 
-  const seller = settings.seller;
-  const sellerOk = Boolean(seller.economic_code || seller.national_id);
+  const sellerOk = Boolean(
+    (sellerForm.legal_name || "").trim() &&
+      ((sellerForm.economic_code || "").trim() || (sellerForm.national_id || "").trim()) &&
+      (sellerForm.postal_code || "").trim() &&
+      (sellerForm.address || "").trim(),
+  );
+  const setSeller = (key: keyof FormalParty, value: string) => setSellerForm((current) => ({ ...current, [key]: value }));
+  const saveSeller = async () => {
+    setSavingSeller(true);
+    try {
+      await saveFormalSeller(sellerForm);
+      toast.success("مشخصات فروشنده ذخیره شد.");
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "خطا در ذخیره مشخصات فروشنده");
+    } finally {
+      setSavingSeller(false);
+    }
+  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -258,13 +279,23 @@ export default function MoadianSettingsTab({ onSaved }: { onSaved: () => void })
       </Section>
 
       <Section title="مشخصات فروشنده">
-        {sellerOk ? (
-          <Typography sx={{ fontSize: 13, color: "var(--admin-text)" }}>
-            {seller.legal_name || "—"} · کد اقتصادی: {seller.economic_code || "—"} · شناسه ملی: {seller.national_id || "—"}
-          </Typography>
-        ) : (
-          <Alert severity="error">کد اقتصادی یا شناسه ملی فروشنده ثبت نشده است. از صفحهٔ «چاپ فاکتور رسمی» مشخصات فروشنده را کامل کنید.</Alert>
+        {sellerOk ? null : (
+          <Alert severity="error">نام قانونی، کد اقتصادی یا شناسه ملی، کد پستی و نشانی برای فاکتور رسمی و مدارک مالیاتی لازم است.</Alert>
         )}
+        <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
+          <TextField size="small" label="نام / عنوان قانونی" value={sellerForm.legal_name || ""} onChange={(e) => setSeller("legal_name", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="نام تجاری" value={sellerForm.brand_name || ""} onChange={(e) => setSeller("brand_name", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="کد اقتصادی" value={sellerForm.economic_code || ""} onChange={(e) => setSeller("economic_code", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="شناسه ملی" value={sellerForm.national_id || ""} onChange={(e) => setSeller("national_id", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="کد پستی" value={sellerForm.postal_code || ""} onChange={(e) => setSeller("postal_code", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="تلفن" value={sellerForm.phone || ""} onChange={(e) => setSeller("phone", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="استان" value={sellerForm.province || ""} onChange={(e) => setSeller("province", e.target.value)} sx={accountingFieldSx} />
+          <TextField size="small" label="شهر" value={sellerForm.city || ""} onChange={(e) => setSeller("city", e.target.value)} sx={accountingFieldSx} />
+        </Box>
+        <TextField size="small" label="نشانی" value={sellerForm.address || ""} onChange={(e) => setSeller("address", e.target.value)} sx={accountingFieldSx} />
+        <Button variant="contained" startIcon={<SaveIcon />} onClick={saveSeller} disabled={savingSeller} sx={{ ...accountingButtonSx, alignSelf: "flex-start" }}>
+          {savingSeller ? "در حال ذخیره…" : "ذخیره مشخصات فروشنده"}
+        </Button>
       </Section>
 
       <Section title="کلید و گواهی امضا">
