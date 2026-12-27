@@ -164,7 +164,10 @@ export default function ElectronicLedgerPage() {
       ) : null}
       {report && !report.balanced ? (
         <Alert severity="error" sx={{ mb: 2 }}>
-          فایل تراز نیست و دانلود نمی‌شود. اول سند نامتوازن را در دفتر پیدا کنید.
+          فایل تراز نیست و دانلود نمی‌شود.
+          {report.unbalanced_vouchers.length
+            ? ` سندهای نامتوازن: ${report.unbalanced_vouchers.slice(0, 20).join("، ")}${report.unbalanced_vouchers.length > 20 ? " و بیشتر" : ""}.`
+            : " اول سند نامتوازن را در دفتر پیدا کنید."}
         </Alert>
       ) : null}
 

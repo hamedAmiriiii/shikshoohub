@@ -1238,6 +1238,8 @@ export type ElectronicLedgerReport = {
   balanced: boolean;
   truncated: boolean;
   download_allowed: boolean;
+  rounding_adjusted: number;
+  unbalanced_vouchers: number[];
   note: string;
 };
 
@@ -1361,6 +1363,10 @@ export async function fetchElectronicLedger(options?: {
     balanced: asBool(obj.balanced, false),
     truncated: asBool(obj.truncated),
     download_allowed: asBool(obj.download_allowed),
+    rounding_adjusted: asNumber(obj.rounding_adjusted),
+    unbalanced_vouchers: Array.isArray(obj.unbalanced_vouchers)
+      ? obj.unbalanced_vouchers.map((item) => asNumber(item)).filter((item) => item > 0)
+      : [],
     note: asString(obj.note),
   };
 }
