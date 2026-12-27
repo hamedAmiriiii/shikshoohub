@@ -271,6 +271,14 @@ const actionBtnSx = {
 
 type TabKey = "stock" | "materials" | "goods" | "post_sale" | "waste";
 
+type MaterialUsageGood = {
+  id: number;
+  name: string;
+  is_final?: boolean | number | string | null;
+  unit_type?: string | null;
+  grams_per_kg?: number;
+};
+
 type SalesCoverRow = {
   produced_good_id: number;
   name: string;
@@ -608,7 +616,7 @@ export default function ProductionCostingPage() {
   >(null);
   const [materialUsage, setMaterialUsage] = useState<{
     material: RawMaterial;
-    goods: ProducedGood[];
+    goods: MaterialUsageGood[];
     loading: boolean;
   } | null>(null);
 
@@ -1267,21 +1275,15 @@ export default function ProductionCostingPage() {
     if (!token) return;
     setMaterialUsage({ material, goods: [], loading: true });
     try {
-      const res = await FetchWithJwtClient("GET", `/api/raw-materials/${material.id}`, token);
+      const res = await FetchWithJwtClient("GET", `/api/raw-materials/${material.id}/used-in`, token);
       if (res?.hasError) {
         toast.error(getApiErrorMessage(res, "خطا در دریافت محل مصرف ماده"));
         setMaterialUsage(null);
         return;
       }
-      const detail = asRawMaterial(res) || material;
-      const payload = res as { used_in?: ProducedGood[]; data?: { used_in?: ProducedGood[] } };
-      const usedIn = Array.isArray(payload.used_in)
-        ? payload.used_in
-        : Array.isArray(payload.data?.used_in)
-          ? payload.data.used_in
-          : [];
+      const usedIn = extractList<MaterialUsageGood>(res);
       setMaterialUsage({
-        material: detail,
+        material,
         goods: usedIn,
         loading: false,
       });
@@ -2613,7 +2615,7 @@ export default function ProductionCostingPage() {
                                 <DeleteSweepIcon sx={{ fontSize: 18 }} />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="کجا استفاده شده">
+                            <Tooltip title="کالاهای آماده و نیمه‌آماده">
                               <IconButton
                                 size="small"
                                 onClick={() => openMaterialUsage(material)}
@@ -4682,7 +4684,7 @@ export default function ProductionCostingPage() {
             </Box>
           ) : !materialUsage?.goods.length ? (
             <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 13, py: 1 }}>
-              این ماده در فرمول هیچ کالای تولیدی‌ای نیست.
+              این ماده در فرمول هیچ کالای آماده یا نیمه‌آماده‌ای نیست.
             </Typography>
           ) : (
             <TableContainer>
@@ -4697,10 +4699,7 @@ export default function ProductionCostingPage() {
                 </TableHead>
                 <TableBody>
                   {materialUsage.goods.map((good) => {
-                    const line = (good.ingredient_costs || []).find(
-                      (c) => Number(c.raw_material_id) === materialUsage.material.id,
-                    );
-                    const qty = line?.grams_per_kg;
+                    const qty = good.grams_per_kg;
                     const qtyUnit = isPieceMaterial(materialUsage.material) ? "عدد" : "گرم";
                     return (
                       <StyledTableRow key={good.id}>
@@ -4710,7 +4709,7 @@ export default function ProductionCostingPage() {
                         <StyledTableCell align="center">
                           <Chip
                             size="small"
-                            label={isFinalProducedGood(good) ? "نهایی" : "نیمه‌ساخته"}
+                            label={isFinalProducedGood(good) ? "آماده" : "نیمه‌آماده"}
                             sx={{ height: 22, fontSize: 11 }}
                           />
                         </StyledTableCell>
@@ -4722,10 +4721,11 @@ export default function ProductionCostingPage() {
                             <IconButton
                               size="small"
                               onClick={() => {
+                                const full = goods.find((item) => item.id === good.id);
                                 setMaterialUsage(null);
-                                if (canGoods) {
+                                if (canGoods && full) {
                                   setTab("goods");
-                                  openEditGood(good);
+                                  openEditGood(full);
                                 }
                               }}
                               sx={{ ...actionBtnSx, color: "var(--admin-accent)" }}
