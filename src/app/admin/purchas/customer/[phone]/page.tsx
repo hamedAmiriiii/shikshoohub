@@ -42,6 +42,7 @@ type LedgerEntry = {
   key: string;
   type: LedgerDocumentType;
   id: number;
+  purchase_id?: number | null;
   date?: string | null;
   description?: string | null;
   payment_type?: string | null;
@@ -49,10 +50,13 @@ type LedgerEntry = {
   debtor_amount: number | string;
   creditor_amount: number | string;
   side: LedgerSide;
+  status_label?: string | null;
 };
 
 type LedgerSummary = {
   sales_total?: number | string;
+  gross_sales_total?: number | string;
+  returns_total?: number | string;
   documents_total?: number | string;
   debtor_total?: number | string;
   creditor_total?: number | string;
@@ -76,6 +80,7 @@ const CREDITOR_COLOR = "#43a047";
 
 const TYPE_LABEL: Record<LedgerDocumentType, string> = {
   sale: "فروش",
+  sale_return: "برگشت فروش",
   invoice: "فاکتور",
   expense: "هزینه",
 };
@@ -121,10 +126,27 @@ function formatMoneyOrDash(value: unknown): string {
 }
 
 function entryKind(entry: LedgerEntry): string {
-  if (entry.type === "sale" && entry.payment_type) {
-    return `${TYPE_LABEL.sale} · ${paymentTypeLabel(entry.payment_type)}`;
+  if ((entry.type === "sale" || entry.type === "sale_return") && entry.payment_type) {
+    return `${TYPE_LABEL[entry.type]} · ${paymentTypeLabel(entry.payment_type)}`;
   }
-  return TYPE_LABEL[entry.type];
+  return TYPE_LABEL[entry.type] || entry.type;
+}
+
+function entryStatus(entry: LedgerEntry): string {
+  const label = String(entry.status_label || "").trim();
+  return label || SIDE_LABEL[entry.side];
+}
+
+function entryDocumentId(entry: LedgerEntry): number {
+  const purchaseId = Number(entry.purchase_id);
+  if (entry.type === "sale_return" && Number.isFinite(purchaseId) && purchaseId > 0) {
+    return purchaseId;
+  }
+  return entry.id;
+}
+
+function entryDocumentType(entry: LedgerEntry): LedgerDocumentType {
+  return entry.type === "sale_return" ? "sale" : entry.type;
 }
 
 function escapeHtml(value: unknown): string {
@@ -164,7 +186,7 @@ function printLedger(input: {
         <td>${escapeHtml(formatMoney(entry.amount))}</td>
         <td class="debtor">${escapeHtml(formatMoneyOrDash(entry.debtor_amount))}</td>
         <td class="creditor">${escapeHtml(formatMoneyOrDash(entry.creditor_amount))}</td>
-        <td>${escapeHtml(SIDE_LABEL[entry.side])}</td>
+        <td>${escapeHtml(entryStatus(entry))}</td>
       </tr>`,
     )
     .join("");
@@ -189,12 +211,13 @@ function printLedger(input: {
 </head>
 <body>
   <h1>${escapeHtml(input.title)}</h1>
-  <div class="sub">گردش مالی کامل: فروش، فاکتور و هزینه</div>
+  <div class="sub">گردش مالی کامل: فروش، برگشت، فاکتور و هزینه</div>
   <div class="stats">
     <span><b>وضعیت حساب:</b> ${escapeHtml(netText(input.summary))}</span>
     <span>جمع بدهکاری: ${escapeHtml(formatMoney(input.summary?.debtor_total))}</span>
     <span>جمع بستانکاری: ${escapeHtml(formatMoney(input.summary?.creditor_total))}</span>
     <span>مجموع فروش: ${escapeHtml(formatMoney(input.summary?.sales_total))}</span>
+    ${asAmount(input.summary?.returns_total) > 0 ? `<span>برگشت فروش: ${escapeHtml(formatMoney(input.summary?.returns_total))}</span>` : ""}
     <span>اعتبار باشگاه: ${escapeHtml(input.credit)}</span>
   </div>
   <table>
@@ -241,6 +264,7 @@ async function downloadLedgerExcel(input: {
     ["جمع بدهکاری (تومان)", Math.floor(asAmount(input.summary?.debtor_total))],
     ["جمع بستانکاری (تومان)", Math.floor(asAmount(input.summary?.creditor_total))],
     ["مجموع فروش (تومان)", Math.floor(asAmount(input.summary?.sales_total))],
+    ["برگشت فروش (تومان)", Math.floor(asAmount(input.summary?.returns_total))],
     [],
     ["شماره", "تاریخ", "نوع", "شرح", "مبلغ (تومان)", "بدهکار (تومان)", "بستانکار (تومان)", "وضعیت"],
   ];
@@ -253,7 +277,7 @@ async function downloadLedgerExcel(input: {
       Math.floor(asAmount(entry.amount)),
       Math.floor(asAmount(entry.debtor_amount)),
       Math.floor(asAmount(entry.creditor_amount)),
-      SIDE_LABEL[entry.side],
+      entryStatus(entry),
     ]);
   }
   const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -314,16 +338,17 @@ export default function CustomerPurchaseHistoryPage() {
   const visibleEntries = useMemo(() => {
     if (filter === "all") return ledger;
     if (filter === "open") return ledger.filter((entry) => entry.side !== "settled");
+    if (filter === "sale") return ledger.filter((entry) => entry.type === "sale" || entry.type === "sale_return");
     return ledger.filter((entry) => entry.type === filter);
   }, [ledger, filter]);
 
   const name = String(stats?.name || "").trim();
   const title = name ? `${name} — ${phone}` : phone;
   const netSide = summary?.net_side ?? "settled";
-  const hasDocuments = ledger.some((entry) => entry.type !== "sale");
+  const hasDocuments = ledger.some((entry) => entry.type === "invoice" || entry.type === "expense");
 
   const openEntry = (entry: LedgerEntry) => {
-    router.push(buildDocumentLink(entry.type, entry.id, pagePath));
+    router.push(buildDocumentLink(entryDocumentType(entry), entryDocumentId(entry), pagePath));
   };
 
   const handlePrint = () => {
@@ -352,7 +377,14 @@ export default function CustomerPurchaseHistoryPage() {
     },
     { label: "جمع بدهکاری", value: formatMoney(summary?.debtor_total), hint: "طلب شما از این شخص", color: DEBTOR_COLOR },
     { label: "جمع بستانکاری", value: formatMoney(summary?.creditor_total), hint: "بدهی شما به این شخص", color: CREDITOR_COLOR },
-    { label: "مجموع فروش", value: formatMoney(summary?.sales_total ?? stats?.total_spent), color: "var(--admin-accent)" },
+    {
+      label: "مجموع فروش",
+      value: formatMoney(summary?.sales_total ?? stats?.total_spent),
+      hint: asAmount(summary?.returns_total) > 0
+        ? `ناخالص ${formatMoney(summary?.gross_sales_total)} − برگشت ${formatMoney(summary?.returns_total)}`
+        : undefined,
+      color: "var(--admin-accent)",
+    },
     { label: "اعتبار باشگاه", value: formatMoney(stats?.current_credit), color: "var(--admin-accent)" },
   ];
 
@@ -408,7 +440,7 @@ export default function CustomerPurchaseHistoryPage() {
                   {title}
                 </Typography>
                 <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 12 }}>
-                  گردش مالی کامل: فروش، فاکتور و هزینه
+                  گردش مالی کامل: فروش، برگشت، فاکتور و هزینه
                 </Typography>
               </Box>
               <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -546,7 +578,7 @@ export default function CustomerPurchaseHistoryPage() {
                       >
                         <TableCell sx={cellSx}>
                           <Link
-                            href={buildDocumentLink(entry.type, entry.id, pagePath)}
+                            href={buildDocumentLink(entryDocumentType(entry), entryDocumentId(entry), pagePath)}
                             onClick={(e) => e.stopPropagation()}
                             style={{ color: "var(--admin-accent)", fontWeight: 700, textDecoration: "none" }}
                           >
@@ -568,17 +600,21 @@ export default function CustomerPurchaseHistoryPage() {
                         <TableCell sx={cellSx}>
                           <Chip
                             size="small"
-                            label={SIDE_LABEL[entry.side]}
+                            label={entryStatus(entry)}
                             sx={{
                               fontSize: 11,
                               fontWeight: 700,
-                              color: SIDE_COLOR[entry.side],
+                              color: entry.type === "sale_return" || String(entry.status_label || "").includes("برگشت")
+                                ? "#ef6c00"
+                                : SIDE_COLOR[entry.side],
                               backgroundColor:
                                 entry.side === "debtor"
                                   ? "rgba(239,83,80,0.12)"
                                   : entry.side === "creditor"
                                     ? "rgba(67,160,71,0.14)"
-                                    : "var(--admin-surface-alt)",
+                                    : entry.type === "sale_return" || String(entry.status_label || "").includes("برگشت")
+                                      ? "rgba(239,108,0,0.12)"
+                                      : "var(--admin-surface-alt)",
                             }}
                           />
                         </TableCell>

@@ -43,6 +43,7 @@ type CapitalGapReport = {
   invoices_payable: number;
   spend_total?: number;
   sales_total: number;
+  returns_total?: number;
   credit_used: number;
   customer_debt_uncollected: number;
   sales_usable: number;
@@ -114,16 +115,17 @@ function buildFallbackRows(data: CapitalGapReport): CapitalGapRow[] {
       strong: true,
     },
     { index: 6, key: "sales_total", label: "فروش کل", amount: data.sales_total || 0 },
-    { index: 7, key: "credit_used", label: "− اعتبار مصرف‌شده", amount: data.credit_used || 0, muted: true },
+    { index: 7, key: "returns_total", label: "− برگشت فروش", amount: data.returns_total || 0, muted: true },
+    { index: 8, key: "credit_used", label: "− اعتبار مصرف‌شده", amount: data.credit_used || 0, muted: true },
     {
-      index: 8,
+      index: 9,
       key: "customer_debt_uncollected",
       label: "− نسیه مشتری باز",
       amount: data.customer_debt_uncollected || 0,
       muted: true,
     },
     {
-      index: 9,
+      index: 10,
       key: "sales_usable",
       label: "فروش قابل‌استفاده",
       amount: data.sales_usable || 0,
@@ -131,7 +133,7 @@ function buildFallbackRows(data: CapitalGapReport): CapitalGapRow[] {
       accent: true,
     },
     {
-      index: 10,
+      index: 11,
       key: "initial_capital_approx",
       label: "سرمایه تقریبی (خرج − فروش)",
       amount:
@@ -139,9 +141,9 @@ function buildFallbackRows(data: CapitalGapReport): CapitalGapRow[] {
         (data.spend_total ?? (data.expenses_total || 0) + (data.invoices_payable || 0)) - (data.sales_usable || 0),
       strong: true,
     },
-    { index: 11, key: "equity_311", label: "سرمایه ثبت‌شده دفتر (۳۱۱)", amount: data.equity_311 || 0, strong: true },
+    { index: 12, key: "equity_311", label: "سرمایه ثبت‌شده دفتر (۳۱۱)", amount: data.equity_311 || 0, strong: true },
     {
-      index: 12,
+      index: 13,
       key: "supplier_ap_open",
       label: "بدهی واقعی باز بستانکاران",
       amount: data.supplier_ap_open || 0,

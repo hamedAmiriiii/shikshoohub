@@ -5,10 +5,11 @@
  * مثال: /admin/invoices?open=12&return=%2Fadmin%2Fpurchas%2Fcustomer%2F0939...
  */
 
-export type LedgerDocumentType = "sale" | "invoice" | "expense";
+export type LedgerDocumentType = "sale" | "sale_return" | "invoice" | "expense";
 
 const LIST_PATH: Record<LedgerDocumentType, string> = {
   sale: "/admin/purchas",
+  sale_return: "/admin/purchas",
   invoice: "/admin/invoices",
   expense: "/admin/expenses",
 };
