@@ -72,6 +72,7 @@ export type MoadianSettings = {
   memory_id: string | null;
   has_private_key: boolean;
   public_key: string | null;
+  csr: string | null;
   certificate: string | null;
   certificate_info: { subject: string | null; serial_number: string | null; valid_to: string | null; expired: boolean } | null;
   tsp_provider: string | null;
@@ -95,7 +96,7 @@ export type MoadianSettings = {
 };
 
 export type MoadianSettingsInput = Partial<
-  Omit<MoadianSettings, "exists" | "has_private_key" | "public_key" | "certificate_info" | "seller" | "problems" | "start_purchase_id" | "started_at" | "paused_reason" | "last_verified_at" | "last_run_at">
+  Omit<MoadianSettings, "exists" | "has_private_key" | "public_key" | "csr" | "certificate_info" | "seller" | "problems" | "start_purchase_id" | "started_at" | "paused_reason" | "last_verified_at" | "last_run_at">
 > & { private_key?: string | null };
 
 export type MoadianStuffId = {
@@ -106,6 +107,16 @@ export type MoadianStuffId = {
   other_tax_rate: number;
   other_tax_subject: string | null;
   unit_code: string | null;
+};
+
+export type MoadianStuffLookup = {
+  sstid: string;
+  title: string;
+  vat_rate: number;
+  taxable: string | null;
+  type: string | null;
+  expiration_date: string | null;
+  expired: boolean;
 };
 
 export type MoadianProductRow = {
@@ -210,6 +221,20 @@ export async function retryMoadianDocument(id: number): Promise<string> {
 export async function retryFailedMoadianDocuments(): Promise<string> {
   const obj = await send("POST", `${BASE}/documents/retry-failed`, {}, "ارسال دوباره ناموفق بود");
   return String(obj.message ?? "");
+}
+
+export async function lookupMoadianStuffId(sstid: string): Promise<MoadianStuffLookup> {
+  const obj = check(await FetchWithJwtClient("GET", `${BASE}/stuff-ids/lookup`, token(), { sstid }), "شناسه در فهرست رسمی پیدا نشد");
+  const row = asRecord(obj.data) ?? {};
+  return {
+    sstid: String(row.sstid ?? sstid),
+    title: String(row.title ?? ""),
+    vat_rate: Number.isFinite(Number(row.vat_rate)) ? Number(row.vat_rate) : 0,
+    taxable: row.taxable ? String(row.taxable) : null,
+    type: row.type ? String(row.type) : null,
+    expiration_date: row.expiration_date ? String(row.expiration_date) : null,
+    expired: Boolean(row.expired),
+  };
 }
 
 export async function fetchMoadianStuffIds(): Promise<MoadianStuffId[]> {

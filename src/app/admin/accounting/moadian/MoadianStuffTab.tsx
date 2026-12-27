@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -42,6 +42,7 @@ import {
   deleteMoadianStuffId,
   fetchMoadianProducts,
   fetchMoadianStuffIds,
+  lookupMoadianStuffId,
   saveMoadianStuffId,
   type MoadianProductRow,
   type MoadianStuffId,
@@ -69,6 +70,9 @@ export default function MoadianStuffTab({ onChanged }: { onChanged: () => void }
   const [stuffLoading, setStuffLoading] = useState(true);
   const [form, setForm] = useState<StuffForm | null>(null);
   const [saving, setSaving] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupNote, setLookupNote] = useState("");
+  const lookupSeq = useRef(0);
 
   const [products, setProducts] = useState<MoadianProductRow[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -113,6 +117,53 @@ export default function MoadianStuffTab({ onChanged }: { onChanged: () => void }
     loadProducts();
     setSelected([]);
   }, [loadProducts]);
+
+  const fillFromCatalog = async (sstid: string) => {
+    const seq = ++lookupSeq.current;
+    setLookingUp(true);
+    setLookupNote("در حال دریافت عنوان و نرخ از فهرست رسمی سازمان امور مالیاتی…");
+    try {
+      const row = await lookupMoadianStuffId(sstid);
+      if (seq !== lookupSeq.current) return;
+      setForm((prev) =>
+        prev && toLatinDigits(prev.sstid.trim()) === sstid
+          ? { ...prev, title: row.title, vat_rate: String(row.vat_rate) }
+          : prev,
+      );
+      const bits = [row.type, row.taxable ? `مشمولیت: ${row.taxable}` : null].filter(Boolean);
+      const expired = row.expired ? " این شناسه در فهرست رسمی منقضی شده است." : "";
+      setLookupNote(
+        `عنوان و نرخ مالیات از فهرست رسمی پر شد${bits.length ? ` (${bits.join("، ")})` : ""}.${expired} نرخ عوارض و کد واحد در این فهرست نیست؛ در صورت نیاز دستی وارد کنید.`,
+      );
+    } catch (e) {
+      if (seq !== lookupSeq.current) return;
+      setLookupNote(e instanceof Error ? e.message : "دریافت اطلاعات شناسه انجام نشد. عنوان و نرخ را دستی وارد کنید.");
+    } finally {
+      if (seq === lookupSeq.current) setLookingUp(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!form) {
+      lookupSeq.current += 1;
+      setLookingUp(false);
+      setLookupNote("");
+      return;
+    }
+    const sstid = toLatinDigits(form.sstid.trim());
+    if (!/^\d{13}$/.test(sstid)) {
+      lookupSeq.current += 1;
+      setLookingUp(false);
+      setLookupNote("");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fillFromCatalog(sstid);
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // فقط با عوض شدن شناسهٔ ۱۳ رقمی دوباره استعلام شود.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form?.sstid, form?.id]);
 
   const saveForm = async () => {
     if (!form) return;
@@ -180,7 +231,7 @@ export default function MoadianStuffTab({ onChanged }: { onChanged: () => void }
           <Box>
             <Typography sx={{ fontWeight: 700, color: "var(--admin-text)" }}>شناسه‌های کالا/خدمت فروشگاه</Typography>
             <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
-              شناسهٔ ۱۳ رقمی را از سامانهٔ stuffid.tax.gov.ir بگیرید. نرخ مالیات هر شناسه روی کالاهای آن اعمال می‌شود.
+              شناسهٔ ۱۳ رقمی را وارد کنید تا عنوان و نرخ مالیات از فهرست رسمی سازمان امور مالیاتی پر شود. نرخ مالیات هر شناسه روی کالاهای آن اعمال می‌شود.
             </Typography>
           </Box>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setForm({ ...emptyForm })} sx={accountingButtonSx}>
@@ -361,7 +412,7 @@ export default function MoadianStuffTab({ onChanged }: { onChanged: () => void }
         ) : null}
       </Box>
 
-      <Dialog open={form !== null} onClose={() => setForm(null)} maxWidth="xs" fullWidth dir="rtl">
+      <Dialog open={form !== null} onClose={() => setForm(null)} maxWidth="sm" fullWidth dir="rtl">
         {form ? (
           <>
             <DialogTitle>{form.id ? "ویرایش شناسه" : "شناسه کالا/خدمت جدید"}</DialogTitle>
@@ -372,9 +423,22 @@ export default function MoadianStuffTab({ onChanged }: { onChanged: () => void }
                 value={form.sstid}
                 onChange={(e) => setForm({ ...form, sstid: e.target.value })}
                 inputProps={{ dir: "ltr", maxLength: 13, inputMode: "numeric" }}
+                helperText={lookingUp ? "در حال استعلام…" : "با کامل شدن ۱۳ رقم، عنوان و نرخ مالیات از فهرست رسمی پر می‌شود."}
                 sx={accountingFieldSx}
               />
-              <TextField size="small" label="عنوان" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} sx={accountingFieldSx} />
+              {lookupNote ? (
+                <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)", lineHeight: 1.7 }}>{lookupNote}</Typography>
+              ) : null}
+              <TextField
+                size="small"
+                label="عنوان"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                multiline
+                minRows={2}
+                inputProps={{ maxLength: 1000 }}
+                sx={accountingFieldSx}
+              />
               <Box sx={{ display: "flex", gap: 1 }}>
                 <TextField
                   size="small"
@@ -414,7 +478,7 @@ export default function MoadianStuffTab({ onChanged }: { onChanged: () => void }
               <Button onClick={() => setForm(null)} sx={{ color: "var(--admin-text)" }}>
                 انصراف
               </Button>
-              <Button variant="contained" onClick={saveForm} disabled={saving} sx={accountingButtonSx}>
+              <Button variant="contained" onClick={saveForm} disabled={saving || lookingUp} sx={accountingButtonSx}>
                 ذخیره
               </Button>
             </DialogActions>

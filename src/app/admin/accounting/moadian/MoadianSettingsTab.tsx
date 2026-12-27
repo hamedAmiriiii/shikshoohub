@@ -300,7 +300,7 @@ export default function MoadianSettingsTab({ onSaved }: { onSaved: () => void })
 
       <Section title="کلید و گواهی امضا">
         <Typography sx={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
-          ۱) کلید بسازید ۲) کلید عمومی را در کارپوشهٔ سامانه مؤدیان ثبت کنید ۳) گواهی امضای دریافتی (یا گواهی صادرشده برای CSR) را اینجا وارد کنید.
+          ۱) کلید بسازید ۲) کلید عمومی را در کارپوشهٔ سامانه مؤدیان ثبت کنید ۳) گواهی امضای صادرشده را در کادر گواهی وارد کنید. کلید خصوصی روی سرور می‌ماند. CSR و کلید عمومی را در کادر کلید خصوصی نگذارید.
         </Typography>
         <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
           <Typography sx={{ fontSize: 13, color: settings.has_private_key ? "var(--admin-accent)" : "#d32f2f" }}>
@@ -329,14 +329,37 @@ export default function MoadianSettingsTab({ onSaved }: { onSaved: () => void })
             </Button>
           ) : null}
         </Box>
+        {settings.public_key ? (
+          <TextField
+            label="کلید عمومی برای ثبت در کارپوشه"
+            value={settings.public_key}
+            multiline
+            minRows={3}
+            InputProps={{ readOnly: true }}
+            inputProps={{ dir: "ltr", style: { fontFamily: "monospace", fontSize: 11 } }}
+            sx={accountingFieldSx}
+          />
+        ) : null}
+        {settings.csr ? (
+          <TextField
+            label="CSR ساخته‌شده (فقط اگر کارپوشه CSR خواست)"
+            value={settings.csr}
+            multiline
+            minRows={3}
+            InputProps={{ readOnly: true }}
+            inputProps={{ dir: "ltr", style: { fontFamily: "monospace", fontSize: 11 } }}
+            sx={accountingFieldSx}
+          />
+        ) : null}
         <TextField
-          label="یا کلید خصوصی موجود را وارد کنید (PEM)"
+          label="کلید خصوصی جداگانه (PEM) — اگر کلید را همین صفحه ساخته‌اید خالی بگذارید"
           value={form.private_key}
           onChange={(e) => set("private_key", e.target.value)}
           multiline
           minRows={2}
           maxRows={6}
-          placeholder={settings.has_private_key ? "برای تغییر کلید فعلی پر کنید؛ خالی = بدون تغییر" : "-----BEGIN PRIVATE KEY-----"}
+          placeholder={settings.has_private_key ? "خالی = کلید فعلی سرور حفظ می‌شود" : "-----BEGIN PRIVATE KEY-----"}
+          helperText="اینجا فقط کلید خصوصی وارد می‌شود. CSR، کلید عمومی و گواهی امضا کلید خصوصی نیستند."
           inputProps={{ dir: "ltr", style: { fontFamily: "monospace", fontSize: 11 } }}
           sx={accountingFieldSx}
         />
@@ -347,6 +370,7 @@ export default function MoadianSettingsTab({ onSaved }: { onSaved: () => void })
           multiline
           minRows={2}
           maxRows={6}
+          helperText="گواهی صادرشده را اینجا بگذارید. CSR گواهی نیست."
           inputProps={{ dir: "ltr", style: { fontFamily: "monospace", fontSize: 11 } }}
           sx={accountingFieldSx}
         />
