@@ -17,6 +17,7 @@ import {
   Typography,
 } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import DateObject from "react-date-object";
 import { toast } from "react-toastify";
 import {
@@ -29,6 +30,7 @@ import {
   type AccountingAccount,
   type LedgerReport,
 } from "@/app/lib/accounting";
+import { downloadAccountingExcel } from "@/app/lib/accountingExcel";
 import {
   AccountingJalaliDateField,
   AccountingPageShell,
@@ -117,6 +119,37 @@ export default function LedgerPage() {
               });
             }}
           />
+          <Button
+            variant="outlined"
+            startIcon={<FileDownloadIcon />}
+            disabled={!report || loading}
+            onClick={async () => {
+              if (!report) return;
+              await downloadAccountingExcel({
+                fileName: `دفتر-حساب-${report.account.code}.xlsx`,
+                sheetName: "دفتر حساب",
+                rows: [
+                  ["حساب", `${report.account.code} ${report.account.name}`],
+                  ["از", report.from || "ابتدا"],
+                  ["تا", report.to || "امروز"],
+                  [],
+                  ["شماره", "تاریخ", "شرح", "بدهکار", "بستانکار", "مانده بدهکار", "مانده بستانکار"],
+                  ...report.rows.map((row) => [
+                    row.number,
+                    row.date,
+                    `${row.description}${row.line_description ? ` — ${row.line_description}` : ""}`,
+                    Math.round(row.debit),
+                    Math.round(row.credit),
+                    Math.round(row.running_debit),
+                    Math.round(row.running_credit),
+                  ]),
+                ],
+              });
+            }}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            اکسل
+          </Button>
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}

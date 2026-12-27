@@ -1181,6 +1181,213 @@ function parseVatReport(raw: unknown): VatReport {
   };
 }
 
+export type JournalLine = {
+  line_id: number;
+  account_id: number;
+  account_code: string;
+  account_name: string;
+  description: string;
+  debit: number;
+  credit: number;
+};
+
+export type JournalVoucher = {
+  voucher_id: number;
+  number: number;
+  date: string;
+  description: string;
+  source_type: string;
+  status: string;
+  is_reversal: boolean;
+  debit: number;
+  credit: number;
+  lines: JournalLine[];
+};
+
+export type JournalReport = {
+  from: string | null;
+  to: string | null;
+  rows: JournalVoucher[];
+  totals: { debit: number; credit: number; voucher_count: number };
+  balanced: boolean;
+  page: number;
+  per_page: number;
+  last_page: number;
+  truncated: boolean;
+};
+
+export type ElectronicLedgerRow = {
+  row: number;
+  date: string;
+  kol_code: string;
+  kol_name: string;
+  moein_code: string;
+  moein_name: string;
+  description: string;
+  debit: number;
+  credit: number;
+};
+
+export type ElectronicLedgerReport = {
+  from: string | null;
+  to: string | null;
+  unit: string;
+  columns: string[];
+  rows: ElectronicLedgerRow[];
+  totals: { debit: number; credit: number; row_count: number; source_line_count: number };
+  balanced: boolean;
+  truncated: boolean;
+  download_allowed: boolean;
+  note: string;
+};
+
+export type TaxReadinessItem = {
+  key: string;
+  title: string;
+  ok: boolean;
+  severity: "required" | "warning" | "info" | string;
+  detail: string;
+  href: string;
+};
+
+export type TaxReadinessReport = {
+  ready: boolean;
+  required_open: number;
+  year_start: string;
+  items: TaxReadinessItem[];
+  note: string;
+};
+
+function parseJournal(raw: unknown): JournalReport {
+  const obj = asRecord(raw) ?? {};
+  const totals = asRecord(obj.totals) ?? {};
+  const rows = Array.isArray(obj.rows) ? obj.rows : [];
+  return {
+    from: obj.from == null ? null : asString(obj.from),
+    to: obj.to == null ? null : asString(obj.to),
+    rows: rows.map((row) => {
+      const r = asRecord(row) ?? {};
+      const lines = Array.isArray(r.lines) ? r.lines : [];
+      return {
+        voucher_id: asNumber(r.voucher_id),
+        number: asNumber(r.number),
+        date: asString(r.date),
+        description: asString(r.description),
+        source_type: asString(r.source_type),
+        status: asString(r.status),
+        is_reversal: asBool(r.is_reversal),
+        debit: asNumber(r.debit),
+        credit: asNumber(r.credit),
+        lines: lines.map((line) => {
+          const l = asRecord(line) ?? {};
+          return {
+            line_id: asNumber(l.line_id),
+            account_id: asNumber(l.account_id),
+            account_code: asString(l.account_code),
+            account_name: asString(l.account_name),
+            description: asString(l.description),
+            debit: asNumber(l.debit),
+            credit: asNumber(l.credit),
+          };
+        }),
+      };
+    }),
+    totals: {
+      debit: asNumber(totals.debit),
+      credit: asNumber(totals.credit),
+      voucher_count: asNumber(totals.voucher_count),
+    },
+    balanced: asBool(obj.balanced, true),
+    page: asNumber(obj.page, 1),
+    per_page: asNumber(obj.per_page, 50),
+    last_page: asNumber(obj.last_page, 1),
+    truncated: asBool(obj.truncated),
+  };
+}
+
+export async function fetchJournal(options?: {
+  from?: string;
+  to?: string;
+  page?: number;
+  perPage?: number;
+  exportAll?: boolean;
+}): Promise<JournalReport> {
+  const params: Record<string, string | number> = {};
+  if (options?.from) params.from = options.from;
+  if (options?.to) params.to = options.to;
+  if (options?.page) params.page = options.page;
+  if (options?.perPage) params.per_page = options.perPage;
+  if (options?.exportAll) params.export = 1;
+  const res = await FetchWithJwtClient("GET", "/api/accounting/journal", authToken(), params);
+  return parseJournal(unwrapData(res));
+}
+
+export async function fetchElectronicLedger(options?: {
+  from?: string;
+  to?: string;
+}): Promise<ElectronicLedgerReport> {
+  const params: Record<string, string> = {};
+  if (options?.from) params.from = options.from;
+  if (options?.to) params.to = options.to;
+  const res = await FetchWithJwtClient("GET", "/api/accounting/electronic-ledger", authToken(), params);
+  const obj = asRecord(unwrapData(res)) ?? {};
+  const totals = asRecord(obj.totals) ?? {};
+  const rows = Array.isArray(obj.rows) ? obj.rows : [];
+  return {
+    from: obj.from == null ? null : asString(obj.from),
+    to: obj.to == null ? null : asString(obj.to),
+    unit: asString(obj.unit, "rial"),
+    columns: Array.isArray(obj.columns) ? obj.columns.map((item) => asString(item)) : [],
+    rows: rows.map((row) => {
+      const r = asRecord(row) ?? {};
+      return {
+        row: asNumber(r.row),
+        date: asString(r.date),
+        kol_code: asString(r.kol_code),
+        kol_name: asString(r.kol_name),
+        moein_code: asString(r.moein_code),
+        moein_name: asString(r.moein_name),
+        description: asString(r.description),
+        debit: asNumber(r.debit),
+        credit: asNumber(r.credit),
+      };
+    }),
+    totals: {
+      debit: asNumber(totals.debit),
+      credit: asNumber(totals.credit),
+      row_count: asNumber(totals.row_count),
+      source_line_count: asNumber(totals.source_line_count),
+    },
+    balanced: asBool(obj.balanced, false),
+    truncated: asBool(obj.truncated),
+    download_allowed: asBool(obj.download_allowed),
+    note: asString(obj.note),
+  };
+}
+
+export async function fetchTaxReadiness(): Promise<TaxReadinessReport> {
+  const res = await FetchWithJwtClient("GET", "/api/accounting/tax-readiness", authToken());
+  const obj = asRecord(unwrapData(res)) ?? {};
+  const items = Array.isArray(obj.items) ? obj.items : [];
+  return {
+    ready: asBool(obj.ready),
+    required_open: asNumber(obj.required_open),
+    year_start: asString(obj.year_start),
+    items: items.map((item) => {
+      const r = asRecord(item) ?? {};
+      return {
+        key: asString(r.key),
+        title: asString(r.title),
+        ok: asBool(r.ok),
+        severity: asString(r.severity, "info"),
+        detail: asString(r.detail),
+        href: asString(r.href, "/admin/accounting"),
+      };
+    }),
+    note: asString(obj.note),
+  };
+}
+
 export async function fetchVatReport(options?: {
   from?: string;
   to?: string;

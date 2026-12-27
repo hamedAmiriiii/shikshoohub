@@ -15,6 +15,7 @@ import {
   Typography,
 } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import DateObject from "react-date-object";
 import { toast } from "react-toastify";
 import {
@@ -23,6 +24,7 @@ import {
   jalaliYmd,
   type TrialBalanceReport,
 } from "@/app/lib/accounting";
+import { downloadAccountingExcel } from "@/app/lib/accountingExcel";
 import {
   AccountingJalaliDateField,
   AccountingPageShell,
@@ -98,6 +100,40 @@ export default function TrialBalancePage() {
               });
             }}
           />
+          <Button
+            variant="outlined"
+            startIcon={<FileDownloadIcon />}
+            disabled={!report || loading}
+            onClick={async () => {
+              if (!report) return;
+              await downloadAccountingExcel({
+                fileName: `تراز-آزمایشی-${report.from || "start"}-${report.to || "today"}.xlsx`,
+                sheetName: "تراز آزمایشی",
+                rows: [
+                  ["کد", "حساب", "گردش بدهکار", "گردش بستانکار", "مانده بدهکار", "مانده بستانکار"],
+                  ...report.rows.map((row) => [
+                    row.code,
+                    row.name,
+                    Math.round(row.debit_turnover),
+                    Math.round(row.credit_turnover),
+                    Math.round(row.debit_balance),
+                    Math.round(row.credit_balance),
+                  ]),
+                  [
+                    "",
+                    "جمع",
+                    Math.round(report.totals.debit_turnover),
+                    Math.round(report.totals.credit_turnover),
+                    Math.round(report.totals.debit_balance),
+                    Math.round(report.totals.credit_balance),
+                  ],
+                ],
+              });
+            }}
+            sx={{ color: "var(--admin-text)", borderColor: "var(--admin-border)" }}
+          >
+            اکسل
+          </Button>
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}

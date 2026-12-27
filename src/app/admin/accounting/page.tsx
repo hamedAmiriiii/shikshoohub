@@ -25,6 +25,8 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
+import RuleIcon from "@mui/icons-material/Rule";
 import PercentIcon from "@mui/icons-material/Percent";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import HistoryIcon from "@mui/icons-material/History";
@@ -53,8 +55,11 @@ const LINKS = [
     icon: <SettingsIcon />,
   },
   { href: "/admin/accounting/vouchers", title: "اسناد", desc: "لیست، جزئیات، سند دستی و برگشت", icon: <ReceiptLongIcon /> },
+  { href: "/admin/accounting/journal", title: "دفتر روزنامه", desc: "اسناد به ترتیب تاریخ با آرتیکل‌ها", icon: <MenuBookIcon /> },
   { href: "/admin/accounting/trial-balance", title: "تراز آزمایشی", desc: "گردش و مانده حساب‌ها", icon: <BalanceIcon /> },
   { href: "/admin/accounting/ledger", title: "دفتر حساب", desc: "آرتیکل‌های یک حساب با مانده جاری", icon: <MenuBookIcon /> },
+  { href: "/admin/accounting/electronic-ledger", title: "دفاتر الکترونیکی", desc: "فایل بارگذاری سامانه دفاتر تجاری، مبالغ به ریال", icon: <UploadFileIcon /> },
+  { href: "/admin/accounting/tax-ready", title: "آمادگی مدارک مالیاتی", desc: "هویت فروشنده، تراز دفتر و وضعیت مؤدیان", icon: <RuleIcon /> },
   { href: "/admin/accounting/profit-loss", title: "سود و زیان دفتر", desc: "مبنای تعهدی از آرتیکل سند", icon: <TrendingUpIcon /> },
   { href: "/admin/accounting/balance-sheet", title: "ترازنامه", desc: "دارایی، بدهی، سرمایه و تطبیق نقد", icon: <AccountBalanceIcon /> },
   {

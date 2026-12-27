@@ -57,6 +57,8 @@ import MenuBookIcon from "@mui/icons-material/MenuBook";
 import BalanceIcon from "@mui/icons-material/Balance";
 import CalculateIcon from "@mui/icons-material/Calculate";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
+import RuleIcon from "@mui/icons-material/Rule";
 import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import HistoryIcon from "@mui/icons-material/History";
@@ -366,6 +368,13 @@ export default function AdminHamburgerSidebar({
         permission: "accounting",
       },
       {
+        id: "accounting-journal",
+        label: "دفتر روزنامه",
+        href: "/admin/accounting/journal",
+        icon: <MenuBookIcon />,
+        permission: "accounting",
+      },
+      {
         id: "accounting-trial",
         label: "تراز آزمایشی",
         href: "/admin/accounting/trial-balance",
@@ -377,6 +386,20 @@ export default function AdminHamburgerSidebar({
         label: "دفتر حساب",
         href: "/admin/accounting/ledger",
         icon: <MenuBookIcon />,
+        permission: "accounting",
+      },
+      {
+        id: "accounting-electronic-ledger",
+        label: "دفاتر الکترونیکی",
+        href: "/admin/accounting/electronic-ledger",
+        icon: <UploadFileIcon />,
+        permission: "accounting",
+      },
+      {
+        id: "accounting-tax-ready",
+        label: "آمادگی مدارک مالیاتی",
+        href: "/admin/accounting/tax-ready",
+        icon: <RuleIcon />,
         permission: "accounting",
       },
       {
