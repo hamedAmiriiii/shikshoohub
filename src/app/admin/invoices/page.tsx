@@ -528,6 +528,13 @@ export default function InvoicesPage() {
     }
 
     const amountNum = parseAmountInput(amount);
+    console.log("AMOUNT DEBUG:", {
+      amount,
+      amountNum,
+      headerDiscount,
+      vatEnabled,
+      vatForm,
+    });
     if (isNaN(amountNum) || amountNum <= 0) {
       toast.error("مبلغ باید یک عدد مثبت باشد");
       return;
@@ -546,14 +553,26 @@ export default function InvoicesPage() {
       Object.assign(data, beneficiaryPayload(beneficiaryId));
       Object.assign(data, buildPurchaseVatPayload(amountNum, vatForm, vatEnabled));
       const gross = purchaseVatPayable(amountNum, vatEnabled ? vatForm : emptyPurchaseVatForm());
-      const discountNum = Math.max(0, Math.round(parseAmountInput(headerDiscount)));
+      const parsedDiscount = parseAmountInput(headerDiscount);
+
+      const discountNum = headerDiscount.trim() === ""
+        ? 0
+        : Number.isFinite(parsedDiscount)
+          ? Math.max(0, Math.round(parsedDiscount))
+          : 0;
       if (discountNum > gross) {
         toast.error("تخفیف از جمع مبلغ و ارزش افزوده بیشتر است");
         return;
       }
       data.discount_amount = discountNum;
       const payable = Math.max(0, gross - discountNum);
-
+      console.log("PAYMENT CALCULATION:", {
+        amountNum,
+        gross,
+        discountNum,
+        payable,
+        paymentForm,
+      });
       const payment = buildDocumentPaymentPayload(paymentForm, payable);
       if (payment.error) {
         toast.error(payment.error);
@@ -615,7 +634,13 @@ export default function InvoicesPage() {
         data.amount = amountNum;
         Object.assign(data, buildPurchaseVatPayload(amountNum, vatForm, vatEnabled));
         const gross = purchaseVatPayable(amountNum, vatEnabled ? vatForm : emptyPurchaseVatForm());
-        const discountNum = Math.max(0, Math.round(parseAmountInput(headerDiscount)));
+        const parsedDiscount = parseAmountInput(headerDiscount);
+
+const discountNum = headerDiscount.trim() === ""
+  ? 0
+  : Number.isFinite(parsedDiscount)
+    ? Math.max(0, Math.round(parsedDiscount))
+    : 0;
         if (discountNum > gross) {
           toast.error("تخفیف از جمع مبلغ و ارزش افزوده بیشتر است");
           return;
