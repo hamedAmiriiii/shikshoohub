@@ -55,6 +55,7 @@ import {
   returnPurchaseItem,
   type CardRefundDestination,
   type PosTerminalRefundAvailability,
+  type PurchaseReturnPayload,
 } from "@/app/lib/purchaseReturns";
 import { canReplacePurchase, navigateToPurchaseEdit } from "@/app/lib/purchaseEdit";
 import {
@@ -161,6 +162,7 @@ export default function purchas(props: any) {
   const [returnNotes, setReturnNotes] = useState("");
   const [cardRefundDestination, setCardRefundDestination] =
     useState<CardRefundDestination>("customer_credit");
+  const [chequeRefundPaid, setChequeRefundPaid] = useState(false);
   const [refundShopAccountId, setRefundShopAccountId] = useState<number | "">("");
   const [posTerminalRefund, setPosTerminalRefund] = useState<PosTerminalRefundAvailability | null>(null);
   const [refundFromPosTerminal, setRefundFromPosTerminal] = useState(false);
@@ -200,20 +202,27 @@ export default function purchas(props: any) {
   );
   const hasCardPayment = purchaseCardAmount > 0.01;
   const hasCashPayment = purchaseCashAmount > 0.01;
+  const chequePreview = posTerminalRefund?.cheque_refund;
+  const chequeShare = chequePreview && chequePreview.remaining_sales > 0
+    ? Math.round(chequePreview.amount * (returnMode === "full" ? 1 :
+        Math.min(1, returnQuantity * Number(selectedItem?.sale_price ?? selectedItem?.product?.sale_price ?? 0) / chequePreview.remaining_sales)))
+    : 0;
   const willTouchCustomerCredit =
+    (isCheque && (data?.is_cheque_settled || chequeShare > 0) && !chequeRefundPaid) ||
     Number(data?.credit_used) > 0 ||
     Number(data?.credit_earned) > 0 ||
     (hasCardPayment && cardRefundDestination === "customer_credit");
   const needsReturnPhone = !isIranMobile(purchasePhone) && willTouchCustomerCredit;
 
   const resetRefundOptions = () => {
+    setChequeRefundPaid(false);
     setCardRefundDestination("customer_credit");
     setRefundShopAccountId("");
     setRefundFromPosTerminal(false);
   };
 
   useEffect(() => {
-    if (!deleteDialogOpen || !hasCardPayment || !data?.id) {
+    if (!deleteDialogOpen || (!hasCardPayment && !isCheque) || !data?.id) {
       setPosTerminalRefund(null);
       return;
     }
@@ -224,7 +233,7 @@ export default function purchas(props: any) {
     return () => {
       cancelled = true;
     };
-  }, [deleteDialogOpen, hasCardPayment, data?.id]);
+  }, [deleteDialogOpen, hasCardPayment, isCheque, data?.id]);
 
   useEffect(() => {
     if (refundFromPosTerminal && !posTerminalRefund?.available) {
@@ -236,14 +245,14 @@ export default function purchas(props: any) {
     ? undefined
     : posTerminalRefund?.available
       ? {
-          label: `کارتخوان فروش روز ${posTerminalRefund.date_jalali ?? ""} (تطبیق‌نشده) — مبلغ: ${formatNumber(
+          label: `کارتخوان روز برگشت ${posTerminalRefund.date_jalali ?? ""} (تطبیق‌نشده) — مبلغ: ${formatNumber(
             posTerminalRefund.pending_card_amount,
           )} تومان`,
         }
       : {
           label: posTerminalRefund
-            ? `کارتخوان فروش روز — ${posTerminalRefund.reason ?? "در دسترس نیست"}`
-            : "کارتخوان فروش روز — در حال بررسی یا در دسترس نیست",
+            ? `کارتخوان روز برگشت — ${posTerminalRefund.reason ?? "در دسترس نیست"}`
+            : "کارتخوان روز برگشت — در حال بررسی یا در دسترس نیست",
           disabled: true,
         };
 
@@ -286,37 +295,19 @@ export default function purchas(props: any) {
     return "";
   };
 
-  const buildRefundPayload = (): {
-    card_refund_destination: CardRefundDestination;
-    shop_account_id?: number;
-  } | null => {
-    if (hasCardPayment && cardRefundDestination === "shop_account" && refundFromPosTerminal) {
-      return { card_refund_destination: "pos_terminal" };
-    }
-    if (
-      hasCardPayment &&
-      cardRefundDestination === "shop_account" &&
-      refundShopAccountId === ""
-    ) {
+  const buildRefundPayload = () => {
+    const cardDestination = !hasCardPayment ? "customer_credit"
+      : cardRefundDestination === "shop_account" && refundFromPosTerminal ? "pos_terminal"
+      : cardRefundDestination;
+    if (cardDestination === "shop_account" && !refundShopAccountId) {
       toast.error("برای برگشت مبلغ کارت، حساب فروشگاه را انتخاب کنید");
       return null;
     }
-    const payload: {
-      card_refund_destination: CardRefundDestination;
-      shop_account_id?: number;
-    } = {
-      card_refund_destination: hasCardPayment
-        ? cardRefundDestination
-        : "customer_credit",
+    return {
+      card_refund_destination: cardDestination,
+      shop_account_id: cardDestination === "shop_account" ? Number(refundShopAccountId) : undefined,
+      cheque_refund_paid: chequeRefundPaid,
     };
-    if (
-      hasCardPayment &&
-      cardRefundDestination === "shop_account" &&
-      refundShopAccountId !== ""
-    ) {
-      payload.shop_account_id = Number(refundShopAccountId);
-    }
-    return payload;
   };
 
   const isItemReturnedLocally = (item: any) =>
@@ -421,13 +412,7 @@ export default function purchas(props: any) {
 
     setDeleting(true);
     try {
-      const payload: {
-        quantity: number;
-        phone?: string;
-        notes?: string;
-        card_refund_destination: CardRefundDestination;
-        shop_account_id?: number;
-      } = {
+      const payload: PurchaseReturnPayload = {
         quantity: qtyToReturn,
         ...refund,
       };
@@ -486,12 +471,7 @@ export default function purchas(props: any) {
 
     setDeleting(true);
     try {
-      const payload: {
-        phone?: string;
-        notes?: string;
-        card_refund_destination: CardRefundDestination;
-        shop_account_id?: number;
-      } = { ...refund };
+      const payload: PurchaseReturnPayload = { ...refund };
       if (phone) payload.phone = phone;
       if (returnNotes.trim()) payload.notes = returnNotes.trim();
       const response = await returnFullPurchase(data.id, payload);
@@ -1047,6 +1027,24 @@ export default function purchas(props: any) {
                 </Typography>
               </Box>
             )}
+            {isCheque && (data?.is_cheque_settled || chequePreview) && (
+              <FormControl component="fieldset" fullWidth sx={{ mt: 2 }}>
+                <FormLabel component="legend" sx={{ color: "var(--admin-text)" }}>
+                  سهم چک وصول‌شده{chequeShare > 0 ? ` (حدود ${formatNumber(chequeShare)} تومان)` : ""}
+                </FormLabel>
+                <RadioGroup value={chequeRefundPaid ? "paid" : "credit"}
+                  onChange={(e) => setChequeRefundPaid(e.target.value === "paid")}>
+                  <FormControlLabel value="credit" control={<Radio />} label="افزودن به اعتبار مشتری" />
+                  <FormControlLabel value="paid" control={<Radio />} disabled={!chequePreview}
+                    label="به مشتری پرداخت شد" />
+                </RadioGroup>
+                {chequeRefundPaid && (
+                  <Typography variant="caption" sx={{ color: "var(--admin-text-muted)" }}>
+                    سهم چک به اعتبار مشتری اضافه نمی‌شود و از حساب مشخصی کسر نمی‌شود.
+                  </Typography>
+                )}
+              </FormControl>
+            )}
             {(hasCashPayment || hasCardPayment) && (
               <Box
                 sx={{
@@ -1111,7 +1109,7 @@ export default function purchas(props: any) {
                           helperText={
                             refundFromPosTerminal
                               ? `مبلغ کارت این برگشت از جمع کارتخوان روز ${posTerminalRefund?.date_jalali ?? ""} کم می‌شود و در تطبیق همان روز، واریز کارتخوان کمتر انتظار می‌رود.`
-                              : "کارتخوان روزِ تطبیق‌نشده، حساب بانکی یا تنخواه (نه صندوق نقد)"
+                              : "کارتخوان روز برگشت، حساب بانکی یا تنخواه (نه صندوق نقد)"
                           }
                         />
                       </Box>

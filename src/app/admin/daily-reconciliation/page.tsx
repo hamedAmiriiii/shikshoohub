@@ -26,6 +26,8 @@ import {
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { tableCellClasses } from "@mui/material/TableCell";
+import { downloadAccountingExcel } from "@/app/lib/accountingExcel";
+import BalanceCheckDialog from "./BalanceCheckDialog";
 import SaveIcon from "@mui/icons-material/Save";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SyncIcon from "@mui/icons-material/Sync";
@@ -111,7 +113,9 @@ interface SalesSnapshot {
   card_amount: number;
   cash_amount: number;
   installments_collected: number;
-  debts_collected: number;
+  debts_collected?: number;
+  cheques_collected?: number;
+  pos_activity?: number;
   discount_given: number;
   total_collected: number;
   credit_used_total: number;
@@ -127,7 +131,9 @@ interface DailySalesApiResponse {
   cash_amount: number;
   card_amount: number;
   installments_collected: number;
-  debts_collected: number;
+  debts_collected?: number;
+  cheques_collected?: number;
+  pos_activity?: number;
   discount_given: number;
   total_collected: number;
   credit_used_total: number;
@@ -174,6 +180,7 @@ interface DailyReconciliationResponse {
 }
 
 export interface DailyReconciliationRow {
+  balance_difference_count?: number | null;
   date: string;
   date_jalali?: string;
   day_of_month?: number;
@@ -337,6 +344,8 @@ function parseDailySalesResponse(res: unknown): DailySalesApiResponse | null {
       cash_amount: Math.floor(Number(obj.cash_amount) || 0),
       card_amount: Math.floor(Number(obj.card_amount) || 0),
       installments_collected: Math.floor(Number(obj.installments_collected) || 0),
+      pos_activity: obj.pos_activity == null ? undefined : Math.floor(Number(obj.pos_activity)),
+      cheques_collected: Math.floor(Number(obj.cheques_collected) || 0),
       debts_collected: Math.floor(Number(obj.debts_collected) || 0),
       discount_given: Math.floor(Number(obj.discount_given) || 0),
       total_collected: Math.floor(Number(obj.total_collected) || 0),
@@ -376,7 +385,9 @@ function salesSnapshotFromRecord(source: Record<string, unknown>): SalesSnapshot
     cash_amount: salesField(source, nested, "cash_amount"),
     card_amount: salesField(source, nested, "card_amount"),
     installments_collected: salesField(source, nested, "installments_collected"),
-    debts_collected: salesField(source, nested, "debts_collected"),
+    pos_activity: (source.pos_activity ?? nested.pos_activity) == null ? undefined : salesField(source, nested, "pos_activity"),
+    cheques_collected: (source.cheques_collected ?? nested.cheques_collected) == null ? undefined : salesField(source, nested, "cheques_collected"),
+    debts_collected: (source.debts_collected ?? nested.debts_collected) == null ? undefined : salesField(source, nested, "debts_collected"),
     discount_given: salesField(source, nested, "discount_given"),
     total_collected: salesField(source, nested, "total_collected"),
     credit_used_total: salesField(source, nested, "credit_used_total"),
@@ -407,14 +418,14 @@ function parseAccountDeposits(raw: unknown): AccountDeposit[] {
 function parseShopAccounts(raw: unknown): ShopAccount[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((item) => {
+    .map((item): ShopAccount | null => {
       if (!item || typeof item !== "object") return null;
       const row = item as Record<string, unknown>;
       const id = Number(row.id);
       if (!Number.isFinite(id) || id <= 0) return null;
       if (row.is_active === false) return null;
       // تنخواه در تطبیق روزانه نیست — واریز روزانه فقط به حساب اصلی
-      if (row.type === "petty_cash") return null;
+      if (row.type === "petty_cash" || row.type === "till" || row.is_till === true) return null;
       return {
         id,
         name: typeof row.name === "string" && row.name.trim() ? row.name.trim() : `حساب ${id}`,
@@ -470,6 +481,7 @@ function normalizeDailyRow(raw: unknown): DailyReconciliationRow | null {
         : Number.isFinite(Number(r.day_of_month))
           ? Number(r.day_of_month)
           : undefined,
+    balance_difference_count: r.balance_difference_count == null ? null : Number(r.balance_difference_count),
     sales: salesSnapshotFromRecord(r),
     deposits: depositsSnapshotFromRecord(r),
     daily_discrepancy:
@@ -565,13 +577,16 @@ function hasDepositDraftInput(draft: DepositDraft): boolean {
   return Object.values(draft.accounts || {}).some((value) => value.trim() !== "");
 }
 
-/** اختلاف روز = جمع وصول − مجموع واریزها */
+/** اختلاف روز = واریز بانکی منهای گردش کارتخوان */
 function previewDailyDiscrepancy(
   draft: DepositDraft,
   sales: SalesSnapshot | undefined
 ): number {
   if (!hasDepositDraftInput(draft)) return 0;
   
+  if (sales?.pos_activity != null) {
+    return depositTotal(draft) - parseAmount(draft.deposit_cash) - sales.pos_activity;
+  }
   return calculateDailyDiscrepancy(sales, depositTotal(draft));
 }
 
@@ -626,29 +641,9 @@ function rowDisplayDiscrepancy(
   return row.daily_discrepancy;
 }
 
-function depositsTotalForTone(
-  row: DailyReconciliationRow,
-  draft: DepositDraft | undefined,
-  accounts: ShopAccount[]
-): number {
-  if (row.editable && draft && hasDepositDraftInput(draft)) {
-    return depositTotal(draft);
-  }
-  const deposits = row.deposits;
-  if (deposits?.account_deposits?.length) {
-    return (
-      deposits.account_deposits.reduce((sum, item) => sum + Math.floor(Number(item.amount) || 0), 0) +
-      Math.floor(Number(deposits.deposit_cash) || 0)
-    );
-  }
-  if (accounts.length > 0) {
-    return (
-      Math.floor(Number(deposits?.deposit_account_1) || 0) +
-      Math.floor(Number(deposits?.deposit_account_2) || 0) +
-      Math.floor(Number(deposits?.deposit_cash) || 0)
-    );
-  }
-  return Math.floor(Number(deposits?.deposit_cash) || 0);
+function discrepancyColor(value?: number | null) {
+  if (!value) return null;
+  return value < 0 ? "negative" : "positive";
 }
 
 function depositAmountForAccount(
@@ -768,6 +763,14 @@ function DiscrepancyCell({ value }: { value: number | null | undefined }) {
 }
 
 export default function DailyReconciliationPage() {
+  const [checkRow, setCheckRow] = useState<DailyReconciliationRow | null>(null);
+  const checkButton = (row: DailyReconciliationRow) => {
+    const n = row.balance_difference_count;
+    return <Button size="small" sx={{ fontSize: 11, px: 0.5 }} onClick={() => setCheckRow(row)}
+      color={n == null ? "primary" : n === 0 ? "success" : "warning"}>
+      {n == null ? "کنترل مانده" : n === 0 ? "بدون مغایرت در ثبت" : formatNumber(n) + " مغایرت"}
+    </Button>;
+  };
   const [rows, setRows] = useState<DailyReconciliationRow[]>([]);
   const [shopAccounts, setShopAccounts] = useState<ShopAccount[]>([]);
   const [drafts, setDrafts] = useState<Record<string, DepositDraft>>({});
@@ -921,7 +924,6 @@ export default function DailyReconciliationPage() {
     setDrafts((prev) => ({
       ...prev,
       [date]: {
-        accounts: emptyAccountDraftMap(shopAccounts),
         deposit_cash: "",
         notes: "",
         ...prev[date],
@@ -994,6 +996,21 @@ export default function DailyReconciliationPage() {
       setRefreshingSalesDate(null);
     }
   };
+
+  const exportRows = () => ({
+    columns: [
+      "تاریخ", "فروش خالص", "نقد", "کارت", "وصول نسیه", "وصول چک", "اقساط",
+      "جمع وصول", "گردش کارتخوان", ...shopAccounts.map(a => a.name),
+      "اختلاف تسویه", "تجمعی تسویه", "تعداد مغایرت آخرین کنترل", "یادداشت",
+    ],
+    rows: visibleRows.map(row => [
+      row.date_jalali || row.date, row.sales.total_sales, row.sales.cash_amount, row.sales.card_amount,
+      row.sales.debts_collected ?? "", row.sales.cheques_collected ?? "", row.sales.installments_collected,
+      row.sales.total_collected, row.sales.pos_activity ?? "",
+      ...shopAccounts.map((account, i) => depositAmountForAccount(row, account, i)),
+      row.daily_discrepancy ?? "", row.cumulative_discrepancy ?? "", row.balance_difference_count ?? "", row.notes ?? "",
+    ]),
+  });
 
   const handleSave = async (row: DailyReconciliationRow) => {
     const draft = drafts[row.date];
@@ -1193,10 +1210,17 @@ export default function DailyReconciliationPage() {
                   <br />
                 </>
               )}
+              {visibleRows.some((r) => r.sales?.pos_activity != null) && (
+                <span>
+                  اختلاف تسویه برابر است با واریز بانکی منهای گردش خالص کارتخوان روز. برای واریز نقد از انتقال بین حساب‌ها استفاده کنید.
+                  روزهای قدیمی با اختلاف ثبت‌شده خودشان نمایش داده می‌شوند.
+                  <br />
+                </span>
+              )}
               {latestCumulative != null && (
                 <>
                   {" "}
-                  — آخرین اختلاف تجمعی این دوره:{" "}
+                  — اختلاف تجمعی تسویه این دوره:{" "}
                   <Box component="span" sx={{ color: "var(--admin-accent)", fontWeight: 700 }}>
                     {formatNumber(latestCumulative)} تومان
                   </Box>
@@ -1213,41 +1237,30 @@ export default function DailyReconciliationPage() {
                 flexShrink: 0,
               }}
             >
+              <Button size="small" variant="outlined" disabled={loading || !visibleRows.length}
+                onClick={async () => {
+                  const report = exportRows();
+                  try {
+                    await downloadAccountingExcel({
+                      fileName: "reconciliation-" + visibleRows[0].date + ".xlsx",
+                      sheetName: "تطبیق روزانه به تومان",
+                      rows: [report.columns, ...report.rows],
+                    });
+                  } catch { toast.error("ساخت فایل اکسل انجام نشد"); }
+                }}>خروجی اکسل</Button>
               <AdminReportPrintButton
                 disabled={loading || visibleRows.length === 0}
                 onClick={() => {
+                  const report = exportRows();
                   printAdminReport({
                     title: "تطبیق روزانه",
                     subtitle: monthFilter
                       ? `${monthFilter.month_name} ${monthFilter.year} · مبالغ به تومان`
                       : "مبالغ به تومان",
-                    columns: [
-                      "تاریخ",
-                      "فروش",
-                      "وصول",
-                      "نقد",
-                      "کارت",
-                      ...shopAccounts.map((account) => account.name),
-                      "اختلاف روزانه",
-                      "اختلاف تجمعی",
-                      "یادداشت",
-                    ],
-                    rows: visibleRows.map((row) => [
-                      row.date_jalali || row.date,
-                      formatAdminPrintNumber(row.sales?.total_sales || 0),
-                      formatAdminPrintNumber(row.sales?.total_collected || 0),
-                      formatAdminPrintNumber(row.sales?.cash_amount || 0),
-                      formatAdminPrintNumber(row.sales?.card_amount || 0),
-                      ...shopAccounts.map((account) => {
-                        const deposit = row.deposits?.account_deposits?.find(
-                          (item) => item.shop_account_id === account.id,
-                        );
-                        return formatAdminPrintNumber(deposit?.amount || 0);
-                      }),
-                      row.daily_discrepancy == null ? "—" : formatAdminPrintNumber(row.daily_discrepancy),
-                      row.cumulative_discrepancy == null ? "—" : formatAdminPrintNumber(row.cumulative_discrepancy),
-                      row.notes || "—",
-                    ]),
+                    columns: report.columns,
+                    rows: report.rows.map(line => line.map(value =>
+                      typeof value === "number" ? formatAdminPrintNumber(value) : value || "—"
+                    )),
                     landscape: true,
                   });
                 }}
@@ -1429,7 +1442,7 @@ export default function DailyReconciliationPage() {
                       isHead: true,
                     })}
                   >
-                    اختلاف روز
+                    اختلاف تسویه
                   </StyledTableCell>
                   <StyledTableCell
                     align="center"
@@ -1461,6 +1474,8 @@ export default function DailyReconciliationPage() {
                   <StyledTableCell align="center">کارت</StyledTableCell>
                   <StyledTableCell align="center">اقساط</StyledTableCell>
                   <StyledTableCell align="center">وصول نسیه</StyledTableCell>
+                  <StyledTableCell align="center">وصول چک</StyledTableCell>
+                  <StyledTableCell align="center">گردش کارتخوان</StyledTableCell>
                   <StyledTableCell align="center">تخفیف</StyledTableCell>
                   <StyledTableCell align="center">جمع وصول</StyledTableCell>
                   <StyledTableCell align="center">اعتبار</StyledTableCell>
@@ -1472,16 +1487,7 @@ export default function DailyReconciliationPage() {
                 {reversedVisibleRows.map((row) => {
                   const draft = drafts[row.date];
                   const displayDisc = rowDisplayDiscrepancy(row, draft);
-                  const depositsTotal = depositsTotalForTone(row, draft, shopAccounts);
-                  const totalCollected = row.sales?.total_collected ?? 0;
-                  const discrepancyTone =
-                    displayDisc != null
-                      ? displayDisc < depositsTotal - totalCollected
-                        ? "negative"
-                        : displayDisc > depositsTotal - totalCollected
-                          ? "positive"
-                          : null
-                      : null;
+                  const discrepancyTone = discrepancyColor(displayDisc);
 
                   return (
                     <StyledTableRow
@@ -1516,6 +1522,7 @@ export default function DailyReconciliationPage() {
                         <Typography sx={{ fontWeight: 600, fontSize: 10 }}>
                           {rowDateLabel(row, monthFilter)}
                         </Typography>
+                        {checkButton(row)}
                       </StyledTableCell>
                       {shopAccounts.map((account, index) => (
                         <StyledTableCell
@@ -1649,7 +1656,13 @@ export default function DailyReconciliationPage() {
                         {formatNumber(row.sales?.installments_collected ?? 0)}
                       </StyledTableCell>
                       <StyledTableCell align="center">
-                        {formatNumber(row.sales?.debts_collected ?? 0)}
+                        {row.sales?.debts_collected == null ? "—" : formatNumber(row.sales.debts_collected)}
+                      </StyledTableCell>
+                      <StyledTableCell align="center">
+                        {row.sales?.cheques_collected == null ? "—" : formatNumber(row.sales.cheques_collected)}
+                      </StyledTableCell>
+                      <StyledTableCell align="center">
+                        {row.sales?.pos_activity == null ? "—" : formatNumber(row.sales.pos_activity)}
                       </StyledTableCell>
                       <StyledTableCell align="center">
                         {formatNumber(row.sales?.discount_given ?? 0)}
@@ -1692,16 +1705,7 @@ export default function DailyReconciliationPage() {
               const draft = drafts[row.date];
               const displayDisc = rowDisplayDiscrepancy(row, draft);
               const sales = row.sales;
-              const depositsTotal = depositsTotalForTone(row, draft, shopAccounts);
-              const totalCollected = sales?.total_collected ?? 0;
-              const discrepancyTone =
-                displayDisc != null
-                  ? displayDisc <depositsTotal - totalCollected
-                    ? "negative"
-                    : displayDisc > depositsTotal - totalCollected
-                      ? "positive"
-                      : null
-                  : null;
+              const discrepancyTone = discrepancyColor(displayDisc);
 
 
 
@@ -1744,6 +1748,7 @@ export default function DailyReconciliationPage() {
                       <Typography sx={{ color: "var(--admin-text)", fontWeight: 700, fontSize: 16 }}>
                         {rowDateLabel(row, monthFilter)}
                       </Typography>
+                      {checkButton(row)}
                       <RowStatusChip row={row} />
                     </Box>
 
@@ -1772,7 +1777,9 @@ export default function DailyReconciliationPage() {
                       <MobileStat label="نقد" value={sales?.cash_amount ?? 0} />
                       <MobileStat label="کارت" value={sales?.card_amount ?? 0} />
                       <MobileStat label="اقساط" value={sales?.installments_collected ?? 0} />
-                      <MobileStat label="وصول نسیه" value={sales?.debts_collected ?? 0} />
+                      {sales?.debts_collected != null && <MobileStat label="وصول نسیه" value={sales.debts_collected} />}
+                      {sales?.cheques_collected != null && <MobileStat label="وصول چک" value={sales.cheques_collected} />}
+                      {sales?.pos_activity != null && <MobileStat label="گردش کارتخوان" value={sales.pos_activity} />}
                       <MobileStat label="تخفیف" value={sales?.discount_given ?? 0} />
                       <MobileStat label="جمع وصول" value={sales?.total_collected ?? 0} accent />
                       <MobileStat
@@ -1844,7 +1851,7 @@ export default function DailyReconciliationPage() {
                     >
                       <Box>
                         <Typography sx={{ color: "var(--admin-text-muted)", fontSize: 11, mb: 0.5 }}>
-                          اختلاف روز
+                          اختلاف تسویه
                           {row.editable && !row.is_closed && draft ? " (پیش‌نمایش)" : ""}
                         </Typography>
                         <DiscrepancyCell value={displayDisc ?? null} />
@@ -1916,6 +1923,12 @@ export default function DailyReconciliationPage() {
           </>
         )}
 
+        {checkRow && <BalanceCheckDialog date={checkRow.date} label={rowDateLabel(checkRow, monthFilter)}
+          errorMessage={getApiErrorMessage} close={() => setCheckRow(null)}
+          saved={count => {
+            setRows(prev => prev.map(row => row.date === checkRow.date ? { ...row, balance_difference_count: count } : row));
+            toast.success("کنترل مانده ثبت شد");
+          }} />}
         <ToastContainer autoClose={3000} position="bottom-right" />
       </Container>
     </Box>

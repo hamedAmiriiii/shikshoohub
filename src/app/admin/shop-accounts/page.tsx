@@ -88,6 +88,7 @@ export default function ShopAccountsPage() {
   const [accounts, setAccounts] = useState<ShopAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [balanceReason, setBalanceReason] = useState("");
   const [balanceOpen, setBalanceOpen] = useState(false);
   const [editing, setEditing] = useState<ShopAccount | null>(null);
   const [nameInput, setNameInput] = useState("");
@@ -169,6 +170,7 @@ export default function ShopAccountsPage() {
     });
     setBalanceTargets(next);
     setBalanceDate(todayJalaliDateObject());
+    setBalanceReason("");
     setBalanceOpen(true);
   };
 
@@ -243,11 +245,19 @@ export default function ShopAccountsPage() {
   };
 
   const handleSetBalances = async () => {
+    if (!balanceReason.trim()) {
+      toast.error("دلیل اصلاح مانده را وارد کنید");
+      return;
+    }
     const items: { shop_account_id: number; target_balance: number }[] = [];
     for (const account of accounts) {
       const parsed = parseToman(balanceTargets[account.id] ?? "");
       if (parsed == null) {
         toast.error(`مانده واقعی «${account.name}» را وارد کنید`);
+        return;
+      }
+      if (isTillAccount(account) && parsed < 0) {
+        toast.error("مانده واقعی صندوق نمی‌تواند منفی باشد");
         return;
       }
       items.push({ shop_account_id: account.id, target_balance: parsed });
@@ -260,7 +270,7 @@ export default function ShopAccountsPage() {
     try {
       const result = await setShopAccountBalances({
         date: jalaliYmd(balanceDate) || todayJalaliYmd(),
-        description: "اصلاح مانده با موجودی واقعی پایان دوره",
+        description: balanceReason.trim(),
         items,
       });
       toast.success(result.message);
@@ -830,6 +840,13 @@ export default function ShopAccountsPage() {
                 placeholder="تاریخ"
               />
             </Box>
+            <TextField
+              fullWidth required
+              label="دلیل اصلاح مانده"
+              value={balanceReason}
+              onChange={(e) => setBalanceReason(e.target.value.slice(0, 255))}
+              sx={{ ...fieldSx, mb: 1.5 }}
+            />
             {accounts.map((account) => (
               <TextField
                 key={account.id}

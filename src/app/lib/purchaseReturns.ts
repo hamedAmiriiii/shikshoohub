@@ -25,9 +25,10 @@ export type PosTerminalRefundAvailability = {
   date: string;
   date_jalali: string | null;
   pending_card_amount: number;
+  cheque_refund?: { amount: number; remaining_sales: number };
 };
 
-/** برگشت از کارتخوانِ روزِ فاکتور، وقتی تطبیق آن روز هنوز ثبت نشده. */
+/** برگشت از کارتخوانِ روزِ برگشت، وقتی تطبیق آن روز هنوز ثبت نشده. */
 export async function fetchPosTerminalRefundAvailability(
   purchaseId: number,
 ): Promise<PosTerminalRefundAvailability | null> {
@@ -39,6 +40,7 @@ export async function fetchPosTerminalRefundAvailability(
   if (!res || res.hasError || !res.pos_terminal || typeof res.pos_terminal !== "object") return null;
   const pos = res.pos_terminal as Record<string, unknown>;
   return {
+    cheque_refund: res.cheque_refund ?? undefined,
     available: Boolean(pos.available),
     reason: typeof pos.reason === "string" ? pos.reason : null,
     date: String(pos.date ?? ""),
@@ -53,6 +55,7 @@ export type PurchaseReturnPayload = {
   quantity?: number;
   card_refund_destination?: CardRefundDestination;
   shop_account_id?: number;
+  cheque_refund_paid?: boolean;
 };
 
 export async function returnPurchaseItem(
@@ -74,12 +77,7 @@ export async function returnPurchaseItem(
 
 export async function returnFullPurchase(
   purchaseId: number,
-  payload: {
-    phone?: string;
-    notes?: string;
-    card_refund_destination?: CardRefundDestination;
-    shop_account_id?: number;
-  },
+  payload: Omit<PurchaseReturnPayload, "quantity">,
 ) {
   return FetchWithJwtClient("POST", `/api/purchased-products/${purchaseId}/return`, payload);
 }
@@ -111,6 +109,10 @@ export function purchaseReturnCreditMessage(res: unknown): string {
     Number(r.credit_reclaimed ?? r.credit_used_reversed ?? r.credit_deducted ?? item?.credit_earned_reversed ?? 0) || 0;
 
   const parts: string[] = [];
+  const bankRefund = Number(r.cheque_bank_refunded ?? item?.cheque_bank_refunded ?? 0);
+  if (bankRefund > 0) {
+    parts.push(`پرداخت سهم چک به مشتری ثبت شد (${bankRefund.toLocaleString("fa-IR")} تومان).`);
+  }
   if (cash > 0) {
     parts.push(
       `مبلغ نقد از صندوق برگردانده شد (${new Intl.NumberFormat("fa-IR").format(Math.floor(cash))} تومان).`,
@@ -123,7 +125,7 @@ export function purchaseReturnCreditMessage(res: unknown): string {
   }
   if (card > 0 && destination === "pos_terminal") {
     parts.push(
-      `مبلغ کارت از کارتخوان روز فاکتور برگشت و از جمع کارتخوان آن روز کم شد (${new Intl.NumberFormat("fa-IR").format(Math.floor(card))} تومان).`,
+      `مبلغ کارت از کارتخوان روز برگشت برگشت و از جمع کارتخوان آن روز کم شد (${new Intl.NumberFormat("fa-IR").format(Math.floor(card))} تومان).`,
     );
   }
   if (credit > 0) {
